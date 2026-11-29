@@ -8,6 +8,9 @@ function pluginName(plugin: unknown) {
 export default ({ config }: ConfigContext): ExpoConfig => {
   const androidGoogleMapsApiKey = process.env.GOOGLE_MAPS_ANDROID_API_KEY?.trim();
   const iosGoogleMapsApiKey = process.env.GOOGLE_MAPS_IOS_API_KEY?.trim();
+  // Path to the Firebase google-services.json (an EAS "file" environment variable in builds).
+  // Push notifications need it; without it the app builds normally and push stays off.
+  const googleServicesFile = process.env.GOOGLE_SERVICES_JSON?.trim();
   const plugins = [...(config.plugins ?? [])];
 
   if (!plugins.some((plugin) => pluginName(plugin) === 'expo-location')) {
@@ -18,6 +21,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           'Allow Meraki Homes to use your location when you choose a service location.',
       },
     ]);
+  }
+
+  if (!plugins.some((plugin) => pluginName(plugin) === 'expo-notifications')) {
+    plugins.push(['expo-notifications', { color: '#142B4A' }]);
   }
 
   const hasMapsPlugin = plugins.some((plugin) => pluginName(plugin) === 'react-native-maps');
@@ -37,6 +44,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     android: {
       ...config.android,
       package: config.android?.package || 'com.merakihomes.mobile',
+      ...(googleServicesFile ? { googleServicesFile } : {}),
       ...(androidGoogleMapsApiKey
         ? { config: { ...config.android?.config, googleMaps: { apiKey: androidGoogleMapsApiKey } } }
         : {}),
@@ -52,6 +60,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ...config.extra,
       googleMapsAndroidConfigured: Boolean(androidGoogleMapsApiKey),
       googleMapsIosConfigured: Boolean(iosGoogleMapsApiKey),
+      pushConfigured: Boolean(googleServicesFile),
     },
   };
 };

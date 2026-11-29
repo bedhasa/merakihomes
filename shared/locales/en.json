@@ -618,7 +618,10 @@
     "LIVE_LOCATION_START_FIRST": "Start live location sharing before sending a position.",
     "LIVE_LOCATION_EXPIRED": "This live location session expired. Both parties must consent again.",
     "LIVE_LOCATION_NOT_ACTIVE": "Live location sharing is not active for this booking.",
-    "LIVE_LOCATION_INACTIVE": "Live location sharing is no longer active."
+    "LIVE_LOCATION_INACTIVE": "Live location sharing is no longer active.",
+    "NOTIFICATION_NOT_FOUND": "Notification not found.",
+    "NOTIFICATION_PREFERENCES_INVALID": "Choose valid notification preferences.",
+    "PUSH_DEVICE_INVALID": "Push device registration is invalid."
   },
   "validation": {
     "nameRequired": "Enter your name.",
@@ -1070,5 +1073,115 @@
     "title": "This page could not be loaded",
     "body": "Your booking and account records are not affected. Please try again.",
     "retry": "Try again"
+  },
+  "notifications": {
+    "events": {
+      "accountWelcome": {
+        "title": "Welcome to Meraki Homes",
+        "body": "Your account is ready. You can book services and follow every request from your account."
+      },
+      "bookingReceived": {
+        "title": "We received your booking {reference}",
+        "body": "Operations will review your request for {service} and confirm the appointment."
+      },
+      "bookingConfirmed": {
+        "title": "Booking {reference} confirmed",
+        "body": "Your {service} appointment is confirmed for {date}."
+      },
+      "bookingInProgress": {
+        "title": "Your service has started",
+        "body": "Work on booking {reference} is now in progress."
+      },
+      "bookingCompleted": {
+        "title": "Booking {reference} completed",
+        "body": "Thank you for choosing Meraki Homes. You can now leave a review for {service}."
+      },
+      "bookingCancelled": {
+        "title": "Booking {reference} cancelled",
+        "body": "Your booking for {service} was cancelled. Contact us if you have any questions."
+      },
+      "bookingWorkerAssigned": {
+        "title": "A professional has been assigned",
+        "body": "{worker} will handle {service} for booking {reference}."
+      },
+      "proposalReschedule": {
+        "title": "New time proposed for {reference}",
+        "body": "Operations proposed a new time: {date}. Please accept or decline it in your account."
+      },
+      "proposalPrice": {
+        "title": "Price update for {reference}",
+        "body": "A new price of {amount} was proposed for {service}. Please review and respond."
+      },
+      "proposalWorker": {
+        "title": "Professional change proposed for {reference}",
+        "body": "Operations proposed a different professional for {service}. Please review and respond."
+      },
+      "paymentReceived": {
+        "title": "Payment received for {reference}",
+        "body": "We received your payment of {amount}. Thank you."
+      },
+      "jobAssigned": {
+        "title": "New job assigned: {reference}",
+        "body": "You have been assigned {service} on {date}."
+      },
+      "professionalAccountCreated": {
+        "title": "Your professional account is ready",
+        "body": "Sign in with your registered phone number to see your jobs and share your location."
+      },
+      "opsBookingReceived": {
+        "title": "New booking {reference}",
+        "body": "{name} requested {service}."
+      },
+      "opsProposalDecided": {
+        "title": "Customer responded on {reference}",
+        "body": "Customer decision on the {kind} proposal: {decision}."
+      },
+      "opsPaymentReceived": {
+        "title": "Payment received for {reference}",
+        "body": "{amount} was paid for booking {reference}."
+      },
+      "opsContactReceived": {
+        "title": "New contact message",
+        "body": "{name} sent a message through the contact form."
+      }
+    },
+    "labels": {
+      "accepted": "accepted",
+      "rejected": "declined",
+      "schedule": "schedule",
+      "price": "price",
+      "worker": "professional"
+    },
+    "email": {
+      "greeting": "Hello {name},",
+      "greetingNoName": "Hello,",
+      "cta": "View details",
+      "footer": "You are receiving this email because of activity on your Meraki Homes account or booking.",
+      "preferencesHint": "You can choose which emails you receive in your account settings."
+    },
+    "ui": {
+      "title": "Notifications",
+      "open": "Open notifications",
+      "close": "Close notifications",
+      "empty": "You have no notifications yet.",
+      "loadError": "Notifications could not be loaded. Please try again.",
+      "markAllRead": "Mark all as read",
+      "loadMore": "Load more",
+      "unreadLabel": "Unread",
+      "preferencesTitle": "Notification preferences",
+      "preferencesHint": "Choose how we reach you. In-app notifications are always on.",
+      "preferencesSaved": "Preferences saved.",
+      "preferencesError": "Preferences could not be saved. Please try again.",
+      "channelEmail": "Email",
+      "channelPush": "Push",
+      "alwaysOn": "Always on",
+      "categories": {
+        "booking": "Booking updates",
+        "proposal": "Proposals that need your decision",
+        "payment": "Payments and receipts",
+        "account": "Account and security",
+        "ops": "Operations alerts"
+      }
+    }
   }
 }

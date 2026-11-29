@@ -49,6 +49,22 @@ function lookup(locale, namespace, key) {
   return null;
 }
 
+function walk(catalog, path) {
+  let node = catalog;
+  for (const part of path.split('.')) {
+    if (node === null || typeof node !== 'object') return null;
+    node = node[part];
+  }
+  return typeof node === 'string' && node.trim() ? node : null;
+}
+
+/** Any catalog string by dotted path (e.g. `notifications.email.cta`), falling back to English. */
+export function catalogValue(locale, path) {
+  return (
+    walk(catalogs[isUiLocale(locale) ? locale : defaultLocale], path) ?? walk(catalogs[defaultLocale], path)
+  );
+}
+
 /** True when `key` is an errors.* or validation.* catalog key. */
 export function hasApiMessage(key) {
   return (

@@ -10,6 +10,7 @@ import { queryClient } from '../src/lib/query';
 import { C } from '../src/components/ui';
 import { BrandHeader } from '../src/components/BrandHeader';
 import { ErrorBoundary } from '../src/components/ErrorBoundary';
+import { NotificationListeners } from '../src/components/NotificationListeners';
 
 const openRoots = new Set(['index', 'welcome', '(auth)', 'professional']);
 
@@ -74,6 +75,7 @@ export default function RootLayout() {
         <AuthProvider>
           <ErrorBoundary>
             <EntryGate>
+              <NotificationListeners />
               <AppStack />
             </EntryGate>
           </ErrorBoundary>

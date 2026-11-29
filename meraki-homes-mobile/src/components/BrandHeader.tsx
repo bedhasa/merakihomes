@@ -2,6 +2,8 @@ import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import { notificationsApi } from '../lib/notifications';
 import { useAuth } from '../context/AuthContext';
 import { C } from './ui';
 
@@ -10,6 +12,13 @@ const merakiLogo = require('../../assets/meraki-skyline-logo.png');
 export function BrandHeader({ showBack = false }: { showBack?: boolean }) {
   const router = useRouter();
   const { customer } = useAuth();
+  const unread = useQuery({
+    queryKey: ['notifications', 'customer', 'unread'],
+    queryFn: () => notificationsApi.unreadCount('customer'),
+    enabled: !!customer,
+    refetchInterval: 60_000,
+  }).data;
+  const unreadCount = customer ? (unread ?? 0) : 0;
   return (
     <View style={s.wrap}>
       {showBack ? (
@@ -41,11 +50,16 @@ export function BrandHeader({ showBack = false }: { showBack?: boolean }) {
       <View style={s.actions}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Notifications"
+          accessibilityLabel={unreadCount ? `Notifications, ${unreadCount} unread` : 'Notifications'}
           style={s.bell}
           onPress={() => router.push('/notifications')}
         >
           <Feather name="bell" color={C.navy} size={20} />
+          {unreadCount > 0 ? (
+            <View style={s.badge}>
+              <Text style={s.badgeText}>{unreadCount > 99 ? '99+' : unreadCount}</Text>
+            </View>
+          ) : null}
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -99,6 +113,19 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  badge: {
+    position: 'absolute',
+    top: 2,
+    right: 1,
+    minWidth: 17,
+    height: 17,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    backgroundColor: C.gold,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: { color: C.navy, fontSize: 10, fontWeight: '900' },
   profileRing: {
     width: 43,
     height: 43,

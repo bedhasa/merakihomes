@@ -14,6 +14,8 @@ import { useApiErrorMessage } from './useApiErrorMessage';
 import { translateDynamic } from './translateDynamic';
 import { Link } from '../i18n/navigation';
 import { useFormatters } from '../i18n/useFormatters';
+import { NotificationPreferences } from '@shared/notifications/NotificationPreferences';
+import { useNotificationLabels } from '../notifications/useNotificationLabels';
 
 const input =
   'mt-2 h-12 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#102A43] focus:outline-none focus:ring-2 focus:ring-[#D4A853]/30';
@@ -156,6 +158,7 @@ export const CustomerAccountPage: React.FC<{ bookings: boolean; onSignOut: () =>
   const tStatus = useTranslations('booking');
   const errorMessage = useApiErrorMessage();
   const { formatDateTime } = useFormatters();
+  const notificationLabels = useNotificationLabels();
   const [customer, setCustomer] = useState<CustomerAccount | null>(null);
   const [rows, setRows] = useState<Awaited<ReturnType<typeof getCustomerBookings>>>([]);
   const [loading, setLoading] = useState(true);
@@ -241,13 +244,18 @@ export const CustomerAccountPage: React.FC<{ bookings: boolean; onSignOut: () =>
         </Link>
       </div>
       {!bookings ? (
-        <section className="mt-7 rounded-lg border border-slate-200 bg-white p-6">
-          <h2 className="font-semibold text-[#102A43]">{t('account.yourBookings')}</h2>
-          <p className="mt-2 text-sm text-slate-600">{t('account.overviewBody')}</p>
-          <Link href="/booking" className="meraki-button mt-5">
-            {t('account.requestService')} <ArrowRight size={16} />
-          </Link>
-        </section>
+        <>
+          <section className="mt-7 rounded-lg border border-slate-200 bg-white p-6">
+            <h2 className="font-semibold text-[#102A43]">{t('account.yourBookings')}</h2>
+            <p className="mt-2 text-sm text-slate-600">{t('account.overviewBody')}</p>
+            <Link href="/booking" className="meraki-button mt-5">
+              {t('account.requestService')} <ArrowRight size={16} />
+            </Link>
+          </section>
+          <div className="mt-6">
+            <NotificationPreferences audience="customer" labels={notificationLabels} />
+          </div>
+        </>
       ) : (
         <section className="mt-6 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white px-5">
           {rows.length === 0 ? (
