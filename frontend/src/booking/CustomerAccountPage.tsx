@@ -1,6 +1,8 @@
 import React,{useEffect,useRef,useState} from 'react';
 import { ArrowRight, RefreshCw, UserRound } from 'lucide-react';
 import { ApiError, CustomerAccount, CustomerPriceProposal, decideCustomerApproval, getCustomerAccount, getCustomerBookings, getCustomerPriceProposals, initializeChapaPayment, loginCustomer, logoutCustomer, registerCustomer, updateCustomerName } from '@shared/api';
+import { NotificationPreferences } from '@shared/notifications/NotificationPreferences';
+import { useNotificationLabels } from '../notifications/useNotificationLabels';
 import { customerPaymentLabel, customerPaymentStatus, getChapaCallbackUrl, getChapaReturnUrl, isChapaPaymentEligible, redirectToChapaCheckout } from './chapaPayment';
 
 const input='mt-2 h-12 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#102A43] focus:outline-none focus:ring-2 focus:ring-[#D4A853]/30';
@@ -13,6 +15,7 @@ export const CustomerAuthPage:React.FC<{mode:'login'|'register';onSignedIn:()=>v
 };
 
 export const CustomerAccountPage:React.FC<{bookings:boolean;onSignOut:()=>void}>=({bookings,onSignOut})=>{
+ const notificationLabels=useNotificationLabels();
  const [customer,setCustomer]=useState<CustomerAccount|null>(null);
  const [rows,setRows]=useState<Awaited<ReturnType<typeof getCustomerBookings>>>([]);
  const [proposals,setProposals]=useState<CustomerPriceProposal[]>([]);
@@ -127,7 +130,7 @@ export const CustomerAccountPage:React.FC<{bookings:boolean;onSignOut:()=>void}>
    })}</div>}
   </section>
 
-  {!bookings?<section className="mt-6 rounded-lg border border-slate-200 bg-white p-6"><h2 className="font-semibold text-[#102A43]">Your bookings</h2><p className="mt-2 text-sm text-slate-600">Requests submitted while signed in appear here. Guest requests can be tracked with the reference and phone used at booking.</p><a href="/booking" className="meraki-button mt-5">Request a service <ArrowRight size={16}/></a></section>:<>
+  {!bookings?<><section className="mt-6 rounded-lg border border-slate-200 bg-white p-6"><h2 className="font-semibold text-[#102A43]">Your bookings</h2><p className="mt-2 text-sm text-slate-600">Requests submitted while signed in appear here. Guest requests can be tracked with the reference and phone used at booking.</p><a href="/booking" className="meraki-button mt-5">Request a service <ArrowRight size={16}/></a></section><div className="mt-6"><NotificationPreferences audience="customer" labels={notificationLabels}/></div></>:<>
    <div className="mt-5 flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-slate-600">Chapa sandbox checkout is available for bookings with an approved price and an unpaid balance.</p><button type="button" onClick={()=>void refreshAccount()} disabled={refreshing} className="inline-flex min-h-10 items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium disabled:opacity-60"><RefreshCw size={15} className={refreshing?'animate-spin':''}/>Refresh status</button></div>
    {paymentError&&<p role="alert" className="mt-4 rounded-md bg-red-50 p-3 text-sm text-red-800">{paymentError}</p>}
    <section className="mt-4 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white px-5">{rows.length===0?<p className="py-8 text-sm text-slate-600">No account bookings yet. Guest requests are not automatically linked to an account.</p>:rows.map(b=>{

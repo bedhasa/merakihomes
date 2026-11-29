@@ -68,6 +68,8 @@ import {
   HomePromotion,
   setManagementProfessionalAccount,
 } from '@shared/api';
+import { NotificationBell } from '@shared/notifications/NotificationBell';
+import { NotificationPreferences } from '@shared/notifications/NotificationPreferences';
 
 type Staff = { id: string; name: string; email: string; role: string };
 const nav = [
@@ -213,6 +215,7 @@ export const ManagementApp: React.FC = () => {
             <BrandMark />
           </div>
           <div className="flex items-center gap-3">
+            <NotificationBell audience="staff" tone="light" onNavigate={navigate} />
             <span className="grid h-9 w-9 place-items-center rounded-full bg-[#E8EDF2] text-sm font-bold text-[#102A43]">
               {staff.name
                 .trim()
@@ -481,6 +484,9 @@ const Dashboard: React.FC<{ navigate: (to: string) => void }> = ({ navigate }) =
           </button>
         </div>
       </section>
+      <div className="mt-6 max-w-2xl">
+        <NotificationPreferences audience="staff" channels={['email']} />
+      </div>
     </>
   );
 };

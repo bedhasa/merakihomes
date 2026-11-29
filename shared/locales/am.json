@@ -618,7 +618,10 @@
     "LIVE_LOCATION_START_FIRST": "ቦታ ከመላክዎ በፊት የቀጥታ አካባቢ ማጋራትን ይጀምሩ።",
     "LIVE_LOCATION_EXPIRED": "ይህ የቀጥታ አካባቢ ክፍለ ጊዜ አብቅቷል። ሁለቱም ወገኖች እንደገና መፍቀድ አለባቸው።",
     "LIVE_LOCATION_NOT_ACTIVE": "ለዚህ ቦታ ማስያዝ የቀጥታ አካባቢ ማጋራት ንቁ አይደለም።",
-    "LIVE_LOCATION_INACTIVE": "የቀጥታ አካባቢ ማጋራት ከአሁን በኋላ ንቁ አይደለም።"
+    "LIVE_LOCATION_INACTIVE": "የቀጥታ አካባቢ ማጋራት ከአሁን በኋላ ንቁ አይደለም።",
+    "NOTIFICATION_NOT_FOUND": "ማሳወቂያው አልተገኘም።",
+    "NOTIFICATION_PREFERENCES_INVALID": "ትክክለኛ የማሳወቂያ ምርጫዎችን ይምረጡ።",
+    "PUSH_DEVICE_INVALID": "የመሣሪያ ማሳወቂያ ምዝገባው ትክክል አይደለም።"
   },
   "validation": {
     "nameRequired": "ስምዎን ያስገቡ።",
@@ -1070,5 +1073,115 @@
     "title": "ይህ ገጽ ሊጫን አልቻለም",
     "body": "የቦታ ማስያዝ እና የመለያ መዝገቦችዎ አልተነኩም። እባክዎ እንደገና ይሞክሩ።",
     "retry": "እንደገና ይሞክሩ"
+  },
+  "notifications": {
+    "events": {
+      "accountWelcome": {
+        "title": "ወደ Meraki Homes እንኳን በደህና መጡ",
+        "body": "መለያዎ ዝግጁ ነው። አገልግሎቶችን ማስያዝና እያንዳንዱን ጥያቄ ከመለያዎ መከታተል ይችላሉ።"
+      },
+      "bookingReceived": {
+        "title": "የቦታ ማስያዝ ጥያቄዎ {reference} ደርሶናል",
+        "body": "የኦፕሬሽን ቡድኑ የ{service} ጥያቄዎን ገምግሞ ቀጠሮውን ያረጋግጣል።"
+      },
+      "bookingConfirmed": {
+        "title": "ቦታ ማስያዝ {reference} ተረጋግጧል",
+        "body": "የ{service} ቀጠሮዎ ለ{date} ተረጋግጧል።"
+      },
+      "bookingInProgress": {
+        "title": "አገልግሎትዎ ተጀምሯል",
+        "body": "የቦታ ማስያዝ {reference} ሥራ በሂደት ላይ ነው።"
+      },
+      "bookingCompleted": {
+        "title": "ቦታ ማስያዝ {reference} ተጠናቋል",
+        "body": "Meraki Homesን ስለመረጡ እናመሰግናለን። አሁን ለ{service} ግምገማ መስጠት ይችላሉ።"
+      },
+      "bookingCancelled": {
+        "title": "ቦታ ማስያዝ {reference} ተሰርዟል",
+        "body": "የ{service} ቦታ ማስያዝዎ ተሰርዟል። ጥያቄ ካለዎት ያግኙን።"
+      },
+      "bookingWorkerAssigned": {
+        "title": "ባለሙያ ተመድቧል",
+        "body": "{worker} ለቦታ ማስያዝ {reference} የ{service} አገልግሎቱን ያከናውናሉ።"
+      },
+      "proposalReschedule": {
+        "title": "ለ{reference} አዲስ ሰዓት ቀርቧል",
+        "body": "የኦፕሬሽን ቡድኑ አዲስ ሰዓት አቅርቧል፦ {date}። እባክዎ በመለያዎ ውስጥ ይቀበሉት ወይም ውድቅ ያድርጉት።"
+      },
+      "proposalPrice": {
+        "title": "ለ{reference} የዋጋ ማሻሻያ",
+        "body": "ለ{service} አዲስ ዋጋ {amount} ቀርቧል። እባክዎ ገምግመው ምላሽ ይስጡ።"
+      },
+      "proposalWorker": {
+        "title": "ለ{reference} የባለሙያ ለውጥ ቀርቧል",
+        "body": "የኦፕሬሽን ቡድኑ ለ{service} ሌላ ባለሙያ አቅርቧል። እባክዎ ገምግመው ምላሽ ይስጡ።"
+      },
+      "paymentReceived": {
+        "title": "ለ{reference} ክፍያ ደርሷል",
+        "body": "የ{amount} ክፍያዎ ደርሶናል። እናመሰግናለን።"
+      },
+      "jobAssigned": {
+        "title": "አዲስ ሥራ ተመድቧል፦ {reference}",
+        "body": "በ{date} የ{service} ሥራ ተመድቦልዎታል።"
+      },
+      "professionalAccountCreated": {
+        "title": "የባለሙያ መለያዎ ዝግጁ ነው",
+        "body": "ሥራዎችዎን ለማየትና አካባቢዎን ለማጋራት በተመዘገበው ስልክ ቁጥርዎ ይግቡ።"
+      },
+      "opsBookingReceived": {
+        "title": "አዲስ ቦታ ማስያዝ {reference}",
+        "body": "{name} {service} ጠይቀዋል።"
+      },
+      "opsProposalDecided": {
+        "title": "ደንበኛው በ{reference} ላይ ምላሽ ሰጥተዋል",
+        "body": "በ{kind} ሀሳብ ላይ የደንበኛው ውሳኔ፦ {decision}።"
+      },
+      "opsPaymentReceived": {
+        "title": "ለ{reference} ክፍያ ደርሷል",
+        "body": "ለቦታ ማስያዝ {reference} {amount} ተከፍሏል።"
+      },
+      "opsContactReceived": {
+        "title": "አዲስ የመገናኛ መልዕክት",
+        "body": "{name} በመገናኛ ቅጹ በኩል መልዕክት ልከዋል።"
+      }
+    },
+    "labels": {
+      "accepted": "ተቀብለዋል",
+      "rejected": "ውድቅ አድርገዋል",
+      "schedule": "የሰዓት",
+      "price": "የዋጋ",
+      "worker": "የባለሙያ"
+    },
+    "email": {
+      "greeting": "ሰላም {name}፣",
+      "greetingNoName": "ሰላም፣",
+      "cta": "ዝርዝሩን ይመልከቱ",
+      "footer": "ይህን ኢሜይል የተቀበሉት በMeraki Homes መለያዎ ወይም ቦታ ማስያዝዎ ላይ በተደረገ እንቅስቃሴ ምክንያት ነው።",
+      "preferencesHint": "የሚቀበሏቸውን ኢሜይሎች በመለያ ቅንብሮችዎ ውስጥ መምረጥ ይችላሉ።"
+    },
+    "ui": {
+      "title": "ማሳወቂያዎች",
+      "open": "ማሳወቂያዎችን ክፈት",
+      "close": "ማሳወቂያዎችን ዝጋ",
+      "empty": "እስካሁን ምንም ማሳወቂያ የለዎትም።",
+      "loadError": "ማሳወቂያዎችን መጫን አልተቻለም። እባክዎ እንደገና ይሞክሩ።",
+      "markAllRead": "ሁሉንም እንደተነበበ ምልክት አድርግ",
+      "loadMore": "ተጨማሪ ጫን",
+      "unreadLabel": "ያልተነበበ",
+      "preferencesTitle": "የማሳወቂያ ምርጫዎች",
+      "preferencesHint": "በምን መንገድ እንድናገኝዎ እንደሚፈልጉ ይምረጡ። በመተግበሪያ ውስጥ ያሉ ማሳወቂያዎች ሁልጊዜ በርተዋል።",
+      "preferencesSaved": "ምርጫዎች ተቀምጠዋል።",
+      "preferencesError": "ምርጫዎችን ማስቀመጥ አልተቻለም። እባክዎ እንደገና ይሞክሩ።",
+      "channelEmail": "ኢሜይል",
+      "channelPush": "የስልክ ማሳወቂያ",
+      "alwaysOn": "ሁልጊዜ በርቷል",
+      "categories": {
+        "booking": "የቦታ ማስያዝ ዝማኔዎች",
+        "proposal": "ውሳኔዎን የሚጠብቁ ሀሳቦች",
+        "payment": "ክፍያዎችና ደረሰኞች",
+        "account": "መለያና ደህንነት",
+        "ops": "የኦፕሬሽን ማሳወቂያዎች"
+      }
+    }
   }
 }

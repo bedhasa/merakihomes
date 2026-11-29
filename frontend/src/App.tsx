@@ -15,6 +15,8 @@ import { BrandMark } from './website/home/BrandMark';
 import { LanguageSwitcher } from './components/LanguageSwitcher';
 import { Link, useRouter } from './i18n/navigation';
 import { splitPathAndSearch, stripLocalePrefix } from './i18n/path';
+import { NotificationBell } from '@shared/notifications/NotificationBell';
+import { useNotificationLabels } from './notifications/useNotificationLabels';
 
 const RequestFlow = dynamic(() => import('./booking/RequestFlow').then((module) => module.RequestFlow), {
   ssr: false,
@@ -64,6 +66,7 @@ export default function App({
   const tNav = useTranslations('nav');
   const tCommon = useTranslations('common');
   const locale = useLocale();
+  const notificationLabels = useNotificationLabels();
   const router = useRouter();
 
   useEffect(() => {
@@ -144,6 +147,12 @@ export default function App({
           <LanguageSwitcher
             className="hidden sm:inline-flex [&_button]:text-white [&_button[aria-pressed=true]]:bg-white [&_button[aria-pressed=true]]:text-[#102A43]"
             compact
+          />
+          <NotificationBell
+            audience="customer"
+            locale={locale}
+            labels={notificationLabels}
+            onNavigate={navigate}
           />
           <Link
             href="/login"

@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { registerProfessionalRoutes } from './professionals.mjs';
+import { BOOKING_STATUS_EVENTS, createNotificationService } from './notifications/index.mjs';
 import {
   geoapifyReverseUrl,
   geoapifySearchUrl,
@@ -24,6 +25,7 @@ import {
   apiMessage,
   codeForMessage,
   hasApiMessage,
+  isUiLocale,
   localizeFields,
   localizeService,
   resolveRequestLocale,
@@ -448,7 +450,8 @@ async function failUninitializedChapaPayment(pool,paymentId){
   finally{client.release();}
 }
 
-async function reconcileChapaPayment(pool,transactionReference,verifiedResult=null){
+/** `onVerified(client, payment)` runs inside the transaction when a payment first becomes verified (notifications). */
+async function reconcileChapaPayment(pool,transactionReference,verifiedResult=null,{onVerified}={}){
   const tracked=(await pool.query(`SELECT p.id,p.booking_id,p.amount::numeric AS amount,p.currency,p.status,b.reference AS booking_reference
     FROM payments p JOIN bookings b ON b.id=p.booking_id
     WHERE p.transaction_reference=$1 AND p.provider='chapa' AND p.is_simulated=FALSE`,[transactionReference])).rows[0];
@@ -506,6 +509,7 @@ async function reconcileChapaPayment(pool,transactionReference,verifiedResult=nu
       const totals=(await client.query("SELECT COALESCE(sum(amount),0)::numeric AS paid FROM payments WHERE booking_id=$1 AND status='verified'",[payment.booking_id])).rows[0];
       const totalCents=moneyToCents(String(payment.agreed_amount??payment.starting_estimate)),paidCents=Math.round(Number(totals.paid)*100);
       await client.query('UPDATE payments SET total_paid_after=$1/100.0,remaining_balance=$2/100.0 WHERE id=$3',[paidCents,Math.max(0,totalCents-paidCents),payment.id]);
+      if(payment.status!=='verified')await onVerified?.(client,payment);
     }
     await client.query('COMMIT');
     return{transactionReference,bookingReference:payment.booking_reference,paymentStatus:nextStatus,duplicate};
@@ -570,8 +574,10 @@ async function eligibleWorkers(
     );
 }
 
-export function createApp({ pool = createPool() } = {}) {
+export function createApp({ pool = createPool(), notifications } = {}) {
   const app = express();
+  const notify = notifications ?? createNotificationService({ pool });
+  app.locals.notifications = notify;
   app.disable('x-powered-by');
   const developmentOrigins =
     process.env.NODE_ENV === 'production'
@@ -595,7 +601,7 @@ export function createApp({ pool = createPool() } = {}) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Access-Control-Allow-Credentials', 'true');
       res.setHeader('Vary', 'Origin, Accept-Language');
-      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS');
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
       res.setHeader(
         'Access-Control-Allow-Headers',
         'Accept,Accept-Language,Authorization,Content-Type,Idempotency-Key,X-Filename,X-Locale,X-UI-Locale',
@@ -613,6 +619,12 @@ export function createApp({ pool = createPool() } = {}) {
   });
   app.use((req, res, next) => {
     res.locals.uiLocale = resolveRequestLocale(req);
+    // Only an explicit UI choice (X-Locale, sent by the web app) is stored as a person's notification
+    // language; a bare Accept-Language or no header (mobile) must not overwrite it with the default.
+    const explicit = String(req.get('X-Locale') || req.get('X-UI-Locale') || '')
+      .trim()
+      .toLowerCase();
+    res.locals.explicitLocale = isUiLocale(explicit) ? explicit : null;
     next();
   });
   const uploadDir = resolve(process.env.UPLOAD_DIR || resolve(here, 'uploads'));
@@ -674,6 +686,98 @@ export function createApp({ pool = createPool() } = {}) {
       req.staff = user;
       next();
     });
+  /** Any signed-in, active staff user (own notification feed and preferences). */
+  const staffSessionAuth = asyncRoute(async (req, res, next) => {
+    const claims = verifyToken(cookieValue(req, 'meraki_staff_session'), 'staff');
+    if (!claims) return apiError(res, 401, 'Staff sign-in is required.');
+    const user = (
+      await pool.query(
+        'SELECT id,email,full_name AS name,role_id AS role FROM staff_users WHERE id=$1 AND is_active=TRUE',
+        [claims.sub],
+      )
+    ).rows[0];
+    if (!user) return apiError(res, 401, 'Staff sign-in is required.');
+    req.staff = user;
+    next();
+  });
+  const notificationPreferenceLimit = createRateLimit(60, 10 * 60_000);
+  notify.registerRoutes(app, {
+    basePath: '/api/customers/me',
+    auth: customerAuth,
+    identify: (req) => ({ type: 'customer', id: req.customer.id }),
+    apiError,
+    asyncRoute,
+    limiter: notificationPreferenceLimit,
+  });
+  notify.registerRoutes(app, {
+    basePath: '/api/management/me',
+    auth: staffSessionAuth,
+    identify: (req) => ({ type: 'staff', id: req.staff.id }),
+    apiError,
+    asyncRoute,
+    limiter: notificationPreferenceLimit,
+  });
+  /** booking.received to the customer (or guest email) plus an operations alert, in the booking's transaction. */
+  const notifyBookingReceived = async (client, res, { bookingId, reference, service, name, customerId }) => {
+    const locale = res.locals.uiLocale;
+    if (customerId) await notify.rememberLocale(client, 'customer', customerId, res.locals.explicitLocale);
+    await notify.enqueue(client, 'booking.received', {
+      to: [{ type: 'booking', bookingId }],
+      data: { reference, service },
+      entity: { type: 'booking', id: bookingId },
+      locale,
+    });
+    await notify.enqueue(client, 'ops.booking_received', {
+      to: [{ type: 'staff', permission: 'bookings.manage' }],
+      data: { reference, service, name },
+      entity: { type: 'booking', id: bookingId },
+    });
+  };
+  /** Loads what booking notifications need (reference, service, date) for an existing booking. */
+  const bookingNotificationData = async (db, bookingId) =>
+    (
+      await db.query(
+        `SELECT b.id, b.reference, b.status,
+                COALESCE((SELECT string_agg(i.service_name_snapshot, ', ' ORDER BY i.item_number) FROM booking_items i WHERE i.booking_id=b.id), b.service_name_snapshot) AS service,
+                b.requested_start AS date
+           FROM bookings b WHERE b.id=$1`,
+        [bookingId],
+      )
+    ).rows[0] ?? null;
+  /** payment.received to the customer (or guest) and an operations alert, inside the payment's transaction. */
+  const notifyPaymentReceived = async (client, res, booking, amount) => {
+    const data = { reference: booking.reference, amount, currency: String(booking.currency || '').trim() };
+    await notify.enqueue(client, 'payment.received', {
+      to: [{ type: 'booking', bookingId: booking.id }],
+      data,
+      entity: { type: 'booking', id: booking.id },
+      locale: res?.locals?.uiLocale,
+    });
+    await notify.enqueue(client, 'ops.payment_received', {
+      to: [{ type: 'staff', permission: 'payments.read' }],
+      data,
+      entity: { type: 'booking', id: booking.id },
+    });
+  };
+  const notifyChapaPayment = (client, payment) =>
+    notifyPaymentReceived(
+      client,
+      null,
+      { id: payment.booking_id, reference: payment.booking_reference, currency: payment.currency },
+      Number(payment.amount),
+    );
+  /** Customer-facing booking status change (confirmed, in_progress, completed, cancelled); other statuses send nothing. */
+  const notifyBookingStatus = async (db, bookingId, status) => {
+    const eventKey = BOOKING_STATUS_EVENTS[status];
+    if (!eventKey) return;
+    const booking = await bookingNotificationData(db, bookingId);
+    if (!booking) return;
+    await notify.enqueue(db, eventKey, {
+      to: [{ type: 'booking', bookingId }],
+      data: { reference: booking.reference, service: booking.service, date: booking.date },
+      entity: { type: 'booking', id: bookingId },
+    });
+  };
   const publicAssetUrl = (req, url) => {
     if (typeof url !== 'string' || !url || /^https?:\/\//i.test(url)) return url || '';
     if (url.startsWith('/api/uploads/')) {
@@ -1074,6 +1178,13 @@ export function createApp({ pool = createPool() } = {}) {
           "INSERT INTO customer_contacts(customer_id,contact_type,contact_value) VALUES($1,'phone',$2),($1,'email',$3)",
           [c.id, b.phone.trim(), b.email.trim().toLowerCase()],
         );
+        await notify.rememberLocale(client, 'customer', c.id, res.locals.explicitLocale);
+        await notify.enqueue(client, 'account.welcome', {
+          to: [{ type: 'customer', id: c.id }],
+          data: { name: b.name.trim() },
+          entity: { type: 'customer', id: c.id },
+          locale: res.locals.uiLocale,
+        });
         await client.query('COMMIT');
         writeCookie(res, 'meraki_customer_session', signToken('customer', c.id));
         res
@@ -1110,6 +1221,7 @@ export function createApp({ pool = createPool() } = {}) {
       ).rows[0];
       if (!user || !passwordMatches(password, user.password_hash))
         return apiError(res, 401, 'Email or password is incorrect.', null, 'AUTH_INVALID_CREDENTIALS');
+      await notify.rememberLocale(pool, 'customer', user.id, res.locals.explicitLocale);
       writeCookie(res, 'meraki_customer_session', signToken('customer', user.id));
       res.json({ customer: { id: user.id, name: user.name, email: user.email } });
     }),
@@ -1146,6 +1258,13 @@ export function createApp({ pool = createPool() } = {}) {
           "INSERT INTO audit_logs(actor,action,entity_type,entity_id,reason) VALUES($1,'customer.registered','customer',$2,'Mobile account created')",
           [b.email.trim().toLowerCase(), c.id],
         );
+        await notify.rememberLocale(client, 'customer', c.id, res.locals.explicitLocale);
+        await notify.enqueue(client, 'account.welcome', {
+          to: [{ type: 'customer', id: c.id }],
+          data: { name: b.name.trim() },
+          entity: { type: 'customer', id: c.id },
+          locale: res.locals.uiLocale,
+        });
         await client.query('COMMIT');
         res.status(201).json({
           customer: { id: c.id, name: b.name.trim(), email: b.email.trim().toLowerCase() },
@@ -1182,6 +1301,7 @@ export function createApp({ pool = createPool() } = {}) {
       ).rows[0];
       if (!user || !passwordMatches(password, user.password_hash))
         return apiError(res, 401, 'Email or password is incorrect.', null, 'AUTH_INVALID_CREDENTIALS');
+      await notify.rememberLocale(pool, 'customer', user.id, res.locals.explicitLocale);
       res.json({
         customer: { id: user.id, name: user.name, email: user.email },
         accessToken: signToken('customer', user.id),
@@ -1291,17 +1411,6 @@ export function createApp({ pool = createPool() } = {}) {
       } finally {
         client.release();
       }
-    }),
-  );
-  app.get(
-    '/api/customers/me/notifications',
-    customerAuth,
-    asyncRoute(async (req, res) => {
-      const { rows } = await pool.query(
-        `SELECT id,channel,template,related_entity AS "relatedEntity",status,sent_at AS "sentAt",created_at AS "createdAt" FROM notifications WHERE lower(recipient)=lower($1) OR ($2<>'' AND regexp_replace(recipient,'[^0-9]','','g')=regexp_replace($2,'[^0-9]','','g')) ORDER BY created_at DESC LIMIT 100`,
-        [req.customer.email, req.customer.phone || ''],
-      );
-      res.json({ notifications: rows });
     }),
   );
   const agazActorOrReply = async (req, res, visitorId) => {
@@ -2090,6 +2199,13 @@ ${JSON.stringify(serviceContext)}`;
             JSON.stringify({ itemCount: configured.length }),
           ],
         );
+        await notifyBookingReceived(client, res, {
+          bookingId: booking.id,
+          reference: booking.reference,
+          service: configured.map((item) => item.service.name).join(', '),
+          name: b.name.trim(),
+          customerId: claims?.sub || null,
+        });
         items = (
           await client.query(
             'SELECT id,item_number,service_id AS "serviceId",service_name_snapshot AS "serviceName",package_name_snapshot AS "packageName",item_status AS status,preferred_start_at AS "requestedStart",estimated_duration_minutes AS "durationMinutes",estimated_amount AS estimate,currency FROM booking_items WHERE booking_id=$1 ORDER BY item_number',
@@ -2438,6 +2554,13 @@ ${JSON.stringify(serviceContext)}`;
           `INSERT INTO audit_logs(actor,action,entity_type,entity_id,reason) VALUES($1,'booking.requested','booking',$2,$3)`,
           [customerId ? 'customer' : 'guest', booking.id, lat === null ? 'location_review_required' : ''],
         );
+        await notifyBookingReceived(client, res, {
+          bookingId: booking.id,
+          reference: booking.reference,
+          service: service.name,
+          name: b.name.trim(),
+          customerId,
+        });
         await client.query('COMMIT');
       } catch (e) {
         await client.query('ROLLBACK');
@@ -2669,7 +2792,9 @@ ${JSON.stringify(serviceContext)}`;
          }
          if(amountLeft>0)throw Object.assign(new Error('Approved service item totals do not cover this payment.'),{status:409});
        }
-      await client.query('INSERT INTO audit_logs(actor,action,entity_type,entity_id,reason,metadata) VALUES($1,$2,\'booking\',$3,$4,$5::jsonb)',[booking.customer_name_snapshot,`payment.demo_${outcome}`,booking.id,'Prototype simulation; no real money moved',JSON.stringify({provider,amount:amountCents/100,currency:booking.currency,transactionReference})]);await client.query('COMMIT');
+      await client.query('INSERT INTO audit_logs(actor,action,entity_type,entity_id,reason,metadata) VALUES($1,$2,\'booking\',$3,$4,$5::jsonb)',[booking.customer_name_snapshot,`payment.demo_${outcome}`,booking.id,'Prototype simulation; no real money moved',JSON.stringify({provider,amount:amountCents/100,currency:booking.currency,transactionReference})]);
+      if(status==='verified')await notifyPaymentReceived(client,res,booking,amountCents/100);
+      await client.query('COMMIT');
       if(status!=='verified')return res.json({receipt:null,paymentStatus:'unpaid',message:'Demo payment failed. No successful payment was recorded.'});
       res.status(201).json({receipt:{receiptNumber:transactionReference,bookingReference:booking.reference,serviceName:booking.service_name_snapshot,packageName:booking.package_name_snapshot||'Approved quote',bookingTotal:totalCents/100,currency:booking.currency.trim(),paymentMethod:provider,transactionReference,amountPaid:amountCents/100,totalPaid:newPaid/100,remainingBalance:remaining/100,paymentStatus:remaining?'partially_paid':'paid',paidAt:payment.created_at,simulated:true},paymentStatus:remaining?'partially_paid':'paid',message:'Demo payment simulation succeeded. No real money was charged.'});
     }catch(e){await client.query('ROLLBACK').catch(()=>{});if(e.code==='23505'&&key){const prior=(await pool.query('SELECT transaction_reference,status FROM payments WHERE idempotency_key=$1',[key])).rows[0];if(prior?.status==='verified')return apiError(res,409,'This demo payment was already processed. Look up the receipt.');}throw e;}finally{client.release();}
@@ -2693,7 +2818,7 @@ ${JSON.stringify(serviceContext)}`;
         const verification=await verifyChapaPayment(existing.transactionReference);
         const data=verification?.data;
         if(!data||data.tx_ref!==existing.transactionReference)return apiError(res,502,'Chapa could not confirm the earlier payment attempt. Refresh payment status before trying again.','', 'CHAPA_VERIFICATION_FAILED');
-        const reconciled=await reconcileChapaPayment(pool,existing.transactionReference,verification);
+        const reconciled=await reconcileChapaPayment(pool,existing.transactionReference,verification,{onVerified:notifyChapaPayment});
         if(reconciled.paymentStatus==='verified')return apiError(res,409,'This Chapa payment is already verified. Refresh the booking status.');
         if(reconciled.paymentStatus!=='failed')return apiError(res,409,'A Chapa checkout is still pending. Refresh payment status and try again after it completes.');
       }catch(error){
@@ -2741,7 +2866,7 @@ ${JSON.stringify(serviceContext)}`;
   }));
   const reconcileChapaRequest=async(res,transactionReference)=>{
     if(typeof transactionReference!=='string'||!/^[-A-Za-z0-9_]{1,100}$/.test(transactionReference))return apiError(res,400,'Provide a valid Chapa transaction reference.');
-    try{return res.json(await reconcileChapaPayment(pool,transactionReference));}
+    try{return res.json(await reconcileChapaPayment(pool,transactionReference,null,{onVerified:notifyChapaPayment}));}
     catch(error){
       if(error.httpStatus)return apiError(res,error.httpStatus,error.message);
       if(error.code==='CHAPA_VERIFICATION_FAILED'){
@@ -2860,6 +2985,11 @@ ${JSON.stringify(serviceContext)}`;
         `INSERT INTO audit_logs(actor,action,entity_type,entity_id) VALUES('public','contact.received','contact',$1)`,
         [c.id],
       );
+      await notify.enqueue(pool, 'ops.contact_received', {
+        to: [{ type: 'staff', permission: 'contacts.read' }],
+        data: { name: b.name.trim() },
+        entity: { type: 'contact', id: c.id },
+      });
       res.status(201).json({ submission: { id: c.id, receivedAt: c.created_at } });
     }),
   );
@@ -3222,6 +3352,16 @@ ${JSON.stringify(serviceContext)}`;
             JSON.stringify({ proposalId: proposal.id, proposedStart: new Date(time).toISOString() }),
           ],
         );
+        const rescheduled = await bookingNotificationData(client, current.id);
+        await notify.enqueue(client, 'proposal.reschedule', {
+          to: [{ type: 'booking', bookingId: current.id }],
+          data: {
+            reference: rescheduled.reference,
+            service: rescheduled.service,
+            date: new Date(time).toISOString(),
+          },
+          entity: { type: 'booking', id: current.id },
+        });
         await client.query('COMMIT');
         res.status(201).json({ proposal });
       } catch (e) {
@@ -3306,6 +3446,17 @@ ${JSON.stringify(serviceContext)}`;
             JSON.stringify({ itemId: item.id, proposalId: proposal.id, amount: Number(amount), currency }),
           ],
         );
+        const priced = (
+          await client.query(
+            'SELECT b.reference,i.service_name_snapshot AS service FROM booking_items i JOIN bookings b ON b.id=i.booking_id WHERE i.id=$1',
+            [item.id],
+          )
+        ).rows[0];
+        await notify.enqueue(client, 'proposal.price', {
+          to: [{ type: 'booking', bookingId: item.booking_id }],
+          data: { reference: priced.reference, service: priced.service, amount: Number(amount), currency },
+          entity: { type: 'booking', id: item.booking_id },
+        });
         await client.query('COMMIT');
         res.status(201).json({ proposal });
       } catch (e) {
@@ -3348,6 +3499,17 @@ ${JSON.stringify(serviceContext)}`;
           JSON.stringify({ itemId: req.params.itemId, proposalId: result.rows[0].id }),
         ],
       );
+      const changed = (
+        await pool.query(
+          'SELECT b.reference,i.service_name_snapshot AS service FROM booking_items i JOIN bookings b ON b.id=i.booking_id WHERE i.id=$1',
+          [result.rows[0].itemId],
+        )
+      ).rows[0];
+      await notify.enqueue(pool, 'proposal.worker', {
+        to: [{ type: 'booking', bookingId: req.params.id }],
+        data: { reference: changed?.reference, service: changed?.service },
+        entity: { type: 'booking', id: req.params.id },
+      });
       res.status(201).json({ proposal: result.rows[0] });
     }),
   );
@@ -3530,6 +3692,12 @@ ${JSON.stringify(serviceContext)}`;
           "INSERT INTO audit_logs(actor,action,entity_type,entity_id,reason,metadata) VALUES($1,$2,'booking',$3,$4,$5::jsonb)",
           [req.customer.email, action, entityId, 'Customer decision recorded', JSON.stringify(metadata)],
         );
+        const decided = await bookingNotificationData(client, entityId);
+        await notify.enqueue(client, 'ops.proposal_decided', {
+          to: [{ type: 'staff', permission: 'bookings.manage' }],
+          data: { reference: decided?.reference, kind: req.params.kind, decision },
+          entity: { type: 'booking', id: entityId },
+        });
         await client.query('COMMIT');
         res.json({ decision, kind: req.params.kind });
       } catch (e) {
@@ -3579,6 +3747,18 @@ ${JSON.stringify(serviceContext)}`;
           JSON.stringify({ proposalId: result.rows[0].id }),
         ],
       );
+      const decidedItem = (
+        await pool.query(
+          'SELECT b.id,b.reference FROM booking_items i JOIN bookings b ON b.id=i.booking_id WHERE i.id=$1',
+          [result.rows[0].itemId],
+        )
+      ).rows[0];
+      if (decidedItem)
+        await notify.enqueue(pool, 'ops.proposal_decided', {
+          to: [{ type: 'staff', permission: 'bookings.manage' }],
+          data: { reference: decidedItem.reference, kind: 'worker', decision },
+          entity: { type: 'booking', id: decidedItem.id },
+        });
       res.json({ proposal: result.rows[0] });
     }),
   );
@@ -3766,6 +3946,26 @@ ${JSON.stringify(serviceContext)}`;
             }),
           ],
         );
+        const assigned = (
+          await client.query(
+            `SELECT b.reference,i.service_name_snapshot AS service,w.full_name AS worker
+               FROM booking_items i JOIN bookings b ON b.id=i.booking_id JOIN workers w ON w.id=$2
+              WHERE i.id=$1`,
+            [item.id, workerId],
+          )
+        ).rows[0];
+        if (assigned) {
+          await notify.enqueue(client, 'booking.worker_assigned', {
+            to: [{ type: 'booking', bookingId: booking.id }],
+            data: { reference: assigned.reference, service: assigned.service, worker: assigned.worker },
+            entity: { type: 'booking', id: booking.id },
+          });
+          await notify.enqueue(client, 'job.assigned', {
+            to: [{ type: 'worker', id: workerId }],
+            data: { reference: assigned.reference, service: assigned.service, date: item.preferred_start_at },
+            entity: { type: 'booking', id: booking.id },
+          });
+        }
         await client.query('COMMIT');
         res.status(201).json({ assignment });
       } catch (e) {
@@ -3955,6 +4155,7 @@ ${JSON.stringify(serviceContext)}`;
             JSON.stringify({ itemId: item.id, oldStatus: item.item_status, newStatus: status }),
           ],
         );
+        if (parentStatus !== booking.status) await notifyBookingStatus(client, booking.id, parentStatus);
         await client.query('COMMIT');
         res.json({ booking: { id: booking.id, status: parentStatus }, item: { id: item.id, status } });
       } catch (e) {
@@ -4179,6 +4380,7 @@ ${JSON.stringify(serviceContext)}`;
             }),
           ],
         );
+        if (status !== booking.status) await notifyBookingStatus(client, booking.id, status);
         await client.query('COMMIT');
         res.json({ booking: { id: booking.id, status } });
       } catch (e) {
@@ -4288,6 +4490,10 @@ ${JSON.stringify(serviceContext)}`;
         "INSERT INTO audit_logs(actor,action,entity_type,entity_id,reason,metadata) VALUES($1,'professional.account_set','worker',$2,'Professional sign-in credentials provisioned',$3::jsonb)",
         [req.staff.email, worker.id, JSON.stringify({ phone: normalizedPhone(phone) })],
       );
+      await notify.enqueue(pool, 'professional.account_created', {
+        to: [{ type: 'worker', id: worker.id }],
+        entity: { type: 'worker', id: worker.id },
+      });
       res.json({ ok: true });
     }),
   );
@@ -5151,6 +5357,7 @@ ${JSON.stringify(serviceContext)}`;
     passwordMatches,
     normalizedPhone,
     publicLimit,
+    notify,
   });
   app.use((err, _req, res, _next) => {
     console.error('API error:', err?.message || 'unknown');
@@ -5209,6 +5416,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const app = createApp({ pool }),
     port = Number(process.env.PORT || process.env.API_PORT || 5000);
   const server = app.listen(port, '0.0.0.0', () => console.log(`Meraki API listening on port ${port}`));
+  // The notification outbox worker runs in this process unless a separate worker
+  // (npm run worker:notifications) is deployed with NOTIFICATIONS_WORKER_ENABLED=false here.
+  const notificationWorker =
+    String(process.env.NOTIFICATIONS_WORKER_ENABLED ?? 'true').toLowerCase() !== 'false';
+  if (notificationWorker) app.locals.notifications.startWorker();
   server.on('error', (e) => {
     console.error('API server failed to start:', e.message);
     process.exit(1);
@@ -5227,10 +5439,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       Number(process.env.SHUTDOWN_TIMEOUT_MS || 10_000),
     ).unref();
     server.close(() =>
-      pool.end().then(
-        () => process.exit(0),
-        () => process.exit(1),
-      ),
+      Promise.resolve(app.locals.notifications.stopWorker())
+        .then(() => pool.end())
+        .then(
+          () => process.exit(0),
+          () => process.exit(1),
+        ),
     );
   };
   process.on('SIGTERM', () => shutdown('SIGTERM'));

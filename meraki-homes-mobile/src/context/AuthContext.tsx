@@ -4,6 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import { api, postJson, setAuthExpiredHandler, tokenStore } from '../lib/api';
 import { queryClient } from '../lib/query';
 import type { Customer } from '../lib/types';
+import { registerForPush, unregisterFromPush } from '../lib/push';
 
 const GUEST_KEY = 'meraki.guest.access.v1';
 
@@ -69,6 +70,8 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
     try {
       const result = await api<{ customer: Customer }>('/customers/me');
       setCustomer(result.customer);
+      // FCM tokens can rotate; re-registering on launch keeps the device row current.
+      void registerForPush('customer');
     } catch {
       setCustomer(null);
       await tokenStore.clear().catch(() => undefined);
@@ -89,6 +92,7 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
     );
     await tokenStore.set(result.accessToken);
     setCustomer(result.customer);
+    void registerForPush('customer');
     await queryClient.invalidateQueries();
   }, []);
   const register = useCallback(
@@ -100,6 +104,7 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
       );
       await tokenStore.set(result.accessToken);
       setCustomer(result.customer);
+      void registerForPush('customer');
       await queryClient.invalidateQueries();
     },
     [],
@@ -109,6 +114,7 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
     setGuestAccess(true);
   }, []);
   const signOut = useCallback(async () => {
+    await unregisterFromPush('customer');
     try {
       await api('/mobile/auth/logout', { method: 'POST' });
     } catch {

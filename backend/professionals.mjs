@@ -65,6 +65,7 @@ export function registerProfessionalRoutes(app, deps) {
     passwordMatches,
     normalizedPhone,
     publicLimit,
+    notify,
   } = deps;
 
   const professionalLoginLimit = createRateLimit(10, 15 * 60 * 1000);
@@ -119,6 +120,24 @@ export function registerProfessionalRoutes(app, deps) {
     }
     req.professional = professional;
     next();
+  });
+
+  /** Any signed-in professional with an active credential (notifications do not require eligibility). */
+  const workerSessionAuth = asyncRoute(async (req, res, next) => {
+    const professional = await signedInProfessional(req);
+    if (!professional || !professional.credentialActive)
+      return apiError(res, 401, 'Professional sign-in is required.');
+    req.professional = professional;
+    next();
+  });
+
+  notify?.registerRoutes(app, {
+    basePath: '/api/professionals/me',
+    auth: workerSessionAuth,
+    identify: (req) => ({ type: 'worker', id: req.professional.id }),
+    apiError,
+    asyncRoute,
+    limiter: createRateLimit(60, 10 * 60 * 1000),
   });
 
   function publicProfessional(professional) {
@@ -188,6 +207,7 @@ export function registerProfessionalRoutes(app, deps) {
           'This professional account is not currently active. Contact Meraki Operations.',
         );
       }
+      await notify?.rememberLocale(pool, 'worker', account.id, res.locals.explicitLocale);
       const token = signToken('worker', account.id);
       writeCookie(res, 'meraki_worker_session', token);
       res.json({

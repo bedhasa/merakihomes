@@ -1207,3 +1207,89 @@ export async function saveManagementServicePackage(
     },
   );
 }
+
+// ---------------------------------------------------------------------------
+// Notifications (backend/notifications). One client for every signed-in audience.
+// ---------------------------------------------------------------------------
+
+export type NotificationAudience = 'customer' | 'staff';
+export type NotificationCategory = 'booking' | 'proposal' | 'payment' | 'account' | 'ops';
+export type AppNotification = {
+  id: string;
+  event: string;
+  category: NotificationCategory;
+  title: string;
+  body: string;
+  data: Record<string, unknown>;
+  actionUrl: string | null;
+  entityType: string | null;
+  entityId: string | null;
+  readAt: string | null;
+  createdAt: string;
+};
+export type NotificationFeed = {
+  notifications: AppNotification[];
+  unreadCount: number;
+  nextCursor: string | null;
+};
+export type NotificationPreference = {
+  category: NotificationCategory;
+  locked: boolean;
+  email: boolean;
+  push: boolean;
+};
+export type NotificationPreferenceChange = {
+  category: NotificationCategory;
+  channel: 'email' | 'push';
+  enabled: boolean;
+};
+
+const notificationBase = (audience: NotificationAudience) =>
+  audience === 'staff' ? '/api/management/me' : '/api/customers/me';
+
+export async function listNotifications(
+  audience: NotificationAudience,
+  options: { before?: string | null; limit?: number } = {},
+): Promise<NotificationFeed> {
+  const query = new URLSearchParams();
+  if (options.limit) query.set('limit', String(options.limit));
+  if (options.before) query.set('before', options.before);
+  const suffix = query.toString() ? `?${query}` : '';
+  return request<NotificationFeed>(`${notificationBase(audience)}/notifications${suffix}`);
+}
+export async function getUnreadNotificationCount(audience: NotificationAudience): Promise<number> {
+  return (await request<{ unreadCount: number }>(`${notificationBase(audience)}/notifications/unread-count`))
+    .unreadCount;
+}
+export async function markNotificationRead(
+  audience: NotificationAudience,
+  id: string,
+): Promise<{ notification: AppNotification; unreadCount: number }> {
+  return request(`${notificationBase(audience)}/notifications/${encodeURIComponent(id)}/read`, {
+    method: 'POST',
+    body: '{}',
+  });
+}
+export async function markAllNotificationsRead(audience: NotificationAudience): Promise<void> {
+  await request(`${notificationBase(audience)}/notifications/read-all`, { method: 'POST', body: '{}' });
+}
+export async function getNotificationPreferences(
+  audience: NotificationAudience,
+): Promise<NotificationPreference[]> {
+  return (
+    await request<{ preferences: NotificationPreference[] }>(
+      `${notificationBase(audience)}/notification-preferences`,
+    )
+  ).preferences;
+}
+export async function updateNotificationPreferences(
+  audience: NotificationAudience,
+  preferences: NotificationPreferenceChange[],
+): Promise<NotificationPreference[]> {
+  return (
+    await request<{ preferences: NotificationPreference[] }>(
+      `${notificationBase(audience)}/notification-preferences`,
+      { method: 'PUT', body: JSON.stringify({ preferences }) },
+    )
+  ).preferences;
+}

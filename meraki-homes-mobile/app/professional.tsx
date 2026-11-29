@@ -5,6 +5,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Feather } from '@expo/vector-icons';
 import { Button, C, Card, Empty, Field, Loading, Page, Title } from '../src/components/ui';
 import { loginProfessional, logoutProfessional, professionalApi } from '../src/lib/professionalApi';
+import { registerForPush, unregisterFromPush } from '../src/lib/push';
+import { ProfessionalNotifications } from '../src/components/ProfessionalNotifications';
 
 type Professional = {
   id: string;
@@ -38,7 +40,10 @@ export default function ProfessionalScreen() {
   useEffect(() => {
     const subscription = AppState.addEventListener('change', setAppState);
     professionalApi<{ professional: Professional }>('/professionals/me')
-      .then((result) => setProfessional(result.professional))
+      .then((result) => {
+        setProfessional(result.professional);
+        void registerForPush('professional');
+      })
       .catch(() => setProfessional(null))
       .finally(() => setChecking(false));
     return () => subscription.remove();
@@ -88,6 +93,7 @@ export default function ProfessionalScreen() {
       const result = await professionalApi<{ professional: Professional }>('/professionals/me');
       setProfessional(result.professional);
       setPassword('');
+      void registerForPush('professional');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Professional sign-in failed.');
     } finally {
@@ -197,6 +203,7 @@ export default function ProfessionalScreen() {
           variant="outline"
           style={{ minHeight: 38, paddingHorizontal: 10 }}
           onPress={async () => {
+            await unregisterFromPush('professional');
             await logoutProfessional();
             setProfessional(null);
             await client.invalidateQueries({ queryKey: ['professional-bookings'] });
@@ -204,6 +211,7 @@ export default function ProfessionalScreen() {
         />
       </View>
       {error ? <Text style={{ color: C.red, fontSize: 12 }}>{error}</Text> : null}
+      <ProfessionalNotifications professionalId={professional.id} />
       <Card style={{ gap: 10 }}>
         <Text style={{ color: C.navy, fontWeight: '900', fontSize: 14 }}>Nearby discovery</Text>
         <Text style={{ color: C.slate, fontSize: 12, lineHeight: 18 }}>

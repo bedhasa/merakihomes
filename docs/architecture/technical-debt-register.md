@@ -258,8 +258,9 @@ Line numbers refer to `backend/index.mjs` unless another file is named. That fil
 ## Data layer
 
 ### TD-027: Status columns without CHECK constraints
-- **Problem:** `booking_assignments.assignment_status` (001:35) has no CHECK, yet the one-active-assignment partial index (012:17-19) and every availability query depend on its exact literals. Also unchecked: `payments.payment_stage`, `refunds.status`, `notifications.status/channel`, `worker_services.qualification_status`, and others.
+- **Problem:** `booking_assignments.assignment_status` (001:35) has no CHECK, yet the one-active-assignment partial index (012:17-19) and every availability query depend on its exact literals. Also unchecked: `payments.payment_stage`, `refunds.status`, `worker_services.qualification_status`, and others.
 - **Severity:** Medium. **Recommendation:** Add CHECK constraints using `NOT VALID` followed by `VALIDATE` after a data audit. Needs approval.
+- **Update:** `notifications.status/channel` gained CHECK constraints in migration 021 (the table had never been written to).
 
 ### TD-028: Missing FKs and indexes
 - **Problem:**
