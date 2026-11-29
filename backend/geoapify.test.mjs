@@ -94,7 +94,7 @@ test('location search reports a missing Geoapify key instead of fake results', a
 });
 
 test('mobile app config injects Android Maps keys into native config only', () => {
-  const source = readFileSync(resolve(root, 'meraki-homes-mobile/app.config.ts'), 'utf8');
+  const source = readFileSync(resolve(root, 'meraki-homes-mobile/app.config.js'), 'utf8');
   assert.match(source, /googleMaps:\s*\{\s*apiKey:\s*androidGoogleMapsApiKey/);
   assert.match(source, /googleMapsAndroidConfigured:\s*Boolean/);
   assert.doesNotMatch(source, /EXPO_PUBLIC_GOOGLE/);
