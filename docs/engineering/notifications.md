@@ -112,7 +112,7 @@ Before sending to customers, add **SPF** and **DKIM** records for the `EMAIL_FRO
 ### Push (Firebase Cloud Messaging)
 
 1. Create a Firebase project and add an **Android app** with package `com.merakihomes.mobile`. Download `google-services.json`.
-2. Mobile builds: upload `google-services.json` as an EAS **file** environment variable named `GOOGLE_SERVICES_JSON`. `app.config.ts` adds it only when it is present. Push needs an EAS development or production build; **Expo Go cannot receive remote push**.
+2. Mobile builds: upload `google-services.json` as an EAS **file** environment variable named `GOOGLE_SERVICES_JSON`. `app.config.js` adds it only when it is present. Push needs an EAS development or production build; **Expo Go cannot receive remote push**.
 3. API: in Firebase, go to **Project settings → Service accounts → Generate new private key**. Put the JSON (raw or base64) in `FCM_SERVICE_ACCOUNT_JSON` on the API service only.
 4. Sign in on the Android build and allow notifications. A row appears in `push_devices`, and booking status changes now arrive as pushes.
 

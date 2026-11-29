@@ -1,11 +1,17 @@
-import type { ExpoConfig, ConfigContext } from 'expo/config';
+// Plain JavaScript (not app.config.ts) so EAS CLI can read it on any Node version: a globally run
+// eas-cli has no TypeScript compiler, and Node 20 cannot strip types itself.
 
-function pluginName(plugin: unknown) {
+/** @param {unknown} plugin */
+function pluginName(plugin) {
   return Array.isArray(plugin) ? plugin[0] : plugin;
 }
 
-/** Native map keys are injected only into generated native configuration, never into extra. */
-export default ({ config }: ConfigContext): ExpoConfig => {
+/**
+ * Native map keys are injected only into generated native configuration, never into extra.
+ * @param {import('expo/config').ConfigContext} context
+ * @returns {import('expo/config').ExpoConfig}
+ */
+module.exports = ({ config }) => {
   const androidGoogleMapsApiKey = process.env.GOOGLE_MAPS_ANDROID_API_KEY?.trim();
   const iosGoogleMapsApiKey = process.env.GOOGLE_MAPS_IOS_API_KEY?.trim();
   // Path to the Firebase google-services.json (an EAS "file" environment variable in builds).

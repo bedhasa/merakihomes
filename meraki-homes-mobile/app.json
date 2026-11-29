@@ -18,6 +18,12 @@
     "plugins": ["expo-router", "expo-secure-store", "expo-font"],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "123d625f-ac26-495f-80e9-68d5f23f771b"
+      }
+    },
+    "owner": "merakihomess-team"
   }
 }
