@@ -12,8 +12,7 @@
     },
     "android": {
       "package": "com.merakihomes.mobile",
-      "softwareKeyboardLayoutMode": "resize",
-      "usesCleartextTraffic": true
+      "softwareKeyboardLayoutMode": "resize"
     },
     "plugins": ["expo-router", "expo-secure-store", "expo-font"],
     "experiments": {

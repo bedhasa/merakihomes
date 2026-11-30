@@ -18,6 +18,23 @@ module.exports = ({ config }) => {
   // Push notifications need it; without it the app builds normally and push stays off.
   const googleServicesFile = process.env.GOOGLE_SERVICES_JSON?.trim();
   const plugins = [...(config.plugins ?? [])];
+    // Add the status bar config plugin.
+  if (!plugins.some((plugin) => pluginName(plugin) === 'expo-status-bar')) {
+    plugins.push('expo-status-bar');
+  }
+
+  // Allow HTTP only when the configured API URL uses HTTP.
+  if (!plugins.some((plugin) => pluginName(plugin) === 'expo-build-properties')) {
+    plugins.push([
+      'expo-build-properties',
+      {
+        android: {
+          usesCleartextTraffic:
+            process.env.EXPO_PUBLIC_API_URL?.trim().startsWith('http://') ?? false,
+        },
+      },
+    ]);
+  }
 
   if (!plugins.some((plugin) => pluginName(plugin) === 'expo-location')) {
     plugins.push([
