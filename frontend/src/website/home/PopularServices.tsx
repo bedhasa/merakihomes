@@ -11,8 +11,7 @@ interface PopularServicesProps {
   onExploreAll: () => void;
 }
 
-const imageForService = (id: string, image: string) =>
-  id === 'elder_companion' ? '/elder-companion-care.jpg' : image;
+const imageForService = (id: string, image: string) => image;
 
 const serviceBadgeKeys: Record<
   string,

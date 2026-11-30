@@ -35,8 +35,7 @@ interface MarketingViewProps {
 }
 
 const photo = 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=1400&q=85';
-const imageForService = (id: string, image: string) =>
-  id === 'elder_companion' ? '/elder-companion-care.jpg' : image;
+const imageForService = (id: string, image: string) => image;
 
 export const MarketingView: React.FC<MarketingViewProps> = ({
   services: allServices,
