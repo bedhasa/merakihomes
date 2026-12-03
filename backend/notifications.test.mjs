@@ -469,3 +469,45 @@ test('FCM transport signs a service-account JWT, sends per token and reports unr
   });
   await assert.rejects(failing.send({ tokens: ['t1'], title: 'T', body: 'B' }), /status 503/);
 });
+
+test('Brevo API transport sends over HTTPS and is preferred over SMTP', async () => {
+  const { createBrevoApiTransport, createEmailTransport, parseSender } = await import(
+    './notifications/channels/email.mjs'
+  );
+  assert.deepEqual(parseSender('Meraki Homes <ops@example.test>'), { name: 'Meraki Homes', email: 'ops@example.test' });
+  assert.deepEqual(parseSender('ops@example.test'), { name: 'Meraki Homes', email: 'ops@example.test' });
+
+  const env = { BREVO_API_KEY: 'xkeysib-test', EMAIL_FROM: 'Meraki Homes <ops@example.test>', SMTP_HOST: 'smtp.example.test' };
+  assert.equal(createEmailTransport(env).name, 'brevo-api');
+  assert.equal(createEmailTransport({ ...env, BREVO_API_KEY: '' }).name, 'smtp');
+  assert.equal(createEmailTransport({}, quietLogger).name, 'log');
+
+  const calls = [];
+  const ok = createBrevoApiTransport(env, {
+    fetchImpl: async (url, init) => {
+      calls.push({ url, init });
+      return new Response(JSON.stringify({ messageId: '<abc@smtp-relay.mailin.fr>' }), { status: 201 });
+    },
+  });
+  const result = await ok.send({ to: 'amina@example.test', subject: 'S', text: 'T', html: '<p>H</p>' });
+  assert.deepEqual(result, { providerReference: '<abc@smtp-relay.mailin.fr>' });
+  assert.equal(calls[0].url, 'https://api.brevo.com/v3/smtp/email');
+  assert.equal(calls[0].init.headers['api-key'], 'xkeysib-test');
+  assert.deepEqual(JSON.parse(calls[0].init.body), {
+    sender: { name: 'Meraki Homes', email: 'ops@example.test' },
+    to: [{ email: 'amina@example.test' }],
+    subject: 'S',
+    htmlContent: '<p>H</p>',
+    textContent: 'T',
+  });
+
+  // A rejected request throws (so the worker retries) and never echoes the API key.
+  const failing = createBrevoApiTransport(env, {
+    fetchImpl: async () =>
+      new Response(JSON.stringify({ code: 'unauthorized', message: 'Key not found' }), { status: 401 }),
+  });
+  await assert.rejects(
+    failing.send({ to: 'amina@example.test', subject: 'S', text: 'T', html: 'H' }),
+    (error) => /Brevo API 401: unauthorized Key not found/.test(error.message) && !error.message.includes('xkeysib'),
+  );
+});
