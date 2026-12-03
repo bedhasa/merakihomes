@@ -7,7 +7,6 @@ coverage/
 data/
 .DS_Store
 *.log
-.env*
 !.env.example
 backend/uploads/*
 !backend/uploads/.gitkeep
@@ -27,3 +26,4 @@ google-services.json
 GoogleService-Info.plist
 *service-account*.json
 *firebase-adminsdk*.json
+config.bat
