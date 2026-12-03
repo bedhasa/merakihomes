@@ -5,7 +5,7 @@ Meraki Homes has one notification service, in `backend/notifications/`. Modules 
 | Channel | How it is delivered | Cost |
 |---|---|---|
 | In-app | A row in `notifications`, shown in the web header bell, the management header bell and the mobile app | Free |
-| Email | SMTP through `nodemailer`: Mailpit locally, any SMTP provider in production | Free tiers available |
+| Email | Brevo's HTTPS API in production (`BREVO_API_KEY`), or SMTP through `nodemailer` (Mailpit locally) | Free tiers available |
 | Push | Firebase Cloud Messaging HTTP v1 (Android) | Free |
 
 ## How it works
@@ -22,7 +22,7 @@ worker (in the API process, or npm run worker:notifications)
 
 - **Transactional outbox.** Pass the transaction's `client`. The feed and outbox rows then commit or roll back with the business change. `enqueue` uses a savepoint, so a notification failure never breaks the booking or payment it describes. Failures are logged.
 - **Retries.** A failed send is retried after 1m, 5m, 30m and 2h, up to `NOTIFICATIONS_MAX_ATTEMPTS` (default 5), and then marked `failed`. Each attempt's error is stored in `notification_deliveries.error_message`, with email addresses masked.
-- **Skipped, not faked.** With no SMTP configured, a device with no push token, or a token FCM rejects, the delivery is marked `skipped` with a reason. Tokens that FCM reports as unregistered are disabled in `push_devices`.
+- **Skipped, not faked.** With no email transport configured, a device with no push token, or a token FCM rejects, the delivery is marked `skipped` with a reason. Tokens that FCM reports as unregistered are disabled in `push_devices`.
 - **Language.** Text is rendered from `notifications.*` in `shared/locales/{en,am}.json` in the recipient's language:
   - Customers: `customers.preferred_locale`, stored when the web app sends `X-Locale`.
   - Guests: the language of the request that created the booking.
@@ -39,7 +39,7 @@ worker (in the API process, or npm run worker:notifications)
 | `templates.mjs` | `{param}` interpolation, date and money formatting, branded email HTML. |
 | `worker.mjs` | Outbox claim, send and settle loop. |
 | `routes.mjs` | Feed, read, preferences and push-device routes, mounted for customers, professionals and staff. |
-| `channels/email.mjs`, `channels/push.mjs`, `channels/memory.mjs` | SMTP, FCM (no Firebase SDK, just `node:crypto` and `fetch`), and test transports. |
+| `channels/email.mjs`, `channels/push.mjs`, `channels/memory.mjs` | Email (Brevo HTTPS API or SMTP), FCM (no Firebase SDK, just `node:crypto` and `fetch`), and test transports. |
 
 ### Events wired today
 
@@ -100,6 +100,16 @@ EMAIL_FROM="Meraki Homes <no-reply@meraki.local>"
 ```
 
 ### Production email (free options)
+
+**On Railway, use the Brevo API.** Railway's Trial and Hobby plans block outbound SMTP ports (25, 465, 587 and 2525), so any SMTP option times out there. The Brevo API uses HTTPS on port 443 instead:
+
+```
+BREVO_API_KEY=<Brevo → SMTP & API → API keys; Restricted → Transactional email; starts with xkeysib->
+EMAIL_FROM=Meraki Homes <sender-verified-in-brevo@example.com>
+APP_URL=https://<web app URL>        # makes "View details" links absolute
+```
+
+`BREVO_API_KEY` takes precedence over `SMTP_HOST`. Don't enable Brevo's IP allow-listing, because Railway has no fixed outbound IP. The SMTP options below suit hosts that allow outbound SMTP:
 
 | Option | Settings | Limit |
 |---|---|---|
