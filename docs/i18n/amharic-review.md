@@ -7,6 +7,8 @@ to "Approved" with the reviewer's name and date).
 
 Terminology follows the existing catalog, for example "የቦታ ማስያዝ ማጣቀሻ" for "booking reference".
 
+Category, service and package names and descriptions are not in the locale catalogs. Their Amharic lives in the database columns `name_am` and `description_am`, filled by machine translation (Gemini) when an admin saves, and shown with English as the fallback. Review those texts in the staff portal rather than in this file. The former `serviceCatalog.*` rows are gone because those keys were removed.
+
 ## Pending review
 
 | Key | English | Amharic draft |
@@ -173,22 +175,6 @@ Bilingual fallback files (outside catalogs):
 | `errors.LIVE_LOCATION_EXPIRED` | AI Review (Amharic) | 2026-11-27 |
 | `errors.LIVE_LOCATION_NOT_ACTIVE` | AI Review (Amharic) | 2026-11-27 |
 | `errors.LIVE_LOCATION_INACTIVE` | AI Review (Amharic) | 2026-11-27 |
-| `serviceCatalog.handyman_plumbing.name` | AI Review (Amharic) | 2026-11-27 |
-| `serviceCatalog.handyman_plumbing.description` | AI Review (Amharic) | 2026-11-27 |
-| `serviceCatalog.gardening_outdoor.name` | AI Review (Amharic) | 2026-11-27 |
-| `serviceCatalog.gardening_outdoor.description` | AI Review (Amharic) | 2026-11-27 |
-| `serviceCatalog.office_cleaning.name` | AI Review (Amharic) | 2026-11-27 |
-| `serviceCatalog.office_cleaning.description` | AI Review (Amharic) | 2026-11-27 |
-| `serviceCatalog.elder_companion.name` | AI Review (Amharic) | 2026-11-27 |
-| `serviceCatalog.elder_companion.description` | AI Review (Amharic) | 2026-11-27 |
-| `serviceCatalog.childcare_nanny.name` | AI Review (Amharic) | 2026-11-27 |
-| `serviceCatalog.childcare_nanny.description` | AI Review (Amharic) | 2026-11-27 |
-| `serviceCatalog.cooking_service.name` | AI Review (Amharic) | 2026-11-27 |
-| `serviceCatalog.cooking_service.description` | AI Review (Amharic) | 2026-11-27 |
-| `serviceCatalog.maid_laundry.name` | AI Review (Amharic) | 2026-11-27 |
-| `serviceCatalog.maid_laundry.description` | AI Review (Amharic) | 2026-11-27 |
-| `serviceCatalog.premium_home_cleaning.name` | AI Review (Amharic) | 2026-11-27 |
-| `serviceCatalog.premium_home_cleaning.description` | AI Review (Amharic) | 2026-11-27 |
 | `serviceCopy.handyman_plumbing.overview` | AI Review (Amharic) | 2026-11-27 |
 | `serviceCopy.handyman_plumbing.included.1` | AI Review (Amharic) | 2026-11-27 |
 | `serviceCopy.handyman_plumbing.included.2` | AI Review (Amharic) | 2026-11-27 |
