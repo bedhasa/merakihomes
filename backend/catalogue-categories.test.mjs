@@ -122,7 +122,7 @@ test('PATCH skips translation when text is unchanged', async (t) => {
   assert.equal(res.category.display_order, 5);
 });
 
-test('translator failure keeps empty Amharic, never NULL', async (t) => {
+test('translator failure on POST keeps empty Amharic, never NULL', async (t) => {
   const { base, auth, db } = await fixture(t, async () => null);
   const created = await fetch(`${base}/api/management/categories`, {
     method: 'POST',
@@ -133,15 +133,38 @@ test('translator failure keeps empty Amharic, never NULL', async (t) => {
   const { category } = await created.json();
   assert.equal(category.name_am, '');
   assert.equal(category.description_am, '');
+  const row = (await db.query("SELECT name_am,description_am FROM service_categories WHERE id='cleaning'"))
+    .rows[0];
+  assert.deepEqual(row, { name_am: '', description_am: '' });
+});
+
+test('translator failure on PATCH clears stale Amharic for the changed field only', async (t) => {
+  let failing = false;
+  const { base, auth, db } = await fixture(t, async ({ name, description }) =>
+    failing ? null : { name_am: `AM:${name}`, description_am: `AM:${description}` },
+  );
+  const created = await fetch(`${base}/api/management/categories`, {
+    method: 'POST',
+    headers: auth,
+    body: JSON.stringify(body),
+  }).then((r) => r.json());
+  assert.equal(created.category.name_am, 'AM:Cleaning');
+
+  failing = true;
   const patched = await fetch(`${base}/api/management/categories/cleaning`, {
     method: 'PATCH',
     headers: auth,
     body: JSON.stringify({ ...body, name: 'Other' }),
-  }).then((r) => r.json());
-  assert.equal(patched.category.name_am, '');
-  const row = (await db.query("SELECT name_am,description_am FROM service_categories WHERE id='cleaning'"))
-    .rows[0];
-  assert.deepEqual(row, { name_am: '', description_am: '' });
+  });
+  assert.equal(patched.status, 200);
+  const { category } = await patched.json();
+  assert.equal(category.name, 'Other');
+  assert.equal(category.name_am, '');
+  assert.equal(category.description_am, 'AM:Homes');
+  const row = (
+    await db.query("SELECT name,name_am,description_am FROM service_categories WHERE id='cleaning'")
+  ).rows[0];
+  assert.deepEqual(row, { name: 'Other', name_am: '', description_am: 'AM:Homes' });
 });
 
 test('invalid id, empty slug, missing image are 400; duplicate id is 409', async (t) => {
