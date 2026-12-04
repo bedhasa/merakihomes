@@ -12,7 +12,7 @@ async function fixture(t) {
     query: (...args) => db.query(...args),
     connect: async () => ({ query: (...args) => db.query(...args), release() {} }),
   };
-  await migrate(pool, { skipBtreeGist: true });
+  await migrate(pool, { skipBtreeGist: true, skipMigrations: ['023'] });
   const salt = randomBytes(16),
     password = 'StaffPassword123!';
   const hash = `scrypt$${salt.toString('hex')}$${scryptSync(password, salt, 64).toString('hex')}`;

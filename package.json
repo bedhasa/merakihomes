@@ -20,7 +20,7 @@
     "db:migrate": "node scripts/migrate-dev.mjs",
     "db:seed-demo": "node backend/seed-demo.mjs",
     "db:verify": "node backend/verify-db.mjs",
-    "db:compare-sqlite": "node backend/compare-sqlite-catalogue.mjs",
+    "db:legacy-report": "node backend/legacy-catalogue-report.mjs",
     "db:smoke": "node backend/smoke-live.mjs",
     "env:local": "node scripts/ensure-local-env.mjs",
     "staff:bootstrap": "node backend/create-staff.mjs --bootstrap",

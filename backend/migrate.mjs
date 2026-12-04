@@ -3,7 +3,7 @@ import { createPool, migrate } from './index.mjs';
 
 const pool = createPool();
 try {
-  await migrate(pool, { seedServicesIfEmpty: false });
+  await migrate(pool);
   const { rows } = await pool.query('SELECT version,applied_at FROM schema_migrations ORDER BY version');
   const { rows: services } = await pool.query('SELECT id,name FROM services ORDER BY id');
   console.log(

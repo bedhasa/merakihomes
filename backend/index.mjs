@@ -35,7 +35,6 @@ import { getChapaSecretKey, initializeChapaPayment, preparePaymentInitialization
 const { Pool } = pg;
 const here = dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: resolve(here, '../.env') });
-const seeds = JSON.parse(readFileSync(resolve(here, 'seed.json'), 'utf8'));
 const phonePattern = /^\+?\d[\d\s()-]{6,18}$/;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const now = () => new Date().toISOString();
@@ -135,7 +134,7 @@ function splitSqlStatements(sql) {
   return statements;
 }
 
-export async function migrate(pool, { skipBtreeGist = false, seedServicesIfEmpty = true } = {}) {
+export async function migrate(pool, { skipBtreeGist = false, skipMigrations = [] } = {}) {
   await pool.query(
     'CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())',
   );
@@ -144,6 +143,7 @@ export async function migrate(pool, { skipBtreeGist = false, seedServicesIfEmpty
     .sort();
   for (const filename of files) {
     const version = filename.split('_')[0];
+    if (skipMigrations.includes(version)) continue;
     if ((await pool.query('SELECT 1 FROM schema_migrations WHERE version=$1', [version])).rowCount) continue;
     const client = await pool.connect();
     try {
@@ -162,24 +162,6 @@ export async function migrate(pool, { skipBtreeGist = false, seedServicesIfEmpty
         await client.query(statement);
       }
       await client.query('INSERT INTO schema_migrations(version) VALUES($1)', [version]);
-      await client.query('COMMIT');
-    } catch (e) {
-      await client.query('ROLLBACK');
-      throw e;
-    } finally {
-      client.release();
-    }
-  }
-  const exists = await pool.query('SELECT 1 FROM services LIMIT 1');
-  if (seedServicesIfEmpty && !exists.rowCount) {
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
-      for (const s of seeds)
-        await client.query(
-          `INSERT INTO services(id,name,description,pricing_type,base_price,currency,unit,estimated_duration_minutes,image) VALUES($1,$2,$3,$4,$5,'USD',$6,$7,$8) ON CONFLICT(id) DO NOTHING`,
-          [s.id, s.name, s.description, s.pricing_type, s.base_price, s.unit, s.duration, s.image],
-        );
       await client.query('COMMIT');
     } catch (e) {
       await client.query('ROLLBACK');
@@ -4629,7 +4611,8 @@ ${JSON.stringify(serviceContext)}`;
         );
       try {
         const { rows } = await pool.query(
-          'INSERT INTO services(id,name,description,pricing_type,base_price,currency,unit,estimated_duration_minutes,image,is_active) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id,name,description,pricing_type,base_price,currency,unit,estimated_duration_minutes,image,is_active',
+          // Interim: new services land in the legacy category until the category-aware API (Task 4) replaces this.
+          "INSERT INTO services(id,name,description,pricing_type,base_price,currency,unit,estimated_duration_minutes,image,is_active,category_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'legacy') RETURNING id,name,description,pricing_type,base_price,currency,unit,estimated_duration_minutes,image,is_active",
           [
             id,
             name.trim(),

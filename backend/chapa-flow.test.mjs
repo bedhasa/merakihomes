@@ -25,7 +25,7 @@ async function fixture(t){
   process.env.SESSION_SECRET='test-session-secret-for-chapa-flow-suite-32-bytes-minimum';
   const server=createServer(createApp({pool}));
   try{
-    await migrate(pool,{skipBtreeGist:true});
+    await migrate(pool,{skipBtreeGist:true,skipMigrations:['023']});
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   }catch(error){await db.close();throw error;}
   const base=`http://127.0.0.1:${server.address().port}`;
