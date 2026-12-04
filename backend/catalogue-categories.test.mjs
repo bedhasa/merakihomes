@@ -1,0 +1,207 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { randomBytes, scryptSync } from 'node:crypto';
+import { PGlite } from '@electric-sql/pglite';
+import { createApp, migrate } from './index.mjs';
+
+function hashPassword(password) {
+  const salt = randomBytes(16);
+  return `scrypt$${salt.toString('hex')}$${scryptSync(password, salt, 64).toString('hex')}`;
+}
+
+async function loginAs(base, email) {
+  const login = await fetch(`${base}/api/management/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password: 'StaffPassword123!' }),
+  });
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  return { 'Content-Type': 'application/json', Cookie: cookie };
+}
+
+async function fixture(t, translate) {
+  process.env.SESSION_SECRET = 'test-session-secret-for-management-crud-32bytes';
+  const db = new PGlite();
+  const pool = {
+    query: (...args) => db.query(...args),
+    connect: async () => ({ query: (...args) => db.query(...args), release() {} }),
+  };
+  await migrate(pool, { skipBtreeGist: true });
+  const hash = hashPassword('StaffPassword123!');
+  for (const [name, email, role] of [
+    ['Demo Admin', 'admin@example.test', 'admin'],
+    ['Ops User', 'ops@example.test', 'operations'],
+  ]) {
+    await db.query('INSERT INTO staff_users(full_name,email,password_hash,role_id) VALUES($1,$2,$3,$4)', [
+      name,
+      email,
+      hash,
+      role,
+    ]);
+  }
+  const calls = [];
+  const translateCatalogue =
+    translate ||
+    (async ({ name, description }) => {
+      calls.push({ name, description });
+      return { name_am: `AM:${name}`, description_am: `AM:${description}` };
+    });
+  const server = createServer(createApp({ pool, translateCatalogue }));
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  t.after(async () => {
+    server.close();
+    await db.close();
+  });
+  const auth = await loginAs(base, 'admin@example.test');
+  return { base, db, auth, calls };
+}
+
+const body = {
+  id: 'cleaning',
+  name: 'Cleaning',
+  description: 'Homes',
+  image: '/uploads/c.jpg',
+  displayOrder: 1,
+  active: true,
+};
+
+test('admin creates, lists, updates a category with Amharic filled', async (t) => {
+  const { base, auth } = await fixture(t);
+  const created = await fetch(`${base}/api/management/categories`, {
+    method: 'POST',
+    headers: auth,
+    body: JSON.stringify(body),
+  });
+  assert.equal(created.status, 201);
+  const { category } = await created.json();
+  assert.equal(category.name_am, 'AM:Cleaning');
+  assert.equal(category.description_am, 'AM:Homes');
+
+  const patched = await fetch(`${base}/api/management/categories/cleaning`, {
+    method: 'PATCH',
+    headers: auth,
+    body: JSON.stringify({ ...body, name: 'Cleaning Service' }),
+  });
+  assert.equal(patched.status, 200);
+  const updated = (await patched.json()).category;
+  assert.equal(updated.name_am, 'AM:Cleaning Service');
+  assert.equal(updated.description_am, 'AM:Homes');
+
+  const listed = await fetch(`${base}/api/management/categories`, { headers: auth }).then((r) => r.json());
+  assert.equal(listed.categories.length, 1);
+  assert.equal(listed.categories[0].id, 'cleaning');
+  assert.equal(listed.categories[0].name_am, 'AM:Cleaning Service');
+  assert.equal(Number(listed.categories[0].service_count), 0);
+  assert.equal(listed.categories[0].display_order, 1);
+
+  const missing = await fetch(`${base}/api/management/categories/nope`, {
+    method: 'PATCH',
+    headers: auth,
+    body: JSON.stringify(body),
+  });
+  assert.equal(missing.status, 404);
+});
+
+test('PATCH skips translation when text is unchanged', async (t) => {
+  const { base, auth, calls } = await fixture(t);
+  await fetch(`${base}/api/management/categories`, {
+    method: 'POST',
+    headers: auth,
+    body: JSON.stringify(body),
+  });
+  calls.length = 0;
+  const res = await fetch(`${base}/api/management/categories/cleaning`, {
+    method: 'PATCH',
+    headers: auth,
+    body: JSON.stringify({ ...body, displayOrder: 5 }),
+  }).then((r) => r.json());
+  assert.equal(calls.length, 0);
+  assert.equal(res.category.name_am, 'AM:Cleaning');
+  assert.equal(res.category.display_order, 5);
+});
+
+test('translator failure keeps empty Amharic, never NULL', async (t) => {
+  const { base, auth, db } = await fixture(t, async () => null);
+  const created = await fetch(`${base}/api/management/categories`, {
+    method: 'POST',
+    headers: auth,
+    body: JSON.stringify(body),
+  });
+  assert.equal(created.status, 201);
+  const { category } = await created.json();
+  assert.equal(category.name_am, '');
+  assert.equal(category.description_am, '');
+  const patched = await fetch(`${base}/api/management/categories/cleaning`, {
+    method: 'PATCH',
+    headers: auth,
+    body: JSON.stringify({ ...body, name: 'Other' }),
+  }).then((r) => r.json());
+  assert.equal(patched.category.name_am, '');
+  const row = (await db.query("SELECT name_am,description_am FROM service_categories WHERE id='cleaning'"))
+    .rows[0];
+  assert.deepEqual(row, { name_am: '', description_am: '' });
+});
+
+test('invalid id, empty slug, missing image are 400; duplicate id is 409', async (t) => {
+  const { base, auth } = await fixture(t);
+  const post = (extra) =>
+    fetch(`${base}/api/management/categories`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ ...body, ...extra }),
+    });
+  assert.equal((await post({ id: '' })).status, 400);
+  assert.equal((await post({ id: 'Bad Slug' })).status, 400);
+  assert.equal((await post({ image: '' })).status, 400);
+  assert.equal((await post({ displayOrder: 10000 })).status, 400);
+  assert.equal((await post({})).status, 201);
+  assert.equal((await post({})).status, 409);
+});
+
+test('category with only inactive services cannot be deleted', async (t) => {
+  const { base, db, auth } = await fixture(t);
+  for (const id of ['cleaning', 'caretaker']) {
+    const r = await fetch(`${base}/api/management/categories`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ ...body, id, name: id }),
+    });
+    assert.equal(r.status, 201);
+  }
+  await db.query(
+    "INSERT INTO services(id,name,description,pricing_type,base_price,unit,estimated_duration_minutes,is_active,category_id) VALUES('svc_one','Svc','d','fixed',100,'visit',60,FALSE,'cleaning')",
+  );
+  const blocked = await fetch(`${base}/api/management/categories/cleaning`, {
+    method: 'DELETE',
+    headers: auth,
+  });
+  assert.equal(blocked.status, 409);
+  assert.match((await blocked.json()).error.message, /Move or delete this category's services first/);
+  await db.query("UPDATE services SET category_id='caretaker' WHERE id='svc_one'");
+  const ok = await fetch(`${base}/api/management/categories/cleaning`, { method: 'DELETE', headers: auth });
+  assert.equal(ok.status, 204);
+  const gone = await fetch(`${base}/api/management/categories/cleaning`, { method: 'DELETE', headers: auth });
+  assert.equal(gone.status, 404);
+  const audit = await db.query(
+    "SELECT action FROM audit_logs WHERE entity_type='category' ORDER BY action, created_at",
+  );
+  assert.deepEqual(
+    audit.rows.map((r) => r.action),
+    ['category.created', 'category.created', 'category.deleted'],
+  );
+});
+
+test('operations role cannot create categories', async (t) => {
+  const { base } = await fixture(t);
+  const ops = await loginAs(base, 'ops@example.test');
+  const res = await fetch(`${base}/api/management/categories`, {
+    method: 'POST',
+    headers: ops,
+    body: JSON.stringify(body),
+  });
+  assert.equal(res.status, 403);
+  const list = await fetch(`${base}/api/management/categories`, { headers: ops });
+  assert.equal(list.status, 200);
+});

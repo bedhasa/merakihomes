@@ -4572,6 +4572,176 @@ ${JSON.stringify(serviceContext)}`;
       res.json({ ok: true });
     }),
   );
+  const CATEGORY_COLUMNS =
+    'id,name,name_am,description,description_am,image,display_order,is_active';
+  const CATEGORY_INVALID = 'Enter a valid category ID, name, description, image, display order, and active state.';
+  // Validates the shared POST/PATCH category fields. Returns the normalised values or null.
+  const parseCategoryBody = (b) => {
+    const { name, description, image, displayOrder, active } = b || {};
+    if (
+      typeof name !== 'string' ||
+      name.trim().length < 2 ||
+      name.trim().length > 120 ||
+      typeof description !== 'string' ||
+      description.trim().length > 1000 ||
+      typeof image !== 'string' ||
+      !image.trim() ||
+      image.trim().length > 1000 ||
+      typeof displayOrder !== 'number' ||
+      !Number.isInteger(displayOrder) ||
+      displayOrder < 0 ||
+      displayOrder > 9999 ||
+      typeof active !== 'boolean'
+    )
+      return null;
+    return {
+      name: name.trim(),
+      description: description.trim(),
+      image: image.trim(),
+      displayOrder,
+      active,
+    };
+  };
+  // Machine-translates category text. Fields that do not need translation keep `current`;
+  // a failed or unavailable translation leaves '' (never NULL) and is logged once.
+  const translateCategory = async (id, { name, description }, needName, needDescription, current) => {
+    const result = { name_am: current.name_am, description_am: current.description_am };
+    if (!description) result.description_am = '';
+    if (!needName && !needDescription) return result;
+    const translated = await translateCatalogue({ name, description });
+    if (!translated) {
+      console.error(JSON.stringify({ event: 'catalogue.translate', ok: false, entity: 'category', id }));
+      if (needName) result.name_am = '';
+      if (needDescription) result.description_am = '';
+      return result;
+    }
+    if (needName) result.name_am = translated.name_am ?? '';
+    if (needDescription) result.description_am = translated.description_am ?? '';
+    return result;
+  };
+  app.get(
+    '/api/management/categories',
+    staffAuth('services.read'),
+    asyncRoute(async (_req, res) => {
+      const { rows } = await pool.query(
+        `SELECT c.id,c.name,c.name_am,c.description,c.description_am,c.image,c.display_order,c.is_active,
+                (SELECT COUNT(*)::int FROM services s WHERE s.category_id=c.id) AS service_count
+         FROM service_categories c ORDER BY c.display_order,c.name`,
+      );
+      res.json({ categories: rows });
+    }),
+  );
+  app.post(
+    '/api/management/categories',
+    staffAuth('services.manage'),
+    asyncRoute(async (req, res) => {
+      const { id } = req.body || {};
+      const fields = parseCategoryBody(req.body);
+      if (typeof id !== 'string' || !/^[a-z][a-z0-9-]{1,79}$/.test(id) || !fields)
+        return apiError(res, 400, CATEGORY_INVALID);
+      const am = await translateCategory(id, fields, true, Boolean(fields.description), {
+        name_am: '',
+        description_am: '',
+      });
+      try {
+        const { rows } = await pool.query(
+          `INSERT INTO service_categories(id,name,name_am,description,description_am,image,display_order,is_active) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING ${CATEGORY_COLUMNS}`,
+          [
+            id,
+            fields.name,
+            am.name_am,
+            fields.description,
+            am.description_am,
+            fields.image,
+            fields.displayOrder,
+            fields.active,
+          ],
+        );
+        await pool.query(
+          "INSERT INTO audit_logs(actor,action,entity_type,entity_id,reason) VALUES($1,'category.created','category',$2,'Service category created')",
+          [req.staff.email, id],
+        );
+        res.status(201).json({ category: rows[0] });
+      } catch (e) {
+        if (e.code === '23505') return apiError(res, 409, 'A category with that ID already exists.');
+        throw e;
+      }
+    }),
+  );
+  app.patch(
+    '/api/management/categories/:id',
+    staffAuth('services.manage'),
+    asyncRoute(async (req, res) => {
+      const fields = parseCategoryBody(req.body);
+      if (!fields) return apiError(res, 400, CATEGORY_INVALID);
+      const existing = await pool.query(
+        'SELECT name,name_am,description,description_am FROM service_categories WHERE id=$1',
+        [req.params.id],
+      );
+      if (!existing.rows.length) return apiError(res, 404, 'Category not found.');
+      const prev = existing.rows[0];
+      const nameChanged = prev.name !== fields.name;
+      const descriptionChanged = prev.description !== fields.description;
+      // Changed English text invalidates its Amharic counterpart; an empty counterpart is also retried.
+      const am = await translateCategory(
+        req.params.id,
+        fields,
+        nameChanged || !prev.name_am,
+        Boolean(fields.description) && (descriptionChanged || !prev.description_am),
+        {
+          name_am: nameChanged ? '' : prev.name_am,
+          description_am: descriptionChanged ? '' : prev.description_am,
+        },
+      );
+      const { rows } = await pool.query(
+        `UPDATE service_categories SET name=$1,name_am=$2,description=$3,description_am=$4,image=$5,display_order=$6,is_active=$7,updated_at=now() WHERE id=$8 RETURNING ${CATEGORY_COLUMNS}`,
+        [
+          fields.name,
+          am.name_am,
+          fields.description,
+          am.description_am,
+          fields.image,
+          fields.displayOrder,
+          fields.active,
+          req.params.id,
+        ],
+      );
+      if (!rows.length) return apiError(res, 404, 'Category not found.');
+      await pool.query(
+        "INSERT INTO audit_logs(actor,action,entity_type,entity_id,reason,metadata) VALUES($1,'category.updated','category',$2,'Service category updated',$3::jsonb)",
+        [
+          req.staff.email,
+          req.params.id,
+          JSON.stringify({ active: fields.active, displayOrder: fields.displayOrder, image: fields.image }),
+        ],
+      );
+      res.json({ category: rows[0] });
+    }),
+  );
+  app.delete(
+    '/api/management/categories/:id',
+    staffAuth('services.manage'),
+    asyncRoute(async (req, res) => {
+      let deleted;
+      try {
+        deleted = await pool.query('DELETE FROM service_categories WHERE id=$1 RETURNING id', [req.params.id]);
+      } catch (e) {
+        if (e.code === '23503' || e.code === '23001')
+          return apiError(
+            res,
+            409,
+            "Move or delete this category's services first. Deactivate it to hide it.",
+          );
+        throw e;
+      }
+      if (!deleted.rowCount) return apiError(res, 404, 'Category not found.');
+      await pool.query(
+        "INSERT INTO audit_logs(actor,action,entity_type,entity_id,reason) VALUES($1,'category.deleted','category',$2,'Service category deleted')",
+        [req.staff.email, req.params.id],
+      );
+      res.status(204).end();
+    }),
+  );
   app.post(
     '/api/management/services',
     staffAuth('services.manage'),
