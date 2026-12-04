@@ -1,170 +1,220 @@
-[
-  {
-    "serviceId": "handyman_plumbing",
-    "name": "Basic Fix",
-    "description": "One minor repair such as a supported plumbing fix, fixture adjustment, or small installation. Parts and larger work are reviewed separately.",
-    "price": 800,
-    "duration": 60
-  },
-  {
-    "serviceId": "handyman_plumbing",
-    "name": "Standard Repairs",
-    "description": "A small set of agreed minor repairs during one visit. Materials and major electrical or structural work are excluded until reviewed.",
-    "price": 1800,
-    "duration": 120
-  },
-  {
-    "serviceId": "handyman_plumbing",
-    "name": "Multiple Repairs",
-    "description": "Several minor repair tasks planned for one visit. Final scope and any parts require customer approval.",
-    "price": 3200,
-    "duration": 180
-  },
-  {
-    "serviceId": "gardening_outdoor",
-    "name": "Small Garden Care",
-    "description": "Basic upkeep for a small garden, balcony, or terrace. Plants and materials are not included.",
-    "price": 700,
-    "duration": 60
-  },
-  {
-    "serviceId": "gardening_outdoor",
-    "name": "Standard Maintenance",
-    "description": "Routine weeding, pruning, and outdoor tidying for a typical home garden. Scope is reviewed first.",
-    "price": 1500,
-    "duration": 120
-  },
-  {
-    "serviceId": "gardening_outdoor",
-    "name": "Extended Outdoor Care",
-    "description": "Longer outdoor-care visit for larger spaces. Landscaping, disposal, and supplies require separate approval.",
-    "price": 2800,
-    "duration": 210
-  },
-  {
-    "serviceId": "office_cleaning",
-    "name": "Small Office Clean",
-    "description": "Cleaning for a small office area. Access, supplies, and exact rooms are agreed before confirmation.",
-    "price": 1800,
-    "duration": 120
-  },
-  {
-    "serviceId": "office_cleaning",
-    "name": "Standard Office Clean",
-    "description": "Cleaning for a medium office footprint, with rooms and schedule confirmed after review.",
-    "price": 3500,
-    "duration": 240
-  },
-  {
-    "serviceId": "office_cleaning",
-    "name": "Extended Office Service",
-    "description": "Extended cleaning for larger commercial spaces. Specialist work and recurring capacity need review.",
-    "price": 6000,
-    "duration": 360
-  },
-  {
-    "serviceId": "elder_companion",
-    "name": "Short Visit",
-    "description": "A short non-medical companionship visit with conversation or shared activities.",
-    "price": 500,
-    "duration": 60
-  },
-  {
-    "serviceId": "elder_companion",
-    "name": "Half-Day Support",
-    "description": "A longer companionship visit with agreed light everyday support. Not nursing or emergency care.",
-    "price": 1200,
-    "duration": 240
-  },
-  {
-    "serviceId": "elder_companion",
-    "name": "Extended Support",
-    "description": "An extended non-medical visit. Suitability, support needs, and schedule are reviewed with the household.",
-    "price": 2200,
-    "duration": 480
-  },
-  {
-    "serviceId": "childcare_nanny",
-    "name": "Short Session",
-    "description": "A short childcare session. Child ages, caregiver suitability, and schedule require confirmation.",
-    "price": 500,
-    "duration": 60
-  },
-  {
-    "serviceId": "childcare_nanny",
-    "name": "Half-Day Care",
-    "description": "A half-day childcare request. Care needs and provider qualifications are reviewed before confirmation.",
-    "price": 1100,
-    "duration": 240
-  },
-  {
-    "serviceId": "childcare_nanny",
-    "name": "Full-Day Care",
-    "description": "A full-day childcare request. No provider is assigned until qualifications and availability are reviewed.",
-    "price": 2000,
-    "duration": 480
-  },
-  {
-    "serviceId": "cooking_service",
-    "name": "Small Meal Preparation",
-    "description": "Preparation of a small meal at home. Ingredients, menu, and dietary requirements are agreed separately.",
-    "price": 700,
-    "duration": 90
-  },
-  {
-    "serviceId": "cooking_service",
-    "name": "Family Meal Preparation",
-    "description": "Meal preparation for a family. Ingredients and dietary needs must be discussed before confirmation.",
-    "price": 1500,
-    "duration": 180
-  },
-  {
-    "serviceId": "cooking_service",
-    "name": "Weekly Meal Plan",
-    "description": "A prototype estimate for a weekly meal-preparation plan. Menu, visits, and ingredients require review.",
-    "price": 5500,
-    "duration": 600
-  },
-  {
-    "serviceId": "maid_laundry",
-    "name": "Small Load",
-    "description": "Wash, fold, or iron a small laundry load. Delicate items and supplies are discussed first.",
-    "price": 350,
-    "duration": 60
-  },
-  {
-    "serviceId": "maid_laundry",
-    "name": "Standard Load",
-    "description": "Laundry and ironing for a typical household load. Garment care and volume are reviewed.",
-    "price": 700,
-    "duration": 120
-  },
-  {
-    "serviceId": "maid_laundry",
-    "name": "Family Laundry",
-    "description": "A larger household laundry visit. Delicate garments and expected turnaround require agreement.",
-    "price": 1300,
-    "duration": 210
-  },
-  {
-    "serviceId": "premium_home_cleaning",
-    "name": "Essential Deep Clean",
-    "description": "Focused deep clean of priority rooms. Property size and supplies are confirmed with you.",
-    "price": 1500,
-    "duration": 120
-  },
-  {
-    "serviceId": "premium_home_cleaning",
-    "name": "Full Home Clean",
-    "description": "Full-home cleaning for a typical home. Scope, supplies, and access are agreed before confirmation.",
-    "price": 3000,
-    "duration": 240
-  },
-  {
-    "serviceId": "premium_home_cleaning",
-    "name": "Extended Deep Clean",
-    "description": "Extended deep-clean request for a larger home. Specialist restoration is excluded unless agreed.",
-    "price": 5000,
-    "duration": 360
-  }
-]
+{
+  "categories": [
+    {
+      "id": "cleaning",
+      "name": "Cleaning Service",
+      "name_am": "ጽዳት",
+      "description": "Professional cleaning and laundry care for your home.",
+      "description_am": "ለቤትዎ ሙያዊ የጽዳትና የልብስ እንክብካቤ አገልግሎት።",
+      "image": "https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=800&q=80",
+      "displayOrder": 1,
+      "services": [
+        {
+          "id": "home_cleaning",
+          "name": "Home Cleaning",
+          "name_am": "የቤት ጽዳት",
+          "description": "Thorough cleaning of living areas, kitchen and bathrooms by a vetted cleaner.",
+          "description_am": "በተረጋገጠ ባለሙያ የሳሎን፣ የኩሽና እና የመታጠቢያ ቤት ጥልቅ ጽዳት።",
+          "pricingType": "fixed",
+          "unit": "visit",
+          "durationMinutes": 120,
+          "image": "https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=800&q=80",
+          "displayOrder": 1,
+          "packages": [
+            {
+              "name": "Standard Clean",
+              "name_am": "መደበኛ ጽዳት",
+              "description": "Routine cleaning of a typical home: floors, surfaces, kitchen and bathrooms. Supplies are not included.",
+              "basePrice": 1200,
+              "currency": "ETB",
+              "durationMinutes": 120
+            },
+            {
+              "name": "Deep Clean",
+              "name_am": "ጥልቅ ጽዳት",
+              "description": "Longer, detailed cleaning including appliances, windows and hard-to-reach areas. Scope is confirmed before the visit.",
+              "basePrice": 2400,
+              "currency": "ETB",
+              "durationMinutes": 240
+            }
+          ]
+        },
+        {
+          "id": "cloth_washing",
+          "name": "Cloth Washing",
+          "name_am": "ልብስ ማጠብ",
+          "description": "Washing, drying and folding of household laundry.",
+          "description_am": "የቤት ልብሶችን ማጠብ፣ ማድረቅ እና ማጣጠፍ።",
+          "pricingType": "fixed",
+          "unit": "visit",
+          "durationMinutes": 90,
+          "image": "https://images.unsplash.com/photo-1582735689369-4fe89db7114c?auto=format&fit=crop&w=800&q=80",
+          "displayOrder": 2,
+          "packages": [
+            {
+              "name": "Laundry Basket",
+              "name_am": "አንድ ቅርጫት ልብስ",
+              "description": "Washing and folding of one regular laundry basket. Detergent is not included.",
+              "basePrice": 500,
+              "currency": "ETB",
+              "durationMinutes": 90
+            },
+            {
+              "name": "Family Laundry",
+              "name_am": "የቤተሰብ ልብስ ማጠብ",
+              "description": "Washing, drying and folding for a family-sized load, including bedding.",
+              "basePrice": 1000,
+              "currency": "ETB",
+              "durationMinutes": 180
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "maid",
+      "name": "Maid",
+      "name_am": "ሰራተኛ",
+      "description": "Reliable household help on a full-time or part-time basis.",
+      "description_am": "በቋሚም ሆነ በተመላላሽ የሚሰራ ታማኝ የቤት ሰራተኛ።",
+      "image": "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=800&q=80",
+      "displayOrder": 2,
+      "services": [
+        {
+          "id": "maid_full_time",
+          "name": "Full-Time Maid",
+          "name_am": "ቋሚ ሰራተኛ",
+          "description": "A dedicated household helper working full days for your family.",
+          "description_am": "ለቤተሰብዎ ሙሉ ቀን የሚሰራ ቋሚ የቤት ሰራተኛ።",
+          "pricingType": "fixed",
+          "unit": "day",
+          "durationMinutes": 480,
+          "image": "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=800&q=80",
+          "displayOrder": 1,
+          "packages": [
+            {
+              "name": "Full Day",
+              "name_am": "ሙሉ ቀን",
+              "description": "One full working day of household help covering cleaning, laundry and light meal preparation.",
+              "basePrice": 1500,
+              "currency": "ETB",
+              "durationMinutes": 480
+            }
+          ]
+        },
+        {
+          "id": "maid_part_time",
+          "name": "Part-Time Maid",
+          "name_am": "ተመላላሽ ሰራተኛ",
+          "description": "Flexible household help for a few hours at a time.",
+          "description_am": "ለጥቂት ሰዓታት የሚሰራ ተለዋዋጭ የቤት ሰራተኛ።",
+          "pricingType": "fixed",
+          "unit": "visit",
+          "durationMinutes": 240,
+          "image": "https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?auto=format&fit=crop&w=800&q=80",
+          "displayOrder": 2,
+          "packages": [
+            {
+              "name": "Half Day",
+              "name_am": "ግማሽ ቀን",
+              "description": "Four hours of household help for everyday tasks such as tidying, dishes and laundry.",
+              "basePrice": 800,
+              "currency": "ETB",
+              "durationMinutes": 240
+            },
+            {
+              "name": "Weekly Visit",
+              "name_am": "ሳምንታዊ ጉብኝት",
+              "description": "A regular weekly visit of about three hours to keep the home in order.",
+              "basePrice": 650,
+              "currency": "ETB",
+              "durationMinutes": 180
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "security",
+      "name": "Security",
+      "name_am": "ጥበቃ",
+      "description": "Trained guards to keep your home and family safe.",
+      "description_am": "ቤትዎንና ቤተሰብዎን የሚጠብቁ የሰለጠኑ ጥበቃዎች።",
+      "image": "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=800&q=80",
+      "displayOrder": 3,
+      "services": [
+        {
+          "id": "home_security_guard",
+          "name": "Home Security Guard",
+          "name_am": "የቤት ጥበቃ",
+          "description": "A vetted guard to watch over your home during the day or overnight.",
+          "description_am": "በቀንም ሆነ በሌሊት ቤትዎን የሚጠብቅ የተረጋገጠ ጥበቃ።",
+          "pricingType": "fixed",
+          "unit": "shift",
+          "durationMinutes": 480,
+          "image": "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=800&q=80",
+          "displayOrder": 1,
+          "packages": [
+            {
+              "name": "Day Shift",
+              "name_am": "የቀን ፈረቃ",
+              "description": "An eight-hour daytime guard shift at your residence.",
+              "basePrice": 1200,
+              "currency": "ETB",
+              "durationMinutes": 480
+            },
+            {
+              "name": "Night Shift",
+              "name_am": "የሌሊት ፈረቃ",
+              "description": "An eight-hour overnight guard shift at your residence.",
+              "basePrice": 1500,
+              "currency": "ETB",
+              "durationMinutes": 480
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "caretaker",
+      "name": "Caretaker",
+      "name_am": "ሞግዚት",
+      "description": "Attentive care for children in the comfort of your home.",
+      "description_am": "በቤትዎ ውስጥ ለልጆች የሚደረግ ጥንቃቄ የተሞላበት እንክብካቤ።",
+      "image": "https://images.unsplash.com/photo-1587300003388-59208cc962cb?auto=format&fit=crop&w=800&q=80",
+      "displayOrder": 4,
+      "services": [
+        {
+          "id": "child_care",
+          "name": "Child Care",
+          "name_am": "የሕፃናት እንክብካቤ",
+          "description": "A caring, vetted caretaker for your children at home.",
+          "description_am": "ለልጆችዎ በቤት ውስጥ የሚያስብ የተረጋገጠ ሞግዚት።",
+          "pricingType": "fixed",
+          "unit": "visit",
+          "durationMinutes": 240,
+          "image": "https://images.unsplash.com/photo-1587300003388-59208cc962cb?auto=format&fit=crop&w=800&q=80",
+          "displayOrder": 1,
+          "packages": [
+            {
+              "name": "Half Day Care",
+              "name_am": "የግማሽ ቀን እንክብካቤ",
+              "description": "Four hours of supervised care, play and meals for children at home.",
+              "basePrice": 900,
+              "currency": "ETB",
+              "durationMinutes": 240
+            },
+            {
+              "name": "Full Day Care",
+              "name_am": "የሙሉ ቀን እንክብካቤ",
+              "description": "A full day of child care at your home, including meals and routine activities.",
+              "basePrice": 1600,
+              "currency": "ETB",
+              "durationMinutes": 480
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
