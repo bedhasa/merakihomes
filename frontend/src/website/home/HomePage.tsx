@@ -1,5 +1,5 @@
 import React from 'react';
-import { ServiceCategory } from '@shared/types';
+import { CatalogueService } from '@shared/types';
 import { HeroSection } from './HeroSection';
 import { PopularServices } from './PopularServices';
 import { WhyChooseUs } from './WhyChooseUs';
@@ -11,7 +11,7 @@ import { FaqSection } from './FaqSection';
 import { FinalCta } from './FinalCta';
 
 interface HomePageProps {
-  services: ServiceCategory[];
+  services: CatalogueService[];
   servicesState: 'loading' | 'ready' | 'error';
   onBookNow: (serviceId?: string) => void;
   onExploreServices: () => void;

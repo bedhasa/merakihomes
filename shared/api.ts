@@ -1,4 +1,4 @@
-import { Booking, ServiceCategory, ServicePackage } from './types';
+import { Booking, CatalogueCategory, CatalogueService, ServicePackage } from './types';
 import { defaultLocale, isUiLocale, type UiLocale } from './locales/config';
 import { formatDate } from './utils/formatters';
 
@@ -79,7 +79,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
-export async function getServices(): Promise<ServiceCategory[]> {
+export async function getServices(): Promise<CatalogueService[]> {
   const data = await request<{
     services: Array<
       Record<string, unknown> & {
@@ -91,6 +91,8 @@ export async function getServices(): Promise<ServiceCategory[]> {
         durationMinutes: number;
         image: string;
         pricing_type?: 'fixed' | 'quotation';
+        displayOrder: number;
+        category: CatalogueCategory;
       }
     >;
   }>('/api/services');
@@ -101,12 +103,12 @@ export async function getServices(): Promise<ServiceCategory[]> {
     rating: 0,
     reviewsCount: 0,
     addons: [],
-  })) as ServiceCategory[];
+  })) as CatalogueService[];
 }
 
 export async function getServiceDetails(
   serviceId: string,
-): Promise<{ service: ServiceCategory; packages: ServicePackage[] }> {
+): Promise<{ service: CatalogueService; packages: ServicePackage[] }> {
   const data = await request<{
     service: Record<string, unknown> & {
       id: string;
@@ -135,7 +137,7 @@ export async function getServiceDetails(
       rating: 0,
       reviewsCount: 0,
       addons: [],
-    } as ServiceCategory,
+    } as CatalogueService,
     packages: data.packages,
   };
 }
@@ -987,10 +989,34 @@ export async function saveManagementCustomer(
     body: JSON.stringify(input),
   });
 }
-export type ManagementService = {
+export type ManagementCategory = {
+  id: string;
+  name: string;
+  name_am: string | null;
+  description: string;
+  description_am: string | null;
+  image: string;
+  display_order: number;
+  is_active: boolean;
+  service_count?: number;
+};
+export type ManagementCategoryInput = {
   id: string;
   name: string;
   description: string;
+  image: string;
+  displayOrder: number;
+  active: boolean;
+};
+export type ManagementService = {
+  id: string;
+  name: string;
+  name_am?: string | null;
+  description: string;
+  description_am?: string | null;
+  category_id: string;
+  category_name?: string;
+  display_order: number;
   pricing_type: 'fixed' | 'quotation';
   base_price: string | number;
   currency: string;
@@ -1002,7 +1028,9 @@ export type ManagementService = {
 export type ManagementServicePackage = {
   id: string;
   name: string;
+  name_am?: string | null;
   description: string;
+  description_am?: string | null;
   base_price: string | number;
   currency: 'ETB' | 'USD';
   estimated_duration_minutes: number;
@@ -1135,8 +1163,35 @@ export async function saveManagementServiceQuestions(
 export async function getManagementServices(): Promise<ManagementService[]> {
   return (await request<{ services: ManagementService[] }>('/api/management/services')).services;
 }
+export async function getManagementCategories(): Promise<ManagementCategory[]> {
+  return (await request<{ categories: ManagementCategory[] }>('/api/management/categories')).categories;
+}
+export async function createManagementCategory(input: ManagementCategoryInput): Promise<ManagementCategory> {
+  return (
+    await request<{ category: ManagementCategory }>('/api/management/categories', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    })
+  ).category;
+}
+export async function saveManagementCategory(
+  id: string,
+  input: Omit<ManagementCategoryInput, 'id'>,
+): Promise<ManagementCategory> {
+  return (
+    await request<{ category: ManagementCategory }>(`/api/management/categories/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    })
+  ).category;
+}
+export async function deleteManagementCategory(id: string): Promise<void> {
+  await request(`/api/management/categories/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
 export async function createManagementService(input: {
   id: string;
+  categoryId: string;
+  displayOrder?: number;
   name: string;
   description: string;
   pricingType: 'fixed' | 'quotation';
@@ -1155,6 +1210,8 @@ export async function saveManagementService(service: ManagementService): Promise
     body: JSON.stringify({
       name: service.name,
       description: service.description,
+      categoryId: service.category_id,
+      displayOrder: service.display_order,
       pricingType: service.pricing_type,
       basePrice: Number(service.base_price),
       currency: service.currency,

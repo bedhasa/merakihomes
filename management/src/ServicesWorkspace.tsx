@@ -247,6 +247,7 @@ const CreateServiceForm: React.FC<{ onCreated: () => void }> = ({ onCreated }) =
             try {
               await createManagementService({
                 id,
+                categoryId: '',
                 name,
                 description,
                 pricingType,

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ServiceCategory } from '@shared/types';
+import { CatalogueService } from '@shared/types';
 import {
   ArrowRight,
   Search,
@@ -25,7 +25,7 @@ import AboutPage from './AboutPage';
 import { useFormatters } from '../i18n/useFormatters';
 
 interface MarketingViewProps {
-  services: ServiceCategory[];
+  services: CatalogueService[];
   servicesState: 'loading' | 'ready' | 'error';
   onBookService: (serviceId?: string, packageId?: string) => void;
   selectedServiceId?: string;
@@ -120,7 +120,7 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
   const btn = 'meraki-button';
 
   const renderDemoPackageCard = (
-    service: ServiceCategory,
+    service: CatalogueService,
     copy: ServiceDetailsCopy | undefined,
     showPrototypeNote: boolean,
   ) => (

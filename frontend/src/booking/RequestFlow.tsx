@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { ADDIS_NEIGHBORHOODS } from '@shared/data/mockServices';
-import { Booking, ServiceCategory, ServicePackage } from '@shared/types';
+import { Booking, CatalogueService, ServicePackage } from '@shared/types';
 import { isValidContact } from './request';
 import {
   ApiError,
@@ -36,7 +36,7 @@ import { useFormatters } from '../i18n/useFormatters';
 import { useRouter } from '../i18n/navigation';
 
 type Props = {
-  services: ServiceCategory[];
+  services: CatalogueService[];
   servicesState: 'loading' | 'ready' | 'error';
   presetServiceId?: string | null;
   presetPackageId?: string | null;

@@ -2,11 +2,11 @@ import React, { useState } from 'react';
 import { ArrowRight, Clock3, Star, CheckCircle2 } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useTranslations } from 'next-intl';
-import { ServiceCategory } from '@shared/types';
+import { CatalogueService } from '@shared/types';
 import { useFormatters } from '../../i18n/useFormatters';
 
 interface PopularServicesProps {
-  services: ServiceCategory[];
+  services: CatalogueService[];
   servicesState: 'loading' | 'ready' | 'error';
   onExploreAll: () => void;
 }

@@ -17,12 +17,12 @@ import {
   Wrench,
   type LucideIcon,
 } from 'lucide-react';
-import { ServiceCategory, ServicePackage } from '@shared/types';
+import { CatalogueService, ServicePackage } from '@shared/types';
 import { translateDynamic } from './translateDynamic';
 import { useFormatters } from '../i18n/useFormatters';
 
 type Props = {
-  services: ServiceCategory[];
+  services: CatalogueService[];
   servicesState: 'loading' | 'ready' | 'error';
   serviceId: string;
   onServiceChange: (serviceId: string) => void;
