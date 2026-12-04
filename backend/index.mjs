@@ -4893,6 +4893,17 @@ ${JSON.stringify(serviceContext)}`;
           400,
           'Enter a package name, description, non-negative price, currency, duration, and active state.',
         );
+      // Translate before checking out a client or taking the row lock: the translator can be slow.
+      const known = await pool.query('SELECT 1 FROM services WHERE id=$1', [req.params.id]);
+      if (!known.rowCount) return apiError(res, 404, 'Service not found.');
+      const am = await translateEntity(
+        'package',
+        req.params.id,
+        { name: name.trim(), description: description.trim() },
+        true,
+        Boolean(description.trim()),
+        { name_am: '', description_am: '' },
+      );
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
@@ -4901,14 +4912,6 @@ ${JSON.stringify(serviceContext)}`;
           await client.query('ROLLBACK');
           return apiError(res, 404, 'Service not found.');
         }
-        const am = await translateEntity(
-          'package',
-          req.params.id,
-          { name: name.trim(), description: description.trim() },
-          true,
-          Boolean(description.trim()),
-          { name_am: '', description_am: '' },
-        );
         const { rows } = await client.query(
           `INSERT INTO service_packages(service_id,name,description,base_price,currency,estimated_duration_minutes,is_active,name_am,description_am) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING ${PACKAGE_COLUMNS}`,
           [
