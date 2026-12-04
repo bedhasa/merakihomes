@@ -420,7 +420,9 @@ export function registerProfessionalRoutes(app, deps) {
       let durationMinutes = 60;
       if (filters.serviceId) {
         const service = await pool.query(
-          'SELECT estimated_duration_minutes FROM services WHERE id = $1 AND is_active = TRUE',
+          `SELECT s.estimated_duration_minutes FROM services s
+             JOIN service_categories c ON c.id = s.category_id AND c.is_active = TRUE
+            WHERE s.id = $1 AND s.is_active = TRUE`,
           [filters.serviceId],
         );
         if (!service.rowCount) return apiError(res, 404, 'This service is unavailable.');
@@ -466,6 +468,7 @@ export function registerProfessionalRoutes(app, deps) {
          FROM workers w
          JOIN worker_services ws ON ws.worker_id = w.id AND ws.qualification_status = 'verified'
          JOIN services s ON s.id = ws.service_id AND s.is_active = TRUE
+         JOIN service_categories c ON c.id = s.category_id AND c.is_active = TRUE
         WHERE w.operational_status = 'active'
           AND w.eligibility_status = 'eligible'
           AND w.is_demo = FALSE
@@ -580,11 +583,12 @@ export function registerProfessionalRoutes(app, deps) {
               w.base_rate AS "baseRate", w.rate_currency AS "rateCurrency",
               w.rating, w.review_count AS "reviewCount", w.is_demo AS "isDemo",
               COALESCE(array_agg(DISTINCT s.name) FILTER (WHERE s.name IS NOT NULL), '{}') AS services,
-              COALESCE(array_agg(DISTINCT ws.service_id) FILTER (WHERE ws.service_id IS NOT NULL), '{}') AS "serviceIds",
+              COALESCE(array_agg(DISTINCT s.id) FILTER (WHERE s.id IS NOT NULL), '{}') AS "serviceIds",
               COALESCE(array_agg(DISTINCT ws.qualification_name) FILTER (WHERE ws.qualification_name <> ''), '{}') AS skills
          FROM workers w
          LEFT JOIN worker_services ws ON ws.worker_id = w.id AND ws.qualification_status = 'verified'
-         LEFT JOIN services s ON s.id = ws.service_id AND s.is_active = TRUE
+         LEFT JOIN (services s JOIN service_categories c ON c.id = s.category_id AND c.is_active = TRUE)
+                ON s.id = ws.service_id AND s.is_active = TRUE
         WHERE w.id = $1 AND w.operational_status = 'active' AND w.eligibility_status = 'eligible' AND w.is_demo = FALSE
         GROUP BY w.id`,
         [id],
