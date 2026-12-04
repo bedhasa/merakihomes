@@ -11,6 +11,17 @@ Terminology follows the existing catalog, for example "የቦታ ማስያዝ �
 
 | Key | English | Amharic draft |
 |---|---|---|
+| `categories.eyebrow` | Browse by category | በምድብ ያስሱ |
+| `categories.title` | Services for every part of your home | ለእያንዳንዱ የቤትዎ ፍላጎት አገልግሎት |
+| `categories.subtitle` | Pick a category to see the services, packages and prices available. | የሚገኙ አገልግሎቶችን፣ ጥቅሎችን እና ዋጋዎችን ለማየት ምድብ ይምረጡ። |
+| `categories.serviceCount` | {count, plural, one {# service} other {# services}} | {count, plural, one {# አገልግሎት} other {# አገልግሎቶች}} |
+| `categories.viewServices` | View services | አገልግሎቶችን ይመልከቱ |
+| `categories.imageAlt` | {name} services | የ{name} አገልግሎቶች |
+| `categoryPage.backToAll` | All services | ሁሉም አገልግሎቶች |
+| `categoryPage.notFoundTitle` | Category not found | ምድቡ አልተገኘም |
+| `categoryPage.notFoundBody` | We could not find this category, or it has no services available right now. Browse all services to continue. | ይህን ምድብ ማግኘት አልቻልንም፣ ወይም አሁን የሚገኝ አገልግሎት የለውም። ለመቀጠል ሁሉንም አገልግሎቶች ይመልከቱ። |
+| `servicesPage.jumpTo` | Jump to category | ወደ ምድብ ይሂዱ |
+| `meta.categoryTitle` | {name} Services | የ{name} አገልግሎቶች |
 
 ## Batch 5 drafts (2026-11-27)
 

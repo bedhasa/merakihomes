@@ -1,7 +1,8 @@
 import React from 'react';
 import { CatalogueService } from '@shared/types';
+import { groupByCategory } from '@shared/utils/catalogue';
 import { HeroSection } from './HeroSection';
-import { PopularServices } from './PopularServices';
+import { CategoryGrid } from './CategoryGrid';
 import { WhyChooseUs } from './WhyChooseUs';
 import { WhoWeAre } from './WhoWeAre';
 import { OurValues } from './OurValues';
@@ -15,6 +16,7 @@ interface HomePageProps {
   servicesState: 'loading' | 'ready' | 'error';
   onBookNow: (serviceId?: string) => void;
   onExploreServices: () => void;
+  onCategory: (categoryId: string) => void;
   onAboutClick: () => void;
   onContactClick: () => void;
 }
@@ -24,6 +26,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   servicesState,
   onBookNow,
   onExploreServices,
+  onCategory,
   onAboutClick,
   onContactClick,
 }) => {
@@ -35,12 +38,12 @@ export const HomePage: React.FC<HomePageProps> = ({
       {/* 1. Why Meraki */}
       <WhyChooseUs />
 
-      {/* 2. Featured services */}
-      <PopularServices services={services} servicesState={servicesState} onExploreAll={onExploreServices} />
+      {/* 2. Service categories */}
+      <CategoryGrid services={services} servicesState={servicesState} onCategory={onCategory} />
 
       {/* 3. Who we are and existing trust metrics */}
       <WhoWeAre
-        image={services.find((service) => service.id === 'premium_home_cleaning')?.image}
+        image={groupByCategory(services)[0]?.category.image || undefined}
         onAboutClick={onAboutClick}
       />
 

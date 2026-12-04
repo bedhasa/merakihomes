@@ -118,8 +118,13 @@ export default function App({
   const submitBooking = (payload: BookingRequestPayload, key: string) => postBooking(payload, key);
 
   const serviceRoute = path.match(/^\/services\/([^/]+)$/);
+  const categoryRoute = path.match(/^\/categories\/([^/]+)$/);
   const bookingRoute = path.match(/^\/booking\/([^/]+)$/);
-  const marketingPage = serviceRoute ? 'service-detail' : pageByPath[path];
+  const marketingPage = serviceRoute
+    ? 'service-detail'
+    : categoryRoute
+      ? 'category-detail'
+      : pageByPath[path];
   const nonMarketing = Boolean(marketingPage === undefined);
   const themeLabel = isDarkMode ? tNav('ariaThemeLight') : tNav('ariaThemeDark');
 
@@ -181,7 +186,9 @@ export default function App({
           services={services}
           servicesState={servicesState}
           selectedServiceId={serviceRoute ? decodeURIComponent(serviceRoute[1]) : undefined}
+          selectedCategoryId={categoryRoute ? decodeURIComponent(categoryRoute[1]) : undefined}
           onServiceDetails={(id) => navigate(`/services/${encodeURIComponent(id)}`)}
+          onCategory={(id) => navigate('/categories/' + encodeURIComponent(id))}
           onBookService={(id, packageId) =>
             navigate(
               id

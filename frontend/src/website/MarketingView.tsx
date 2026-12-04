@@ -3,7 +3,6 @@ import { CatalogueService } from '@shared/types';
 import {
   ArrowRight,
   Search,
-  Clock3,
   ChevronDown,
   BadgeCheck,
   ShieldCheck,
@@ -17,7 +16,9 @@ import { useTranslations } from 'next-intl';
 import { ContactForm } from './ContactForm';
 import { getServiceDetails } from '@shared/api';
 import { ServicePackage } from '@shared/types';
-import { useServiceDetailsCopy, type ServiceDetailsCopy } from './serviceDetails';
+import { groupByCategory } from '@shared/utils/catalogue';
+import { CategoryPage } from './CategoryPage';
+import { ServiceCard } from './ServiceCard';
 import { Navbar } from './home/Navbar';
 import { HomePage } from './home/HomePage';
 import { Footer } from './home/Footer';
@@ -30,12 +31,14 @@ interface MarketingViewProps {
   onBookService: (serviceId?: string, packageId?: string) => void;
   selectedServiceId?: string;
   onServiceDetails?: (serviceId: string) => void;
+  selectedCategoryId?: string;
+  onCategory?: (categoryId: string) => void;
   initialSubPage?: string;
   onSubPageChange?: (page: string) => void;
 }
 
 const photo = 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=1400&q=85';
-const imageForService = (id: string, image: string) => image;
+const imageForService = (_id: string, image: string) => image;
 
 export const MarketingView: React.FC<MarketingViewProps> = ({
   services: allServices,
@@ -43,6 +46,8 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
   onBookService,
   selectedServiceId,
   onServiceDetails,
+  selectedCategoryId,
+  onCategory,
   initialSubPage = 'home',
   onSubPageChange,
 }) => {
@@ -56,7 +61,6 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
   const tContact = useTranslations('contact');
   const tPricing = useTranslations('pricingPage');
   const { formatFromPrice, formatMoney } = useFormatters();
-  const serviceCopy = useServiceDetailsCopy();
 
   const [page, setPage] = useState(initialSubPage);
   const [query, setQuery] = useState('');
@@ -117,13 +121,11 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
     () => allServices.filter((s) => `${s.name} ${s.description}`.toLowerCase().includes(query.toLowerCase())),
     [allServices, query],
   );
+  const serviceGroups = useMemo(() => groupByCategory(services), [services]);
+  const allGroups = useMemo(() => groupByCategory(allServices), [allServices]);
   const btn = 'meraki-button';
 
-  const renderDemoPackageCard = (
-    service: CatalogueService,
-    copy: ServiceDetailsCopy | undefined,
-    showPrototypeNote: boolean,
-  ) => (
+  const renderDemoPackageCard = (service: CatalogueService, showPrototypeNote: boolean) => (
     <div className="mt-4 rounded-md border border-[#D4A853]/70 bg-white p-4">
       <p className="text-[11px] font-semibold uppercase tracking-[.16em] text-[#8C6A2F]">
         {tDetail('demoPackage')}
@@ -131,12 +133,8 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
       <h3 className="mt-2 text-base font-semibold text-[#102A43]">
         {tDetail('requestSuffix', { name: service.name })}
       </h3>
-      <p className="mt-2 text-sm leading-6 text-slate-600">{copy?.overview || service.description}</p>
-      <ul className="mt-3 space-y-1 text-xs leading-5 text-slate-600">
-        {(copy?.included || [tDetail('fallbackIncluded')]).slice(0, 3).map((task) => (
-          <li key={task}>- {task}</li>
-        ))}
-      </ul>
+      <p className="mt-2 text-sm leading-6 text-slate-600">{service.description}</p>
+      <p className="mt-3 text-xs leading-5 text-slate-600">{tDetail('fallbackIncluded')}</p>
       <p className="mt-3 border-t border-slate-100 pt-3 text-sm font-semibold text-[#102A43]">
         {service.fromPrice
           ? tDetail('fromPrice', { amount: formatFromPrice(service.fromPrice) ?? '' })
@@ -167,6 +165,7 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
             servicesState={servicesState}
             onBookNow={(serviceId) => onBookService(serviceId)}
             onExploreServices={() => changePage('services')}
+            onCategory={(id) => onCategory?.(id)}
             onAboutClick={() => changePage('about')}
             onContactClick={() => changePage('contact')}
           />
@@ -217,44 +216,46 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
                   {tServices('loadError')}
                 </p>
               ) : (
-                <div className="mt-9 space-y-6 lg:space-y-8">
-                  {services.map((s, index) => (
-                    <button
-                      type="button"
-                      key={s.id}
-                      onClick={() => onServiceDetails?.(s.id)}
-                      className="group grid w-full overflow-hidden rounded-md border border-slate-200 bg-white text-left transition hover:-translate-y-0.5 hover:border-[#D4A853] hover:shadow-[0_8px_24px_rgba(212,168,83,0.2)] focus:outline-none focus:ring-2 focus:ring-[#D4A853] lg:grid-cols-2"
-                    >
-                      <img
-                        src={imageForService(s.id, s.image)}
-                        alt={tServices('serviceAlt', { name: s.name })}
-                        className={`h-56 w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04] motion-reduce:transition-none sm:h-72 lg:h-full lg:min-h-[22rem] ${index % 2 === 0 ? 'lg:order-2' : ''}`}
-                      />
-                      <div
-                        className={`flex flex-col justify-center p-6 sm:p-8 lg:p-10 ${index % 2 === 0 ? 'lg:order-1' : ''}`}
+                <>
+                  {serviceGroups.length > 1 && (
+                    <nav aria-label={tServices('jumpTo')} className="mt-8 flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-semibold uppercase tracking-[.16em] text-slate-500">
+                        {tServices('jumpTo')}
+                      </span>
+                      {serviceGroups.map(({ category }) => (
+                        <a
+                          key={category.id}
+                          href={`#category-${category.id}`}
+                          className="inline-flex min-h-10 items-center rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-[#102A43] transition-colors hover:border-[#D4A853] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] sm:text-sm"
+                        >
+                          {category.name}
+                        </a>
+                      ))}
+                    </nav>
+                  )}
+                  <div className="mt-9 space-y-12 lg:space-y-16">
+                    {serviceGroups.map(({ category, services: groupServices }) => (
+                      <section
+                        key={category.id}
+                        id={`category-${category.id}`}
+                        aria-labelledby={`category-${category.id}-title`}
+                        className="scroll-mt-28"
                       >
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <h2 className="text-xl font-semibold text-[#102A43] sm:text-2xl">{s.name}</h2>
-                            <span className="mt-2 inline-block text-xs font-semibold text-[#102A43] underline underline-offset-4">
-                              {tServices('viewDetails')}
-                            </span>
-                          </div>
-                          <span className="shrink-0 pt-1 text-xs text-slate-500">
-                            <Clock3 size={13} className="mr-1 inline" />
-                            {tServices('minutes', { count: s.durationMinutes })}
-                          </span>
+                        <h2
+                          id={`category-${category.id}-title`}
+                          className="text-2xl font-semibold text-[#102A43] sm:text-3xl"
+                        >
+                          {category.name}
+                        </h2>
+                        <div className="mt-5 space-y-6 lg:space-y-8">
+                          {groupServices.map((s, index) => (
+                            <ServiceCard key={s.id} service={s} index={index} onSelect={onServiceDetails} />
+                          ))}
                         </div>
-                        <p className="mt-4 text-sm leading-6 text-slate-600">{s.description}</p>
-                        <p className="mt-5 text-sm font-semibold">
-                          {s.fromPrice
-                            ? tServices('fromPrice', { amount: formatFromPrice(s.fromPrice) ?? '' })
-                            : tServices('priceAfterReview')}
-                        </p>
-                      </div>
-                    </button>
-                  ))}
-                </div>
+                      </section>
+                    ))}
+                  </div>
+                </>
               )}
               {services.length === 0 && servicesState === 'ready' && (
                 <p className="py-12 text-center text-slate-500">{tServices('emptySearch')}</p>
@@ -263,10 +264,19 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
           </>
         )}
 
+        {page === 'category-detail' && (
+          <CategoryPage
+            services={allServices}
+            servicesState={servicesState}
+            categoryId={selectedCategoryId}
+            onServiceDetails={onServiceDetails}
+            onBackToAll={() => changePage('services')}
+          />
+        )}
+
         {page === 'service-detail' &&
           (() => {
             const service = allServices.find((s) => s.id === selectedServiceId);
-            const copy = serviceCopy(selectedServiceId);
             const selectedPackage = detailPackages.find((p) => p.id === selectedPackageId);
             if (!service) {
               return (
@@ -340,28 +350,8 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
                   </div>
                 </section>
                 <section className="border-y border-slate-200 bg-white">
-                  <div className="mx-auto grid max-w-7xl gap-10 px-5 py-10 lg:grid-cols-[1fr_340px] lg:px-8">
-                    <div>
-                      <h2 className="text-xl font-semibold text-[#102A43]">{tDetail('coversTitle')}</h2>
-                      <p className="mt-3 leading-7 text-slate-600">{copy?.overview || service.description}</p>
-                      <h3 className="mt-7 text-base font-semibold text-[#102A43]">
-                        {tDetail('typicalTasks')}
-                      </h3>
-                      <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-slate-600">
-                        {(copy?.included || [tDetail('fallbackIncluded')]).map((task) => (
-                          <li key={task}>{task}</li>
-                        ))}
-                      </ul>
-                      <h3 className="mt-7 text-base font-semibold text-[#102A43]">
-                        {tDetail('importantDetails')}
-                      </h3>
-                      <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-slate-600">
-                        {(copy?.limitations || [tDetail('fallbackLimit')]).map((item) => (
-                          <li key={item}>{item}</li>
-                        ))}
-                      </ul>
-                    </div>
-                    <aside className="h-fit rounded-md border border-slate-200 bg-[#F7F8FA] p-5">
+                  <div className="mx-auto max-w-7xl px-5 py-10 lg:px-8">
+                    <aside className="h-fit max-w-2xl rounded-md border border-slate-200 bg-[#F7F8FA] p-5">
                       <h2 className="text-lg font-semibold text-[#102A43]">
                         {detailPackages.length ? tDetail('availablePackages') : tDetail('pricing')}
                       </h2>
@@ -380,10 +370,10 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
                           >
                             {tDetail('retryPackages')}
                           </button>
-                          {renderDemoPackageCard(service, copy, false)}
+                          {renderDemoPackageCard(service, false)}
                         </div>
                       ) : detailPackages.length === 0 ? (
-                        renderDemoPackageCard(service, copy, true)
+                        renderDemoPackageCard(service, true)
                       ) : (
                         <>
                           <div className="mt-4 space-y-3">
@@ -593,8 +583,9 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
       <Footer
         onPageChange={changePage}
         onBookNow={() => onBookService()}
-        onServiceSelect={(serviceId) => {
-          if (onServiceDetails) onServiceDetails(serviceId);
+        categories={allGroups.map((group) => group.category)}
+        onCategorySelect={(categoryId) => {
+          if (onCategory) onCategory(categoryId);
           else changePage('services');
         }}
       />

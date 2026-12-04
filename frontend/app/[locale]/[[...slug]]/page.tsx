@@ -57,9 +57,11 @@ export async function generateMetadata({ params }: Pick<PageProps, 'params'>): P
       ? t('homeTitle')
       : pageKey === 'services' && slug[1]
         ? t('serviceTitle', { name: slug[1].replaceAll('_', ' ') })
-        : metaTitleKeys[pageKey]
-          ? t(metaTitleKeys[pageKey])
-          : t('titleDefault');
+        : pageKey === 'categories' && slug[1]
+          ? t('categoryTitle', { name: slug[1].replaceAll(/[-_]+/g, ' ') })
+          : metaTitleKeys[pageKey]
+            ? t(metaTitleKeys[pageKey])
+            : t('titleDefault');
 
   return {
     title,

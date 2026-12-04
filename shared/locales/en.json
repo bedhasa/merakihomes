@@ -29,7 +29,8 @@
     "loginTitle": "Customer Sign In",
     "registerTitle": "Create a Customer Account",
     "accountTitle": "My Account",
-    "serviceTitle": "{name} Service"
+    "serviceTitle": "{name} Service",
+    "categoryTitle": "{name} Services"
   },
   "nav": {
     "home": "Home",
@@ -85,16 +86,6 @@
     "disclaimer": "Booking requests remain distinct from confirmed appointments. Scope, availability, and pricing are reviewed with you before confirmation.",
     "crafted": "Crafted with",
     "forAddis": "for Addis Ababa",
-    "serviceLinks": {
-      "premium_home_cleaning": "Premium Home Cleaning",
-      "cooking_service": "Personal Cooking & Prep",
-      "childcare_nanny": "Childcare & Babysitting",
-      "elder_companion": "Elder Companion Care",
-      "maid_laundry": "Laundry & Ironing",
-      "handyman_plumbing": "Minor Repairs & Handyman",
-      "gardening_outdoor": "Gardening & Grounds",
-      "office_cleaning": "Office & Commercial Cleaning"
-    },
     "team": "Our Team",
     "blog": "Journal & Guides",
     "faq": "FAQs",
@@ -642,33 +633,22 @@
     "bookingTitle": "Fast Booking",
     "bookingBody": "Simple 2-minute booking request. Our local operations team promptly reviews your schedule and confirms your appointment."
   },
+  "categories": {
+    "eyebrow": "Browse by category",
+    "title": "Services for every part of your home",
+    "subtitle": "Pick a category to see the services, packages and prices available.",
+    "serviceCount": "{count, plural, one {# service} other {# services}}",
+    "viewServices": "View services",
+    "imageAlt": "{name} services"
+  },
+  "categoryPage": {
+    "backToAll": "All services",
+    "notFoundTitle": "Category not found",
+    "notFoundBody": "We could not find this category, or it has no services available right now. Browse all services to continue."
+  },
   "featured": {
-    "eyebrow": "Tailored Household Care",
-    "title": "Featured Services",
-    "subtitle": "Every service is delivered by vetted, certified specialists equipped with genuine care and professional standards.",
-    "filterLabel": "Filter featured services",
-    "filterAll": "All Services",
-    "filterCleaning": "Cleaning & Laundry",
-    "filterCare": "Care & Cooking",
-    "filterRepairs": "Repairs & Grounds",
     "loadingLabel": "Loading services",
-    "loadError": "Services could not be loaded at this moment. Please refresh the page.",
-    "emptyCategory": "No services are currently available in this category.",
-    "viewDetails": "View Details",
-    "startingFrom": "Starting from",
-    "priceAfterReview": "Price after review",
-    "verifiedTeam": "Verified Team",
-    "reviewsLabel": "({count} reviews)",
-    "badgeDefault": "Verified Pro",
-    "badgeCleaning": "Most Popular",
-    "badgeCooking": "Customer Favorite",
-    "badgeChildcare": "Verified Caregiver",
-    "badgeElder": "Specialized Care",
-    "badgeHandyman": "Fast Dispatch",
-    "badgeOffice": "Commercial Grade",
-    "badgeGarden": "Seasonal Care",
-    "badgeLaundry": "Household Favorite",
-    "minutes": "{count} min"
+    "loadError": "Services could not be loaded at this moment. Please refresh the page."
   },
   "whoWeAre": {
     "eyebrow": "Who We Are",
@@ -815,7 +795,8 @@
     "minutes": "{count} min",
     "serviceAlt": "{name} service",
     "fromPrice": "From {amount}",
-    "priceAfterReview": "Price after review"
+    "priceAfterReview": "Price after review",
+    "jumpTo": "Jump to category"
   },
   "serviceDetail": {
     "eyebrow": "Service details",
@@ -829,11 +810,7 @@
     "packageReviewNote": "Package price shown is subject to booking review.",
     "typicalDuration": "Typical duration: {count} minutes. Scope and schedule are confirmed with you.",
     "durationReview": "Duration is confirmed after scope review.",
-    "coversTitle": "What this service covers",
-    "typicalTasks": "Typical tasks",
-    "importantDetails": "Important details",
     "fallbackIncluded": "Share your requirements with our team for review.",
-    "fallbackLimit": "Scope and availability are confirmed before an appointment.",
     "availablePackages": "Available packages",
     "pricing": "Pricing",
     "checkingPackages": "Checking package options...",
@@ -910,97 +887,6 @@
     "title": "Clear estimates, confirmed together",
     "subtitle": "Starting prices are shown with each service. Scope changes and final pricing are discussed with you for approval before extra work begins.",
     "browse": "Browse service estimates"
-  },
-  "serviceCopy": {
-    "handyman_plumbing": {
-      "overview": "Get help with supported small repairs around your home, from plumbing issues to minor electrical fixes and painting touch-ups.",
-      "included": {
-        "1": "Plumbing and fixture repairs",
-        "2": "Minor electrical fixes",
-        "3": "Painting touch-ups",
-        "4": "Other supported small repairs agreed after review"
-      },
-      "limitations": {
-        "1": "Major renovation, structural work, and materials are not included unless separately reviewed and approved."
-      }
-    },
-    "gardening_outdoor": {
-      "overview": "Arrange upkeep for a home garden, compound, or terrace. Tell us about the space and the work you need so the scope can be reviewed.",
-      "included": {
-        "1": "Garden and compound upkeep",
-        "2": "Terrace maintenance",
-        "3": "Pruning, weeding, and general care when agreed"
-      },
-      "limitations": {
-        "1": "Planting materials, equipment, disposal, and larger landscaping work need to be confirmed before the request is accepted."
-      }
-    },
-    "office_cleaning": {
-      "overview": "Request cleaning for an office or commercial premises. Share the size, areas, and preferred schedule for an operations review.",
-      "included": {
-        "1": "Cleaning scope for commercial premises",
-        "2": "One-time or recurring schedule requests where available",
-        "3": "A scope and schedule review before confirmation"
-      },
-      "limitations": {
-        "1": "Recurring arrangements depend on confirmed capacity. Supplies, specialist cleaning, and access requirements must be agreed in advance."
-      }
-    },
-    "elder_companion": {
-      "overview": "Arrange a friendly companion visit for an older adult. Share their routines, interests, and the everyday support your household would like reviewed.",
-      "included": {
-        "1": "Conversation and companionship",
-        "2": "Reading, games, or other shared activities",
-        "3": "Light everyday assistance when agreed after review"
-      },
-      "limitations": {
-        "1": "This is a non-medical companion service, not nursing, diagnosis, medication administration, or emergency care. Support needs, suitability, availability, and price are reviewed with the household before confirmation."
-      }
-    },
-    "childcare_nanny": {
-      "overview": "Arrange childcare with a schedule and care needs that fit your family. Share children’s ages and requested hours for review.",
-      "included": {
-        "1": "Childcare requests for infants, toddlers, and school-age children",
-        "2": "Flexible schedule requests",
-        "3": "Care requirements discussed before confirmation"
-      },
-      "limitations": {
-        "1": "Provider availability and qualifications must be confirmed for each request. No appointment is confirmed until the team contacts you."
-      }
-    },
-    "cooking_service": {
-      "overview": "Request in-home meal preparation for daily meals or a weekly plan. Share your menu, dietary needs, servings, and ingredient preferences.",
-      "included": {
-        "1": "Meal preparation at home",
-        "2": "Daily or weekly plan requests",
-        "3": "Menu and dietary preferences reviewed with you"
-      },
-      "limitations": {
-        "1": "Ingredient purchasing, special equipment, and dietary requirements must be agreed before the service is confirmed."
-      }
-    },
-    "maid_laundry": {
-      "overview": "Request household laundry and ironing support, with the garment care and expected volume described up front.",
-      "included": {
-        "1": "Laundry and garment care",
-        "2": "Ironing",
-        "3": "Wash, fold, or other tasks agreed during review"
-      },
-      "limitations": {
-        "1": "Pickup and delivery are not currently listed as a standard option. Detergents, delicate garments, and turnaround time need to be discussed."
-      }
-    },
-    "premium_home_cleaning": {
-      "overview": "Arrange thorough home cleaning for your household. Tell us about the property, priority rooms, and any special surfaces or requirements.",
-      "included": {
-        "1": "Home cleaning scope reviewed for your property",
-        "2": "Priority rooms and tasks agreed with you",
-        "3": "Equipment and supplies discussed before the visit"
-      },
-      "limitations": {
-        "1": "Equipment and supplies are included only when confirmed for your request. Deep restoration or specialist work may require a separate quote."
-      }
-    }
   },
   "assistant": {
     "subtitle": "Meraki Homes AI Assistant",
