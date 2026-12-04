@@ -228,3 +228,154 @@ test('operations role cannot create categories', async (t) => {
   const list = await fetch(`${base}/api/management/categories`, { headers: ops });
   assert.equal(list.status, 200);
 });
+
+const serviceBody = {
+  id: 'deep_clean',
+  categoryId: 'cleaning',
+  displayOrder: 2,
+  name: 'Home Cleaning',
+  description: 'Spotless homes',
+  pricingType: 'fixed',
+  basePrice: 500,
+  currency: 'ETB',
+  unit: 'visit',
+  durationMinutes: 60,
+  image: '',
+  active: true,
+};
+
+const send = (base, auth, method, path, payload) =>
+  fetch(`${base}${path}`, { method, headers: auth, body: JSON.stringify(payload) });
+
+async function seedCategory(base, auth, extra = {}) {
+  const r = await send(base, auth, 'POST', '/api/management/categories', { ...body, ...extra });
+  assert.equal(r.status, 201);
+}
+
+test('service requires an existing category', async (t) => {
+  const { base, auth } = await fixture(t);
+  await seedCategory(base, auth);
+  const { categoryId: _omit, ...withoutCategory } = serviceBody;
+  const missing = await send(base, auth, 'POST', '/api/management/services', withoutCategory);
+  assert.equal(missing.status, 400);
+  const unknown = await send(base, auth, 'POST', '/api/management/services', {
+    ...serviceBody,
+    categoryId: 'nope',
+  });
+  assert.equal(unknown.status, 400);
+  assert.equal((await unknown.json()).error.message, 'Choose an existing category.');
+  const ok = await send(base, auth, 'POST', '/api/management/services', serviceBody);
+  assert.equal(ok.status, 201);
+  const { service } = await ok.json();
+  assert.equal(service.category_id, 'cleaning');
+  assert.equal(service.display_order, 2);
+  assert.equal(service.name_am, 'AM:Home Cleaning');
+  assert.equal(service.description_am, 'AM:Spotless homes');
+  const listed = await fetch(`${base}/api/management/services`, { headers: auth }).then((r) => r.json());
+  assert.equal(listed.services[0].category_name, 'Cleaning');
+  assert.equal(listed.services[0].name_am, 'AM:Home Cleaning');
+});
+
+test('failed re-translation clears stale Amharic', async (t) => {
+  let fail = false;
+  const { base, auth } = await fixture(t, async ({ name, description }) =>
+    fail ? null : { name_am: `AM:${name}`, description_am: `AM:${description}` },
+  );
+  await seedCategory(base, auth);
+  const created = await send(base, auth, 'POST', '/api/management/services', serviceBody);
+  assert.equal(created.status, 201);
+  fail = true;
+  const patched = await send(base, auth, 'PATCH', '/api/management/services/deep_clean', {
+    ...serviceBody,
+    name: 'Deep Home Cleaning',
+  });
+  assert.equal(patched.status, 200);
+  const { service } = await patched.json();
+  assert.equal(service.name, 'Deep Home Cleaning');
+  assert.equal(service.name_am, '');
+  assert.equal(service.description_am, 'AM:Spotless homes');
+  const unknown = await send(base, auth, 'PATCH', '/api/management/services/deep_clean', {
+    ...serviceBody,
+    categoryId: 'nope',
+  });
+  assert.equal(unknown.status, 400);
+  const noOrder = { ...serviceBody };
+  delete noOrder.displayOrder;
+  assert.equal((await send(base, auth, 'PATCH', '/api/management/services/deep_clean', noOrder)).status, 400);
+});
+
+test('package save stores Amharic name', async (t) => {
+  const { base, auth } = await fixture(t);
+  await seedCategory(base, auth);
+  await send(base, auth, 'POST', '/api/management/services', serviceBody);
+  const pkg = {
+    name: 'Studio Clean',
+    description: 'Small flats',
+    basePrice: 900,
+    currency: 'ETB',
+    durationMinutes: 120,
+    active: true,
+  };
+  const created = await send(base, auth, 'POST', '/api/management/services/deep_clean/packages', pkg);
+  assert.equal(created.status, 201);
+  const { package: made } = await created.json();
+  assert.equal(made.name_am, 'AM:Studio Clean');
+  assert.equal(made.description_am, 'AM:Small flats');
+  const patched = await send(base, auth, 'PATCH', `/api/management/services/deep_clean/packages/${made.id}`, {
+    ...pkg,
+    name: 'Studio Deep Clean',
+  });
+  assert.equal(patched.status, 200);
+  const updated = (await patched.json()).package;
+  assert.equal(updated.name_am, 'AM:Studio Deep Clean');
+  assert.equal(updated.description_am, 'AM:Small flats');
+  const listed = await fetch(`${base}/api/management/services/deep_clean/packages`, { headers: auth }).then(
+    (r) => r.json(),
+  );
+  assert.equal(listed.packages[0].name_am, 'AM:Studio Deep Clean');
+});
+
+test('booking rejects a service in an inactive category', async (t) => {
+  const { base, auth } = await fixture(t);
+  await seedCategory(base, auth);
+  await send(base, auth, 'POST', '/api/management/services', serviceBody);
+  const pkg = await send(base, auth, 'POST', '/api/management/services/deep_clean/packages', {
+    name: 'Studio Clean',
+    description: 'Small flats',
+    basePrice: 900,
+    currency: 'ETB',
+    durationMinutes: 120,
+    active: true,
+  }).then((r) => r.json());
+  const booking = {
+    serviceId: 'deep_clean',
+    packageId: pkg.package.id,
+    expectedPackagePrice: 900,
+    expectedPackageCurrency: 'ETB',
+    expectedPackageDuration: 120,
+    name: 'Guest Customer',
+    phone: '+251 911 222 333',
+    neighborhood: 'Bole',
+    address: 'House 2 near road',
+    requestedStart: new Date(Date.now() + 86400000).toISOString(),
+    details: '',
+  };
+  const open = await fetch(`${base}/api/bookings`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(booking),
+  });
+  assert.equal(open.status, 201);
+  const off = await send(base, auth, 'PATCH', '/api/management/categories/cleaning', {
+    ...body,
+    active: false,
+  });
+  assert.equal(off.status, 200);
+  const blocked = await fetch(`${base}/api/bookings`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(booking),
+  });
+  assert.equal(blocked.status, 404);
+  assert.equal((await blocked.json()).error.code, 'BOOKING_SERVICE_UNAVAILABLE');
+});

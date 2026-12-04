@@ -290,6 +290,7 @@ test('service creation is staff-authorized, validated, and recorded in the publi
   const { base } = await fixture(t);
   const payload = {
     id: 'window_care',
+    categoryId: 'legacy',
     name: 'Window Care',
     description: 'Interior and exterior window cleaning.',
     pricingType: 'quotation',

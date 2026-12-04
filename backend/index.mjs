@@ -1963,7 +1963,10 @@ ${JSON.stringify(serviceContext)}`;
             items: `Item ${index + 1} needs a service.`,
           });
         const service = (
-          await pool.query('SELECT * FROM services WHERE id=$1 AND is_active=TRUE', [serviceId])
+          await pool.query(
+            'SELECT s.* FROM services s JOIN service_categories c ON c.id=s.category_id WHERE s.id=$1 AND s.is_active=TRUE AND c.is_active=TRUE',
+            [serviceId],
+          )
         ).rows[0];
         if (!service) return apiError(res, 404, `Service for item ${index + 1} is currently unavailable.`);
         if (item.details !== undefined && (typeof item.details !== 'string' || item.details.length > 3000))
@@ -2346,7 +2349,7 @@ ${JSON.stringify(serviceContext)}`;
         );
       const service = (
         await pool.query(
-          `SELECT * FROM services WHERE id=$1 AND is_active=TRUE AND id IN ('handyman_plumbing','gardening_outdoor','office_cleaning','elder_companion','childcare_nanny','cooking_service','maid_laundry','premium_home_cleaning')`,
+          'SELECT s.* FROM services s JOIN service_categories c ON c.id=s.category_id WHERE s.id=$1 AND s.is_active=TRUE AND c.is_active=TRUE',
           [b.serviceId],
         )
       ).rows[0];
@@ -4602,15 +4605,15 @@ ${JSON.stringify(serviceContext)}`;
       active,
     };
   };
-  // Machine-translates category text. Fields that do not need translation keep `current`;
+  // Machine-translates catalogue text (category, service or package). Fields that do not need translation keep `current`;
   // a failed or unavailable translation leaves '' (never NULL) and is logged once.
-  const translateCategory = async (id, { name, description }, needName, needDescription, current) => {
+  const translateEntity = async (entity, id, { name, description }, needName, needDescription, current) => {
     const result = { name_am: current.name_am, description_am: current.description_am };
     if (!description) result.description_am = '';
     if (!needName && !needDescription) return result;
     const translated = await translateCatalogue({ name, description });
     if (!translated) {
-      console.error(JSON.stringify({ event: 'catalogue.translate', ok: false, entity: 'category', id }));
+      console.error(JSON.stringify({ event: 'catalogue.translate', ok: false, entity, id }));
       if (needName) result.name_am = '';
       if (needDescription) result.description_am = '';
       return result;
@@ -4639,7 +4642,7 @@ ${JSON.stringify(serviceContext)}`;
       const fields = parseCategoryBody(req.body);
       if (typeof id !== 'string' || !/^[a-z][a-z0-9-]{1,79}$/.test(id) || !fields)
         return apiError(res, 400, CATEGORY_INVALID);
-      const am = await translateCategory(id, fields, true, Boolean(fields.description), {
+      const am = await translateEntity('category', id, fields, true, Boolean(fields.description), {
         name_am: '',
         description_am: '',
       });
@@ -4683,7 +4686,8 @@ ${JSON.stringify(serviceContext)}`;
       const nameChanged = prev.name !== fields.name;
       const descriptionChanged = prev.description !== fields.description;
       // Changed English text invalidates its Amharic counterpart; an empty counterpart is also retried.
-      const am = await translateCategory(
+      const am = await translateEntity(
+        'category',
         req.params.id,
         fields,
         nameChanged || !prev.name_am,
@@ -4742,6 +4746,16 @@ ${JSON.stringify(serviceContext)}`;
       res.status(204).end();
     }),
   );
+  const SERVICE_COLUMNS =
+    'id,name,name_am,description,description_am,pricing_type,base_price,currency,unit,estimated_duration_minutes,image,is_active,category_id,display_order';
+  const PACKAGE_COLUMNS =
+    'id,name,name_am,description,description_am,base_price,currency,estimated_duration_minutes,is_active';
+  const CHOOSE_CATEGORY = 'Choose an existing category.';
+  const isValidDisplayOrder = (v) => Number.isInteger(v) && v >= 0 && v <= 9999;
+  const categoryExists = async (id) =>
+    typeof id === 'string' &&
+    id.length <= 80 &&
+    (await pool.query('SELECT 1 FROM service_categories WHERE id=$1', [id])).rowCount > 0;
   app.post(
     '/api/management/services',
     staffAuth('services.manage'),
@@ -4757,6 +4771,8 @@ ${JSON.stringify(serviceContext)}`;
         durationMinutes = 60,
         image = '',
         active = true,
+        categoryId,
+        displayOrder = 0,
       } = req.body || {};
       if (
         typeof id !== 'string' ||
@@ -4778,17 +4794,29 @@ ${JSON.stringify(serviceContext)}`;
         Number(durationMinutes) > 1440 ||
         typeof image !== 'string' ||
         image.length > 1000 ||
-        typeof active !== 'boolean'
+        typeof active !== 'boolean' ||
+        !isValidDisplayOrder(displayOrder)
       )
         return apiError(
           res,
           400,
           'Enter a valid service ID, name, description, pricing type, price, currency, unit, duration, image URL, and publish state.',
         );
+      if (!(await categoryExists(categoryId))) return apiError(res, 400, CHOOSE_CATEGORY);
+      const am = await translateEntity(
+        'service',
+        id,
+        { name: name.trim(), description: description.trim() },
+        true,
+        Boolean(description.trim()),
+        {
+          name_am: '',
+          description_am: '',
+        },
+      );
       try {
         const { rows } = await pool.query(
-          // Interim: new services land in the legacy category until the category-aware API (Task 4) replaces this.
-          "INSERT INTO services(id,name,description,pricing_type,base_price,currency,unit,estimated_duration_minutes,image,is_active,category_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'legacy') RETURNING id,name,description,pricing_type,base_price,currency,unit,estimated_duration_minutes,image,is_active",
+          `INSERT INTO services(id,name,description,pricing_type,base_price,currency,unit,estimated_duration_minutes,image,is_active,category_id,display_order,name_am,description_am) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING ${SERVICE_COLUMNS}`,
           [
             id,
             name.trim(),
@@ -4800,6 +4828,10 @@ ${JSON.stringify(serviceContext)}`;
             Number(durationMinutes),
             image.trim(),
             active,
+            categoryId,
+            Number(displayOrder),
+            am.name_am,
+            am.description_am,
           ],
         );
         await pool.query(
@@ -4818,7 +4850,9 @@ ${JSON.stringify(serviceContext)}`;
     staffAuth('services.read'),
     asyncRoute(async (_req, res) => {
       const { rows } = await pool.query(
-        'SELECT id,name,description,pricing_type,base_price,currency,unit,estimated_duration_minutes,image,is_active FROM services ORDER BY name',
+        `SELECT s.id,s.name,s.name_am,s.description,s.description_am,s.pricing_type,s.base_price,s.currency,s.unit,s.estimated_duration_minutes,s.image,s.is_active,s.category_id,c.name AS category_name,s.display_order
+         FROM services s JOIN service_categories c ON c.id=s.category_id
+         ORDER BY c.display_order,s.display_order,s.name`,
       );
       res.json({ services: rows });
     }),
@@ -4830,7 +4864,7 @@ ${JSON.stringify(serviceContext)}`;
       const exists = await pool.query('SELECT 1 FROM services WHERE id=$1', [req.params.id]);
       if (!exists.rowCount) return apiError(res, 404, 'Service not found.');
       const { rows } = await pool.query(
-        'SELECT id,name,description,base_price,currency,estimated_duration_minutes,is_active FROM service_packages WHERE service_id=$1 ORDER BY created_at,name',
+        `SELECT ${PACKAGE_COLUMNS} FROM service_packages WHERE service_id=$1 ORDER BY created_at,name`,
         [req.params.id],
       );
       res.json({ packages: rows.map((p) => ({ ...p, base_price: Number(p.base_price) })) });
@@ -4867,8 +4901,16 @@ ${JSON.stringify(serviceContext)}`;
           await client.query('ROLLBACK');
           return apiError(res, 404, 'Service not found.');
         }
+        const am = await translateEntity(
+          'package',
+          req.params.id,
+          { name: name.trim(), description: description.trim() },
+          true,
+          Boolean(description.trim()),
+          { name_am: '', description_am: '' },
+        );
         const { rows } = await client.query(
-          'INSERT INTO service_packages(service_id,name,description,base_price,currency,estimated_duration_minutes,is_active) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,name,description,base_price,currency,estimated_duration_minutes,is_active',
+          `INSERT INTO service_packages(service_id,name,description,base_price,currency,estimated_duration_minutes,is_active,name_am,description_am) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING ${PACKAGE_COLUMNS}`,
           [
             req.params.id,
             name.trim(),
@@ -4877,6 +4919,8 @@ ${JSON.stringify(serviceContext)}`;
             currency,
             Number(durationMinutes),
             active,
+            am.name_am,
+            am.description_am,
           ],
         );
         await client.query(
@@ -4916,8 +4960,27 @@ ${JSON.stringify(serviceContext)}`;
           400,
           'Enter a package name, description, non-negative price, currency, duration, and active state.',
         );
+      const existing = await pool.query(
+        'SELECT name,name_am,description,description_am FROM service_packages WHERE id=$1 AND service_id=$2',
+        [req.params.packageId, req.params.id],
+      );
+      if (!existing.rows.length) return apiError(res, 404, 'Package not found for this service.');
+      const prev = existing.rows[0];
+      const nameChanged = prev.name !== name.trim();
+      const descriptionChanged = prev.description !== description.trim();
+      const am = await translateEntity(
+        'package',
+        req.params.packageId,
+        { name: name.trim(), description: description.trim() },
+        nameChanged || !prev.name_am,
+        Boolean(description.trim()) && (descriptionChanged || !prev.description_am),
+        {
+          name_am: nameChanged ? '' : prev.name_am,
+          description_am: descriptionChanged ? '' : prev.description_am,
+        },
+      );
       const { rows } = await pool.query(
-        'UPDATE service_packages SET name=$1,description=$2,base_price=$3,currency=$4,estimated_duration_minutes=$5,is_active=$6 WHERE id=$7 AND service_id=$8 RETURNING id,name,description,base_price,currency,estimated_duration_minutes,is_active',
+        `UPDATE service_packages SET name=$1,description=$2,base_price=$3,currency=$4,estimated_duration_minutes=$5,is_active=$6,name_am=$7,description_am=$8 WHERE id=$9 AND service_id=$10 RETURNING ${PACKAGE_COLUMNS}`,
         [
           name.trim(),
           description.trim(),
@@ -4925,6 +4988,8 @@ ${JSON.stringify(serviceContext)}`;
           currency,
           Number(durationMinutes),
           active,
+          am.name_am,
+          am.description_am,
           req.params.packageId,
           req.params.id,
         ],
@@ -4941,8 +5006,19 @@ ${JSON.stringify(serviceContext)}`;
     '/api/management/services/:id',
     staffAuth('services.manage'),
     asyncRoute(async (req, res) => {
-      const { name, description, pricingType, basePrice, currency, unit, durationMinutes, image, active } =
-        req.body || {};
+      const {
+        name,
+        description,
+        pricingType,
+        basePrice,
+        currency,
+        unit,
+        durationMinutes,
+        image,
+        active,
+        categoryId,
+        displayOrder,
+      } = req.body || {};
       if (
         typeof name !== 'string' ||
         name.trim().length < 2 ||
@@ -4958,15 +5034,36 @@ ${JSON.stringify(serviceContext)}`;
             Number(durationMinutes) < 1 ||
             Number(durationMinutes) > 1440)) ||
         (image !== undefined && (typeof image !== 'string' || image.length > 1000)) ||
-        typeof active !== 'boolean'
+        typeof active !== 'boolean' ||
+        !isValidDisplayOrder(displayOrder)
       )
         return apiError(
           res,
           400,
           'Enter a valid service name, description, pricing, duration, image, and publish state.',
         );
+      if (!(await categoryExists(categoryId))) return apiError(res, 400, CHOOSE_CATEGORY);
+      const existing = await pool.query(
+        'SELECT name,name_am,description,description_am FROM services WHERE id=$1',
+        [req.params.id],
+      );
+      if (!existing.rows.length) return apiError(res, 404, 'Service not found.');
+      const prev = existing.rows[0];
+      const nameChanged = prev.name !== name.trim();
+      const descriptionChanged = prev.description !== description.trim();
+      const am = await translateEntity(
+        'service',
+        req.params.id,
+        { name: name.trim(), description: description.trim() },
+        nameChanged || !prev.name_am,
+        Boolean(description.trim()) && (descriptionChanged || !prev.description_am),
+        {
+          name_am: nameChanged ? '' : prev.name_am,
+          description_am: descriptionChanged ? '' : prev.description_am,
+        },
+      );
       const { rows } = await pool.query(
-        'UPDATE services SET name=$1,description=$2,pricing_type=$3,base_price=$4,currency=COALESCE($5,currency),unit=COALESCE($6,unit),estimated_duration_minutes=COALESCE($7,estimated_duration_minutes),image=COALESCE($8,image),is_active=$9,updated_at=now() WHERE id=$10 RETURNING id,name,description,pricing_type,base_price,currency,unit,estimated_duration_minutes,image,is_active',
+        `UPDATE services SET name=$1,description=$2,pricing_type=$3,base_price=$4,currency=COALESCE($5,currency),unit=COALESCE($6,unit),estimated_duration_minutes=COALESCE($7,estimated_duration_minutes),image=COALESCE($8,image),is_active=$9,category_id=$10,display_order=$11,name_am=$12,description_am=$13,updated_at=now() WHERE id=$14 RETURNING ${SERVICE_COLUMNS}`,
         [
           name.trim(),
           description.trim(),
@@ -4977,6 +5074,10 @@ ${JSON.stringify(serviceContext)}`;
           durationMinutes === undefined ? null : Number(durationMinutes),
           image === undefined ? null : image.trim(),
           active,
+          categoryId,
+          displayOrder,
+          am.name_am,
+          am.description_am,
           req.params.id,
         ],
       );
