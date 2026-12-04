@@ -23,6 +23,8 @@ const toOrder = (value: string) => {
 
 export const CategoriesWorkspace: React.FC = () => {
   const [rows, setRows] = useState<ManagementCategory[]>([]);
+  // Last-loaded server state. The header Active toggle saves from this, never from unsaved panel edits.
+  const [savedRows, setSavedRows] = useState<ManagementCategory[]>([]);
   const [busy, setBusy] = useState(true);
   const [savingId, setSavingId] = useState('');
   const [error, setError] = useState('');
@@ -35,41 +37,59 @@ export const CategoriesWorkspace: React.FC = () => {
     setBusy(true);
     setError('');
     getManagementCategories()
-      .then(setRows)
+      .then((list) => {
+        setRows(list);
+        setSavedRows(list);
+      })
       .catch((e) => setError(errorText(e)))
       .finally(() => setBusy(false));
   };
   useEffect(load, []);
   const update = (id: string, patch: Partial<ManagementCategory>) =>
     setRows((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)));
-  const save = async (c: ManagementCategory, next: Partial<ManagementCategory> = {}) => {
-    const merged = { ...c, ...next };
-    if (!merged.name.trim()) {
+  const persist = async (c: ManagementCategory, active: boolean): Promise<ManagementCategory | null> => {
+    if (!c.name.trim()) {
       setError('Enter a category name.');
-      return;
+      return null;
     }
-    if (!merged.image.trim()) {
+    if (!c.image.trim()) {
       setError('Add a category image.');
-      return;
+      return null;
     }
     setSavingId(c.id);
     setError('');
     setNotice('');
     try {
-      await saveManagementCategory(c.id, {
-        name: merged.name.trim(),
-        description: merged.description,
-        image: merged.image.trim(),
-        displayOrder: Math.max(0, Math.trunc(Number(merged.display_order)) || 0),
-        active: merged.is_active,
+      const saved = await saveManagementCategory(c.id, {
+        name: c.name.trim(),
+        description: c.description,
+        image: c.image.trim(),
+        displayOrder: Math.max(0, Math.trunc(Number(c.display_order)) || 0),
+        active,
       });
-      setNotice(`${merged.name} saved. Website and mobile catalogue now use this category.`);
-      load();
+      setNotice(`${c.name} saved. Website and mobile catalogue now use this category.`);
+      return saved;
     } catch (e) {
       setError(errorText(e));
+      return null;
     } finally {
       setSavingId('');
     }
+  };
+  // Panel Save: saves the edited draft (the Active state always comes from the header toggle).
+  const save = async (c: ManagementCategory) => {
+    const saved = await persist(c, savedRows.find((r) => r.id === c.id)?.is_active ?? c.is_active);
+    if (saved) load();
+  };
+  // Header toggle: sends only the Active change on top of the last-loaded server row.
+  const toggleActive = async (id: string, active: boolean) => {
+    const base = savedRows.find((r) => r.id === id);
+    if (!base) return;
+    const saved = await persist(base, active);
+    if (!saved) return;
+    const patch = { is_active: saved.is_active ?? active };
+    setSavedRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+    update(id, patch);
   };
   const confirmDelete = async () => {
     if (!toDelete) return;
@@ -135,7 +155,7 @@ export const CategoriesWorkspace: React.FC = () => {
                     type="checkbox"
                     checked={c.is_active}
                     disabled={savingId === c.id}
-                    onChange={(e) => void save(c, { is_active: e.target.checked })}
+                    onChange={(e) => void toggleActive(c.id, e.target.checked)}
                   />
                   Active
                 </label>
@@ -210,14 +230,6 @@ export const CategoriesWorkspace: React.FC = () => {
                       onChange={(image) => update(c.id, { image })}
                     />
                   </div>
-                  <label className="flex items-center gap-2 text-sm sm:col-span-2">
-                    <input
-                      type="checkbox"
-                      checked={c.is_active}
-                      onChange={(e) => update(c.id, { is_active: e.target.checked })}
-                    />
-                    Shown on website and mobile
-                  </label>
                   <button
                     type="button"
                     disabled={savingId === c.id}

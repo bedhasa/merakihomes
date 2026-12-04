@@ -46,6 +46,8 @@ const CategorySelect: React.FC<{
 
 export const ServicesWorkspace: React.FC = () => {
   const [rows, setRows] = useState<ManagementService[]>([]);
+  // Last-saved category per service. Grouping uses this so an open card only moves after Save.
+  const [savedCategory, setSavedCategory] = useState<Record<string, string>>({});
   const [categories, setCategories] = useState<ManagementCategory[]>([]);
   const [busy, setBusy] = useState(true);
   const [savingId, setSavingId] = useState('');
@@ -59,6 +61,7 @@ export const ServicesWorkspace: React.FC = () => {
     Promise.all([getManagementServices(), getManagementCategories()])
       .then(([services, cats]) => {
         setRows(services);
+        setSavedCategory(Object.fromEntries(services.map((s) => [s.id, s.category_id])));
         setCategories(cats);
       })
       .catch((e) => setError(errorText(e)))
@@ -76,6 +79,7 @@ export const ServicesWorkspace: React.FC = () => {
     setError('');
     try {
       await saveManagementService(s);
+      setSavedCategory((prev) => ({ ...prev, [s.id]: s.category_id }));
       setNotice(`${s.name} saved. Website and mobile catalogue now use this price and copy.`);
     } catch (e) {
       setError(errorText(e));
@@ -86,14 +90,15 @@ export const ServicesWorkspace: React.FC = () => {
   const shown = rows.filter((s) =>
     `${s.name} ${s.description} ${s.id}`.toLowerCase().includes(query.toLowerCase()),
   );
+  const groupOf = (s: ManagementService) => savedCategory[s.id] ?? s.category_id;
   const knownIds = new Set(categories.map((c) => c.id));
   const groups = [
     ...categories.map((c) => ({
       key: c.id,
       title: c.name,
-      items: shown.filter((s) => s.category_id === c.id),
+      items: shown.filter((s) => groupOf(s) === c.id),
     })),
-    { key: '__none', title: 'No category', items: shown.filter((s) => !knownIds.has(s.category_id)) },
+    { key: '__none', title: 'No category', items: shown.filter((s) => !knownIds.has(groupOf(s))) },
   ].filter((g) => g.items.length > 0);
   return (
     <>
