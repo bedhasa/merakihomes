@@ -462,15 +462,16 @@ test('inactive category hides its services and detail 404s', async (t) => {
 
 test('services are ordered by category then service display order', async (t) => {
   const { base, auth } = await fixture(t);
-  await seedCategory(base, auth, { id: 'second', name: 'Second', displayOrder: 2 });
-  await seedCategory(base, auth, { id: 'first', name: 'First', displayOrder: 1 });
-  await seedService(base, auth, { id: 'svc_2b', categoryId: 'second', name: 'Bravo', displayOrder: 2 });
-  await seedService(base, auth, { id: 'svc_2a', categoryId: 'second', name: 'Alpha', displayOrder: 1 });
-  await seedService(base, auth, { id: 'svc_1b', categoryId: 'first', name: 'Delta', displayOrder: 2 });
-  await seedService(base, auth, { id: 'svc_1a', categoryId: 'first', name: 'Charlie', displayOrder: 1 });
+  // Names sort opposite to displayOrder at both levels, so name-only ordering cannot pass.
+  await seedCategory(base, auth, { id: 'zeta-cat', name: 'Zeta', displayOrder: 1 });
+  await seedCategory(base, auth, { id: 'alpha-cat', name: 'Alpha', displayOrder: 2 });
+  await seedService(base, auth, { id: 'svc_z2', categoryId: 'zeta-cat', name: 'Xray', displayOrder: 2 });
+  await seedService(base, auth, { id: 'svc_z1', categoryId: 'zeta-cat', name: 'Yankee', displayOrder: 1 });
+  await seedService(base, auth, { id: 'svc_a2', categoryId: 'alpha-cat', name: 'Victor', displayOrder: 2 });
+  await seedService(base, auth, { id: 'svc_a1', categoryId: 'alpha-cat', name: 'Whiskey', displayOrder: 1 });
   const list = await fetch(`${base}/api/services`).then((r) => r.json());
   assert.deepEqual(
     list.services.map((s) => s.id),
-    ['svc_1a', 'svc_1b', 'svc_2a', 'svc_2b'],
+    ['svc_z1', 'svc_z2', 'svc_a1', 'svc_a2'],
   );
 });
