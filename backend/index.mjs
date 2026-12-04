@@ -5,6 +5,7 @@ import { randomBytes, randomUUID, scryptSync, timingSafeEqual, createHmac, creat
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createGeminiTranslator } from './catalogue-translate.mjs';
 import { registerProfessionalRoutes } from './professionals.mjs';
 import { BOOKING_STATUS_EVENTS, createNotificationService } from './notifications/index.mjs';
 import {
@@ -556,10 +557,15 @@ async function eligibleWorkers(
     );
 }
 
-export function createApp({ pool = createPool(), notifications } = {}) {
+export function createApp({
+  pool = createPool(),
+  notifications,
+  translateCatalogue = createGeminiTranslator(),
+} = {}) {
   const app = express();
   const notify = notifications ?? createNotificationService({ pool });
   app.locals.notifications = notify;
+  app.locals.translateCatalogue = translateCatalogue;
   app.disable('x-powered-by');
   const developmentOrigins =
     process.env.NODE_ENV === 'production'
