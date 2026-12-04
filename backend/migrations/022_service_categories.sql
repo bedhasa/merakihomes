@@ -3,9 +3,9 @@
 CREATE TABLE service_categories (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
-  name_am TEXT,
+  name_am TEXT NOT NULL DEFAULT '',
   description TEXT NOT NULL DEFAULT '',
-  description_am TEXT,
+  description_am TEXT NOT NULL DEFAULT '',
   image TEXT NOT NULL DEFAULT '',
   display_order INTEGER NOT NULL DEFAULT 0,
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
@@ -16,12 +16,12 @@ CREATE TABLE service_categories (
 ALTER TABLE services
   ADD COLUMN category_id TEXT REFERENCES service_categories(id) ON DELETE RESTRICT,
   ADD COLUMN display_order INTEGER NOT NULL DEFAULT 0,
-  ADD COLUMN name_am TEXT,
-  ADD COLUMN description_am TEXT;
+  ADD COLUMN name_am TEXT NOT NULL DEFAULT '',
+  ADD COLUMN description_am TEXT NOT NULL DEFAULT '';
 
 ALTER TABLE service_packages
-  ADD COLUMN name_am TEXT,
-  ADD COLUMN description_am TEXT;
+  ADD COLUMN name_am TEXT NOT NULL DEFAULT '',
+  ADD COLUMN description_am TEXT NOT NULL DEFAULT '';
 
 INSERT INTO service_categories(id,name,description,image,display_order,is_active)
 VALUES('legacy','Legacy services','','',0,TRUE);
