@@ -22,6 +22,10 @@ Terminology follows the existing catalog, for example "የቦታ ማስያዝ �
 | `categoryPage.notFoundBody` | We could not find this category, or it has no services available right now. Browse all services to continue. | ይህን ምድብ ማግኘት አልቻልንም፣ ወይም አሁን የሚገኝ አገልግሎት የለውም። ለመቀጠል ሁሉንም አገልግሎቶች ይመልከቱ። |
 | `servicesPage.jumpTo` | Jump to category | ወደ ምድብ ይሂዱ |
 | `meta.categoryTitle` | {name} Services | የ{name} አገልግሎቶች |
+| `booking.form.yes` | Yes | አዎ |
+| `booking.form.no` | No | አይ |
+| `booking.form.chooseOption` | Choose an option | አንዱን ይምረጡ |
+| `booking.errors.questionsRequired` | Answer the required questions to continue. | ለመቀጠል አስፈላጊ የሆኑትን ጥያቄዎች ይመልሱ። |
 
 ## Batch 5 drafts (2026-11-27)
 

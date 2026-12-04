@@ -213,6 +213,8 @@ export const RequestFlow: React.FC<Props> = ({
     if (step === 1 && !service) return setError(t('errors.chooseService'));
     if (step === 1 && (packageState === 'idle' || packageState === 'loading'))
       return setError(t('errors.verifying'));
+    // Questions arrive with the service details, so a failed fetch must not let the customer skip required answers.
+    if (step === 1 && packageState === 'error') return setError(packageError || t('errors.verifyFailed'));
     if (step === 1 && packageOptions.length > 0 && !packageId) return setError(t('errors.choosePackage'));
     if (step === 1 && packageId && !selectedPackage) return setError(t('errors.packageUnavailable'));
     if (step === 2 && missingRequiredAnswers(questions, answers).length > 0)
