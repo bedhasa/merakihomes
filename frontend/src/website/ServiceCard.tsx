@@ -3,6 +3,7 @@ import { Clock3 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { CatalogueService } from '@shared/types';
 import { useFormatters } from '../i18n/useFormatters';
+import { CategoryImage } from './CategoryImage';
 
 interface ServiceCardProps {
   service: CatalogueService;
@@ -20,7 +21,7 @@ export const ServiceCard: React.FC<ServiceCardProps> = ({ service: s, index, onS
       onClick={() => onSelect?.(s.id)}
       className="group grid w-full overflow-hidden rounded-md border border-slate-200 bg-white text-left transition hover:-translate-y-0.5 hover:border-[#D4A853] hover:shadow-[0_8px_24px_rgba(212,168,83,0.2)] focus:outline-none focus:ring-2 focus:ring-[#D4A853] lg:grid-cols-2"
     >
-      <img
+      <CategoryImage
         src={s.image}
         alt={tServices('serviceAlt', { name: s.name })}
         className={`h-56 w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04] motion-reduce:transition-none sm:h-72 lg:h-full lg:min-h-[22rem] ${index % 2 === 0 ? 'lg:order-2' : ''}`}

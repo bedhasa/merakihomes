@@ -19,6 +19,7 @@ import { ServicePackage } from '@shared/types';
 import { groupByCategory } from '@shared/utils/catalogue';
 import { CategoryPage } from './CategoryPage';
 import { ServiceCard } from './ServiceCard';
+import { CategoryImage } from './CategoryImage';
 import { Navbar } from './home/Navbar';
 import { HomePage } from './home/HomePage';
 import { Footer } from './home/Footer';
@@ -38,7 +39,6 @@ interface MarketingViewProps {
 }
 
 const photo = 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=1400&q=85';
-const imageForService = (_id: string, image: string) => image;
 
 export const MarketingView: React.FC<MarketingViewProps> = ({
   services: allServices,
@@ -316,8 +316,8 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
                     <span className="text-[#102A43]">{service.name}</span>
                   </nav>
                   <div className="grid gap-8 lg:grid-cols-[1.05fr_.95fr] lg:items-center">
-                    <img
-                      src={imageForService(service.id, service.image)}
+                    <CategoryImage
+                      src={service.image}
                       alt={service.name}
                       className="h-64 w-full rounded-md object-cover sm:h-[400px]"
                     />
