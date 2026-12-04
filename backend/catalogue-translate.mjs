@@ -1,7 +1,7 @@
 import { generateWithResilience, geminiModelsFromEnv } from './agaz-gemini.mjs';
 
 const TRANSLATE_TIMEOUT_MS = 8000;
-const MAX_OUTPUT_TOKENS = 1024;
+const MAX_OUTPUT_TOKENS = 4096;
 
 const SYSTEM_INSTRUCTION = [
   'You translate service catalogue text for an Ethiopian home-services website from English into Amharic.',

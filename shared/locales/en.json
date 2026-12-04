@@ -260,16 +260,6 @@
       "track": "Track request",
       "paymentByTeam": "No payment is taken online. Our team will confirm the final price and payment with you."
     },
-    "blurbs": {
-      "premium_home_cleaning": "A fresh, cared-for home.",
-      "handyman_plumbing": "Repairs and upkeep around the home.",
-      "gardening_outdoor": "Garden care and outdoor upkeep.",
-      "office_cleaning": "A clean, welcoming workspace.",
-      "elder_companion": "Companionship and everyday support.",
-      "childcare_nanny": "Thoughtful care for your family.",
-      "cooking_service": "Fresh meals, prepared at home.",
-      "maid_laundry": "Laundry and garment care."
-    },
     "package": {
       "ariaLabel": "Choose a service and package",
       "legend": "Choose one service",

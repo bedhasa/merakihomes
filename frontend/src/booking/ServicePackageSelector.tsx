@@ -18,7 +18,6 @@ import {
 } from 'lucide-react';
 import { CatalogueService, ServicePackage } from '@shared/types';
 import { groupByCategory } from '@shared/utils/catalogue';
-import { translateDynamic } from './translateDynamic';
 import { useFormatters } from '../i18n/useFormatters';
 
 type Props = {
@@ -136,7 +135,7 @@ export const ServicePackageSelector: React.FC<Props> = ({
                             <span className="min-w-0 flex-1 pr-7">
                               <span className="block text-sm font-semibold text-[#102A43]">{item.name}</span>
                               <span className="mt-1 block truncate text-xs leading-5 text-slate-500">
-                                {translateDynamic(t, `blurbs.${item.id}`, item.description)}
+                                {item.description}
                               </span>
                             </span>
                             <span

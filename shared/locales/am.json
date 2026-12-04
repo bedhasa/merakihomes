@@ -260,16 +260,6 @@
       "track": "ጥያቄን ተከታተል",
       "paymentByTeam": "በመስመር ላይ ምንም ክፍያ አይወሰድም። ቡድናችን የመጨረሻውን ዋጋ እና ክፍያ ከእርስዎ ጋር ያረጋግጣል።"
     },
-    "blurbs": {
-      "premium_home_cleaning": "ትኩስ፣ በእንክብካቤ የተያዘ ቤት።",
-      "handyman_plumbing": "በቤት ዙሪያ ጥገና እና እንክብካቤ።",
-      "gardening_outdoor": "የአትክልት እንክብካቤ እና የውጭ ቦታ ጥገና።",
-      "office_cleaning": "ንጹህ እና ተቀባይ የሥራ ቦታ።",
-      "elder_companion": "አብሮነት እና የዕለት ተዕለት ድጋፍ።",
-      "childcare_nanny": "ለቤተሰብዎ ሚዛናዊ እንክብካቤ።",
-      "cooking_service": "ትኩስ ምግቦች በቤት ውስጥ የሚዘጋጁ።",
-      "maid_laundry": "የልብስ ማጠብ እና እንክብካቤ።"
-    },
     "package": {
       "ariaLabel": "አገልግሎት እና ጥቅል ይምረጡ",
       "legend": "አንድ አገልግሎት ይምረጡ",
