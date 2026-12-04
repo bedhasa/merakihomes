@@ -6,3 +6,14 @@
 TRUNCATE services, bookings, agaz_conversations CASCADE;
 
 DELETE FROM service_categories;
+
+-- notifications and notification_deliveries have no foreign key to bookings, so
+-- the TRUNCATE above leaves booking notifications behind (feed items pointing
+-- at bookings that no longer exist). Remove them, deliveries first (FK).
+-- Non-booking notifications (account, staff alerts, ...) are kept.
+DELETE FROM notification_deliveries
+ WHERE notification_id IN (
+   SELECT id FROM notifications WHERE entity_type = 'booking' OR related_entity LIKE 'booking:%'
+ );
+
+DELETE FROM notifications WHERE entity_type = 'booking' OR related_entity LIKE 'booking:%';

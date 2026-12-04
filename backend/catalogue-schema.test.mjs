@@ -71,8 +71,12 @@ test('migration 023 removes services and bookings but keeps customers, workers a
   t.after(() => db.close());
   const pool = poolFor(db);
   await migrate(pool, { skipBtreeGist: true, skipMigrations: ['023'] });
-  await db.query("INSERT INTO customers(id,full_name) VALUES('00000000-0000-0000-0000-0000000000c1','Test Customer')");
-  await db.query("INSERT INTO workers(id,full_name) VALUES('00000000-0000-0000-0000-0000000000a1','Test Worker')");
+  await db.query(
+    "INSERT INTO customers(id,full_name) VALUES('00000000-0000-0000-0000-0000000000c1','Test Customer')",
+  );
+  await db.query(
+    "INSERT INTO workers(id,full_name) VALUES('00000000-0000-0000-0000-0000000000a1','Test Worker')",
+  );
   await db.query(
     `INSERT INTO bookings(reference,customer_id,service_id,service_name_snapshot,selection_method,
        customer_name_snapshot,customer_phone_snapshot,address_snapshot,neighborhood,requested_start,
@@ -80,7 +84,27 @@ test('migration 023 removes services and bookings but keeps customers, workers a
      VALUES('MH-TEST-1','00000000-0000-0000-0000-0000000000c1','premium_home_cleaning','Premium Home Cleaning',
        'customer_selected','Test Customer','+251900000000','Bole','Bole',now(),120,'USD')`,
   );
+  const customerId = '00000000-0000-0000-0000-0000000000c1';
+  const bookingId = (await db.query("SELECT id FROM bookings WHERE reference='MH-TEST-1'")).rows[0].id;
+  // notifications have no FK to bookings: one booking notification (with a delivery) and one account notification.
+  const bookingNotification = (
+    await db.query(
+      `INSERT INTO notifications(recipient,channel,template,related_entity,recipient_type,recipient_id,event,category,entity_type,entity_id)
+       VALUES('customer:c1','in_app','booking.requested',$1,'customer',$2,'booking.requested','booking','booking',$3) RETURNING id`,
+      [`booking:${bookingId}`, customerId, bookingId],
+    )
+  ).rows[0].id;
+  await db.query("INSERT INTO notification_deliveries(notification_id,channel) VALUES($1,'email')", [
+    bookingNotification,
+  ]);
+  await db.query(
+    `INSERT INTO notifications(recipient,channel,template,related_entity,recipient_type,recipient_id,event,category,entity_type,entity_id)
+     VALUES('customer:c1','in_app','account.welcome','customer:c1','customer',$1::uuid,'account.welcome','account','customer',$1::text)`,
+    [customerId],
+  );
   assert.equal(await count(db, 'bookings'), 1);
+  assert.equal(await count(db, 'notifications'), 2);
+  assert.equal(await count(db, 'notification_deliveries'), 1);
   assert.ok((await count(db, 'services')) > 0);
 
   await migrate(pool, { skipBtreeGist: true });
@@ -88,6 +112,12 @@ test('migration 023 removes services and bookings but keeps customers, workers a
   assert.equal(await count(db, 'bookings'), 0);
   assert.equal(await count(db, 'services'), 0);
   assert.equal(await count(db, 'service_categories'), 0);
+  assert.equal(await count(db, 'notification_deliveries'), 0);
+  const remaining = await db.query('SELECT category FROM notifications');
+  assert.deepEqual(
+    remaining.rows.map((row) => row.category),
+    ['account'],
+  );
   assert.equal(await count(db, 'customers'), 1);
   assert.equal(await count(db, 'workers'), 1);
   assert.ok((await count(db, 'staff_roles')) > 0);
