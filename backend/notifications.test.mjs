@@ -54,7 +54,7 @@ async function fixture(t, env = {}) {
     logger: quietLogger,
     strict: true,
   });
-  const server = createServer(createApp({ pool, notifications }));
+  const server = createServer(createApp({ pool, notifications, translateCatalogue: async () => null }));
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(async () => {
     await notifications.stopWorker();

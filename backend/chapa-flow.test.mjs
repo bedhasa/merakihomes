@@ -23,7 +23,7 @@ async function fixture(t){
   process.env.CHAPA_SECRET_KEY=syntheticSecret;
   process.env.CHAPA_WEBHOOK_SECRET=webhookSecret;
   process.env.SESSION_SECRET='test-session-secret-for-chapa-flow-suite-32-bytes-minimum';
-  const server=createServer(createApp({pool}));
+  const server=createServer(createApp({ pool, translateCatalogue: async () => null }));
   try{
     await migrate(pool,{skipBtreeGist:true,skipMigrations:['023']});
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));

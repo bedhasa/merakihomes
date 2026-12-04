@@ -77,7 +77,7 @@ test('location search reports a missing Geoapify key instead of fake results', a
     connect: async () => ({ query: (...args) => db.query(...args), release() {} }),
   };
   await migrate(pool, { skipBtreeGist: true, skipMigrations: ['023'] });
-  const server = createServer(createApp({ pool }));
+  const server = createServer(createApp({ pool, translateCatalogue: async () => null }));
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
   t.after(async () => {

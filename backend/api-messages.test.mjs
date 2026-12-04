@@ -36,7 +36,7 @@ test('API errors without a code are returned in Amharic with a code; English is 
     connect: async () => ({ query: (...args) => db.query(...args), release() {} }),
   };
   await migrate(pool, { skipBtreeGist: true, skipMigrations: ['023'] });
-  const server = createServer(createApp({ pool }));
+  const server = createServer(createApp({ pool, translateCatalogue: async () => null }));
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(async () => {
     server.close();
