@@ -27,6 +27,8 @@ export const CategoriesWorkspace: React.FC = () => {
   const [savedRows, setSavedRows] = useState<ManagementCategory[]>([]);
   const [busy, setBusy] = useState(true);
   const [savingId, setSavingId] = useState('');
+  // Id of the category whose edit panel has an image upload in flight (only one panel is open at a time).
+  const [uploadingId, setUploadingId] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -228,11 +230,12 @@ export const CategoriesWorkspace: React.FC = () => {
                       label="Category image"
                       value={c.image || ''}
                       onChange={(image) => update(c.id, { image })}
+                      onBusyChange={(uploading) => setUploadingId(uploading ? c.id : '')}
                     />
                   </div>
                   <button
                     type="button"
-                    disabled={savingId === c.id}
+                    disabled={savingId === c.id || uploadingId === c.id}
                     onClick={() => void save(c)}
                     className="min-h-11 rounded-lg bg-[#142B4A] px-4 text-sm font-semibold text-white disabled:opacity-50 sm:col-span-2"
                   >
