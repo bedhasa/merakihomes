@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import { CatalogueService } from '@shared/types';
 import { groupByCategory } from '@shared/utils/catalogue';
-import { CATEGORY_PLACEHOLDER, categoryImage } from '../imageAssets';
+import { CategoryImage } from '../CategoryImage';
 
 interface CategoryGridProps {
   services: CatalogueService[];
@@ -92,13 +92,9 @@ export const CategoryGrid: React.FC<CategoryGridProps> = ({ services, servicesSt
                 className="group relative flex h-full flex-col overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-sm transition-all duration-300 focus-within:ring-2 focus-within:ring-[#D4A853] hover:border-[#D4A853]/70 hover:shadow-xl hover:shadow-[#102A43]/[0.08] dark:border-slate-700/80 dark:bg-[#14283b]"
               >
                 <div className="relative h-48 shrink-0 overflow-hidden bg-slate-100 dark:bg-slate-800 sm:h-52">
-                  <img
-                    src={categoryImage(category.image)}
+                  <CategoryImage
+                    src={category.image}
                     alt={t('imageAlt', { name: category.name })}
-                    onError={(event) => {
-                      const img = event.currentTarget;
-                      if (!img.src.endsWith(CATEGORY_PLACEHOLDER)) img.src = CATEGORY_PLACEHOLDER;
-                    }}
                     className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.045] motion-reduce:transform-none motion-reduce:transition-none"
                     loading="lazy"
                   />

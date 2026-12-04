@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { CatalogueService } from '@shared/types';
 import { groupByCategory } from '@shared/utils/catalogue';
 import { ServiceCard } from './ServiceCard';
-import { CATEGORY_PLACEHOLDER, categoryImage } from './imageAssets';
+import { CategoryImage } from './CategoryImage';
 
 interface CategoryPageProps {
   services: CatalogueService[];
@@ -78,13 +78,9 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({
       <section className="mx-auto max-w-7xl px-5 py-8 lg:px-8">
         <div className="mb-6">{backButton}</div>
         <div className="grid gap-8 lg:grid-cols-[1.05fr_.95fr] lg:items-center">
-          <img
-            src={categoryImage(category.image)}
+          <CategoryImage
+            src={category.image}
             alt={tCategories('imageAlt', { name: category.name })}
-            onError={(event) => {
-              const img = event.currentTarget;
-              if (!img.src.endsWith(CATEGORY_PLACEHOLDER)) img.src = CATEGORY_PLACEHOLDER;
-            }}
             className="h-64 w-full rounded-md object-cover sm:h-[400px]"
           />
           <div>
