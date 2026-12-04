@@ -62,10 +62,19 @@ Open pgAdmin at `http://localhost:5050`. The local pgAdmin login is `admin@merak
 
 The catalogue is now Category, then Service, then Package. Migration 023 moves the database to this structure and is destructive: it deletes all services, bookings, and everything linked to them. Customer, worker, and staff accounts stay.
 
+Rollout order matters. The new code JOINs `service_categories`, so deploying it before the migration causes 500 errors. The old code keeps working on the migrated schema, so migrate first.
+
 1. Back up the production database first.
-2. Run `npm run db:legacy-report` against production. It prints per-table row counts of what migration 023 will delete. Keep the output.
+2. Run `npm run db:legacy-report` against production. It prints per-table row counts of what migration 023 will delete, including booking notifications. Keep the output.
 3. Run `npm run db:migrate:production`.
-4. In the staff portal, create categories, services, and packages.
+4. Deploy the new API and web code.
+5. In the staff portal, create categories, services, and packages.
+
+Which database the scripts use: `db:legacy-report` and `db:migrate:production` connect only through `DATABASE_URL` (`createPool()` in `backend/index.mjs`). It is read from the shell environment, or from `.env` if the shell does not set it; a shell value wins. The `POSTGRES_*` variables are not read by these scripts (they configure the local Docker database only). Check `DATABASE_URL` points at production before running either script; the migration output prints the database name only when `POSTGRES_DB` is set.
+
+Migration 023 also clears all categories (`service_categories`), along with services, bookings, and booking notifications.
+
+Development warning: outside `NODE_ENV=production` the API runs pending migrations on start (`backend/index.mjs`). The first `npm run dev:all` or `npm run dev:api` on this branch therefore runs 023 and wipes your local catalogue and bookings. Run `npm run db:seed-demo` afterwards to restore demo categories.
 
 Notes:
 
