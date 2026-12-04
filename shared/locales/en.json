@@ -266,6 +266,7 @@
       "hint": "Choose one service. Required.",
       "loadingServices": "Loading services…",
       "servicesError": "We couldn’t load the current service catalogue. Please refresh and try again.",
+      "noServices": "No services are available to book right now. Please check back soon.",
       "from": "From {price}",
       "customQuote": "Custom Quote",
       "choosePackage": "Choose a package",
@@ -556,7 +557,8 @@
     "subtitle": "Pick a category to see the services, packages and prices available.",
     "serviceCount": "{count, plural, one {# service} other {# services}}",
     "viewServices": "View services",
-    "imageAlt": "{name} services"
+    "imageAlt": "{name} services",
+    "empty": "Our services are being set up. Please check back soon."
   },
   "categoryPage": {
     "backToAll": "All services",
@@ -708,6 +710,7 @@
     "loading": "Loading services…",
     "loadError": "Unable to load services.",
     "emptySearch": "No services match that search. Try another term.",
+    "emptyCatalogue": "Our services are being set up. Please check back soon.",
     "viewDetails": "View details",
     "minutes": "{count} min",
     "serviceAlt": "{name} service",

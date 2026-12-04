@@ -88,6 +88,13 @@ export const ServicePackageSelector: React.FC<Props> = ({
           >
             {t('package.servicesError')}
           </p>
+        ) : groups.length === 0 ? (
+          <p
+            role="status"
+            className="rounded-2xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-600"
+          >
+            {t('package.noServices')}
+          </p>
         ) : (
           <div className="space-y-8">
             {groups.map((group) => (

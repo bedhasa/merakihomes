@@ -79,6 +79,15 @@ export const CategoryGrid: React.FC<CategoryGridProps> = ({ services, servicesSt
           </div>
         )}
 
+        {servicesState === 'ready' && groups.length === 0 && (
+          <p
+            role="status"
+            className="mx-auto my-8 max-w-xl rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600 dark:border-slate-700 dark:bg-[#14283b] dark:text-slate-300"
+          >
+            {t('empty')}
+          </p>
+        )}
+
         {servicesState === 'ready' && groups.length > 0 && (
           <div className="grid items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {groups.map(({ category, services: categoryServices }, index) => (

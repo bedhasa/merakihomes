@@ -21,6 +21,9 @@ Terminology follows the existing catalog, for example "የቦታ ማስያዝ �
 | `categoryPage.notFoundTitle` | Category not found | ምድቡ አልተገኘም |
 | `categoryPage.notFoundBody` | We could not find this category, or it has no services available right now. Browse all services to continue. | ይህን ምድብ ማግኘት አልቻልንም፣ ወይም አሁን የሚገኝ አገልግሎት የለውም። ለመቀጠል ሁሉንም አገልግሎቶች ይመልከቱ። |
 | `servicesPage.jumpTo` | Jump to category | ወደ ምድብ ይሂዱ |
+| `categories.empty` | Our services are being set up. Please check back soon. | አገልግሎቶቻችን በመዘጋጀት ላይ ናቸው። እባክዎ ከጥቂት ጊዜ በኋላ ይመለሱ። |
+| `servicesPage.emptyCatalogue` | Our services are being set up. Please check back soon. | አገልግሎቶቻችን በመዘጋጀት ላይ ናቸው። እባክዎ ከጥቂት ጊዜ በኋላ ይመለሱ። |
+| `booking.package.noServices` | No services are available to book right now. Please check back soon. | አሁን ለማስያዝ የሚገኙ አገልግሎቶች የሉም። እባክዎ ከጥቂት ጊዜ በኋላ ይመለሱ። |
 | `meta.categoryTitle` | {name} Services | የ{name} አገልግሎቶች |
 | `booking.form.yes` | Yes | አዎ |
 | `booking.form.no` | No | አይ |

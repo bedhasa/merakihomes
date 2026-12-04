@@ -258,7 +258,9 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
                 </>
               )}
               {services.length === 0 && servicesState === 'ready' && (
-                <p className="py-12 text-center text-slate-500">{tServices('emptySearch')}</p>
+                <p className="py-12 text-center text-slate-500">
+                  {tServices(allServices.length === 0 ? 'emptyCatalogue' : 'emptySearch')}
+                </p>
               )}
             </section>
           </>
