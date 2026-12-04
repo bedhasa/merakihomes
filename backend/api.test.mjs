@@ -44,13 +44,13 @@ test('migrations seed catalogue and guest requests persist as pending without ag
   assert.deepEqual(
     services.services.map((s) => s.name),
     [
-      'Minor Home Repairs',
-      'Gardening & Outdoor',
-      'Office & Commercial Cleaning',
-      'Elder Companion Care',
       'Childcare & Babysitting',
-      'Personal Cooking',
+      'Elder Companion Care',
+      'Gardening & Outdoor',
       'Laundry & Ironing',
+      'Minor Home Repairs',
+      'Office & Commercial Cleaning',
+      'Personal Cooking',
       'Premium Home Cleaning',
     ],
   );

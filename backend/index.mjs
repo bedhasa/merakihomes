@@ -28,7 +28,7 @@ import {
   hasApiMessage,
   isUiLocale,
   localizeFields,
-  localizeService,
+  pickLocalized,
   resolveRequestLocale,
 } from './i18n.mjs';
 import { getChapaSecretKey, initializeChapaPayment, preparePaymentInitializationPayload, verifyChapaPayment, verifyChapaWebhookSignature } from './chapa.mjs';
@@ -901,13 +901,30 @@ export function createApp({
     '/api/services',
     asyncRoute(async (req, res) => {
       const { rows } = await pool.query(
-        `SELECT s.id,s.name,s.description,s.pricing_type,s.base_price,s.currency,s.unit,s.estimated_duration_minutes,s.image,fp.base_price AS from_price,fp.currency AS from_currency FROM services s LEFT JOIN LATERAL (SELECT p.base_price,p.currency FROM service_packages p WHERE p.service_id=s.id AND ${LIVE_PACKAGE_SQL} ORDER BY (p.currency<>'ETB'),p.base_price LIMIT 1) fp ON TRUE WHERE s.is_active=TRUE ORDER BY CASE s.id WHEN 'handyman_plumbing' THEN 1 WHEN 'gardening_outdoor' THEN 2 WHEN 'office_cleaning' THEN 3 WHEN 'elder_companion' THEN 4 WHEN 'childcare_nanny' THEN 5 WHEN 'cooking_service' THEN 6 WHEN 'maid_laundry' THEN 7 WHEN 'premium_home_cleaning' THEN 8 END NULLS LAST,s.name`,
+        `SELECT s.id,s.name,s.name_am,s.description,s.description_am,s.pricing_type,s.base_price,s.currency,s.unit,s.estimated_duration_minutes,s.image,s.display_order,c.id AS category_id,c.name AS category_name,c.name_am AS category_name_am,c.description AS category_description,c.description_am AS category_description_am,c.image AS category_image,c.display_order AS category_display_order,fp.base_price AS from_price,fp.currency AS from_currency FROM services s JOIN service_categories c ON c.id=s.category_id LEFT JOIN LATERAL (SELECT p.base_price,p.currency FROM service_packages p WHERE p.service_id=s.id AND ${LIVE_PACKAGE_SQL} ORDER BY (p.currency<>'ETB'),p.base_price LIMIT 1) fp ON TRUE WHERE s.is_active=TRUE AND c.is_active=TRUE ORDER BY c.display_order,c.name,s.display_order,s.name`,
       );
       res.set('Vary', 'Accept-Language, X-Locale');
+      const locale = res.locals.uiLocale;
       res.json({
-        services: rows.map(({ from_price, from_currency, ...s }) =>
-          localizeService(res.locals.uiLocale, {
+        services: rows.map(
+          ({
+            from_price,
+            from_currency,
+            name_am,
+            description_am,
+            display_order,
+            category_id,
+            category_name,
+            category_name_am,
+            category_description,
+            category_description_am,
+            category_image,
+            category_display_order,
+            ...s
+          }) => ({
             ...s,
+            name: pickLocalized(locale, s.name, name_am),
+            description: pickLocalized(locale, s.description, description_am),
             image: publicAssetUrl(req, s.image),
             basePrice: Number(s.base_price),
             durationMinutes: s.estimated_duration_minutes,
@@ -918,6 +935,14 @@ export function createApp({
             rating: 0,
             reviewsCount: 0,
             addons: [],
+            displayOrder: display_order,
+            category: {
+              id: category_id,
+              name: pickLocalized(locale, category_name, category_name_am),
+              description: pickLocalized(locale, category_description, category_description_am),
+              image: publicAssetUrl(req, category_image),
+              displayOrder: category_display_order,
+            },
           }),
         ),
       });
@@ -926,21 +951,37 @@ export function createApp({
   app.get(
     '/api/services/:id',
     asyncRoute(async (req, res) => {
-      const service = (
+      const locale = res.locals.uiLocale;
+      const row = (
         await pool.query(
-          'SELECT id,name,description,pricing_type,base_price,currency,unit,estimated_duration_minutes,image FROM services WHERE id=$1 AND is_active=TRUE',
+          'SELECT s.id,s.name,s.name_am,s.description,s.description_am,s.pricing_type,s.base_price,s.currency,s.unit,s.estimated_duration_minutes,s.image,s.display_order,c.id AS category_id,c.name AS category_name,c.name_am AS category_name_am,c.description AS category_description,c.description_am AS category_description_am,c.image AS category_image,c.display_order AS category_display_order FROM services s JOIN service_categories c ON c.id=s.category_id WHERE s.id=$1 AND s.is_active=TRUE AND c.is_active=TRUE',
           [req.params.id],
         )
       ).rows[0];
-      if (!service)
+      if (!row)
         return apiError(res, 404, 'This service is unavailable. Browse the current service catalogue.');
+      const {
+        name_am,
+        description_am,
+        display_order,
+        category_id,
+        category_name,
+        category_name_am,
+        category_description,
+        category_description_am,
+        category_image,
+        category_display_order,
+        ...service
+      } = row;
       const packages = (
         await pool.query(
-          `SELECT p.id,p.name,p.description,p.base_price,p.currency,p.estimated_duration_minutes FROM service_packages p WHERE p.service_id=$1 AND ${LIVE_PACKAGE_SQL} ORDER BY p.base_price,p.name`,
+          `SELECT p.id,p.name,p.name_am,p.description,p.description_am,p.base_price,p.currency,p.estimated_duration_minutes FROM service_packages p WHERE p.service_id=$1 AND ${LIVE_PACKAGE_SQL} ORDER BY p.base_price,p.name`,
           [service.id],
         )
-      ).rows.map((p) => ({
+      ).rows.map(({ name_am, description_am, ...p }) => ({
         ...p,
+        name: pickLocalized(locale, p.name, name_am),
+        description: pickLocalized(locale, p.description, description_am),
         basePrice: Number(p.base_price),
         durationMinutes: p.estimated_duration_minutes,
       }));
@@ -952,13 +993,23 @@ export function createApp({
       ).rows;
       res.set('Vary', 'Accept-Language, X-Locale');
       res.json({
-        service: localizeService(res.locals.uiLocale, {
+        service: {
           ...service,
+          name: pickLocalized(locale, service.name, name_am),
+          description: pickLocalized(locale, service.description, description_am),
           image: publicAssetUrl(req, service.image),
           basePrice: Number(service.base_price),
           durationMinutes: service.estimated_duration_minutes,
           fromPrice: publicFromPrice(service, packages.find((p) => p.currency === 'ETB') || packages[0]),
-        }),
+          displayOrder: display_order,
+          category: {
+            id: category_id,
+            name: pickLocalized(locale, category_name, category_name_am),
+            description: pickLocalized(locale, category_description, category_description_am),
+            image: publicAssetUrl(req, category_image),
+            displayOrder: category_display_order,
+          },
+        },
         packages,
         questions,
       });
@@ -1015,7 +1066,10 @@ export function createApp({
         (radius !== null && lat === null)
       )
         return apiError(res, 400, 'Worker matching details are invalid.');
-      const exists = await pool.query('SELECT 1 FROM services WHERE id=$1 AND is_active=TRUE', [serviceId]);
+      const exists = await pool.query(
+        'SELECT 1 FROM services s JOIN service_categories c ON c.id=s.category_id WHERE s.id=$1 AND s.is_active=TRUE AND c.is_active=TRUE',
+        [serviceId],
+      );
       if (!exists.rowCount) return apiError(res, 404, 'This service is unavailable.');
       const allWorkers = await eligibleWorkers(pool, {
         serviceId,
@@ -1496,19 +1550,30 @@ export function createApp({
       }
       const services = (
         await pool.query(
-          `SELECT s.id,s.name,s.description,s.pricing_type,s.base_price,s.currency,s.unit,COALESCE(json_agg(json_build_object('id',p.id,'name',p.name,'description',p.description,'price',p.base_price,'currency',p.currency,'durationMinutes',p.estimated_duration_minutes) ORDER BY p.base_price,p.name) FILTER(WHERE p.id IS NOT NULL),'[]'::json) AS packages FROM services s LEFT JOIN service_packages p ON p.service_id=s.id AND p.is_active=TRUE WHERE s.is_active=TRUE GROUP BY s.id ORDER BY s.name`,
+          `SELECT s.id,s.name,s.description,s.pricing_type,s.base_price,s.currency,s.unit,c.id AS category_id,c.name AS category_name,c.description AS category_description,COALESCE(json_agg(json_build_object('id',p.id,'name',p.name,'description',p.description,'price',p.base_price,'currency',p.currency,'durationMinutes',p.estimated_duration_minutes) ORDER BY p.base_price,p.name) FILTER(WHERE p.id IS NOT NULL),'[]'::json) AS packages FROM services s JOIN service_categories c ON c.id=s.category_id LEFT JOIN service_packages p ON p.service_id=s.id AND p.is_active=TRUE WHERE s.is_active=TRUE AND c.is_active=TRUE GROUP BY s.id,c.id ORDER BY c.display_order,c.name,s.display_order,s.name`,
         )
       ).rows;
-      const serviceContext = services.map((s) => ({
-        id: s.id,
-        name: s.name,
-        description: s.description,
-        pricing:
-          s.pricing_type === 'quotation'
-            ? 'Quote after scope review'
-            : `${s.base_price} ${s.currency} ${s.unit}`,
-        packages: s.packages,
-      }));
+      const serviceContext = [];
+      for (const s of services) {
+        let group = serviceContext.find((g) => g.category.id === s.category_id);
+        if (!group) {
+          group = {
+            category: { id: s.category_id, name: s.category_name, description: s.category_description },
+            services: [],
+          };
+          serviceContext.push(group);
+        }
+        group.services.push({
+          id: s.id,
+          name: s.name,
+          description: s.description,
+          pricing:
+            s.pricing_type === 'quotation'
+              ? 'Quote after scope review'
+              : `${s.base_price} ${s.currency} ${s.unit}`,
+          packages: s.packages,
+        });
+      }
       const currentLanguage = language === 'auto' ? conversation?.language || 'auto' : language;
       const history = truncateHistory(
         conversation

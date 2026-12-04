@@ -911,40 +911,6 @@
     "subtitle": "Starting prices are shown with each service. Scope changes and final pricing are discussed with you for approval before extra work begins.",
     "browse": "Browse service estimates"
   },
-  "serviceCatalog": {
-    "handyman_plumbing": {
-      "name": "Minor Home Repairs",
-      "description": "Small household repairs, fittings, and maintenance. Share the issue and our team will review the work and price with you."
-    },
-    "gardening_outdoor": {
-      "name": "Gardening & Outdoor",
-      "description": "Garden care and outdoor upkeep for homes. Tell us about the space and the work you have in mind."
-    },
-    "office_cleaning": {
-      "name": "Office & Commercial Cleaning",
-      "description": "Cleaning requests for offices and commercial spaces. Scope and schedule are reviewed before confirmation."
-    },
-    "elder_companion": {
-      "name": "Elder Companion Care",
-      "description": "Companion support requests for older adults. Share the kind of support and preferred schedule for a careful review."
-    },
-    "childcare_nanny": {
-      "name": "Childcare & Babysitting",
-      "description": "Childcare support for infants, toddlers, and school-age children. Share care requirements for review."
-    },
-    "cooking_service": {
-      "name": "Personal Cooking",
-      "description": "In-home meal preparation. Tell us about the menu, dietary needs, and occasion."
-    },
-    "maid_laundry": {
-      "name": "Laundry & Ironing",
-      "description": "Laundry, ironing, and garment care requests for your household. Final scope is reviewed with you."
-    },
-    "premium_home_cleaning": {
-      "name": "Premium Home Cleaning",
-      "description": "Thoughtful home cleaning for apartments and villas, with the requested rooms and priorities agreed before a visit."
-    }
-  },
   "serviceCopy": {
     "handyman_plumbing": {
       "overview": "Get help with supported small repairs around your home, from plumbing issues to minor electrical fixes and painting touch-ups.",

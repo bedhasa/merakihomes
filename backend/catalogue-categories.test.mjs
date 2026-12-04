@@ -379,3 +379,98 @@ test('booking rejects a service in an inactive category', async (t) => {
   assert.equal(blocked.status, 404);
   assert.equal((await blocked.json()).error.code, 'BOOKING_SERVICE_UNAVAILABLE');
 });
+
+async function seedService(base, auth, extra = {}) {
+  const r = await send(base, auth, 'POST', '/api/management/services', { ...serviceBody, ...extra });
+  assert.equal(r.status, 201);
+}
+
+async function seedPackage(base, auth, serviceId, extra = {}) {
+  const r = await send(base, auth, 'POST', `/api/management/services/${serviceId}/packages`, {
+    name: 'Studio Clean',
+    description: 'Small flats',
+    basePrice: 900,
+    currency: 'ETB',
+    durationMinutes: 120,
+    active: true,
+    ...extra,
+  });
+  assert.equal(r.status, 201);
+}
+
+test('public services embed localized category and Amharic names', async (t) => {
+  const { base, auth } = await fixture(t);
+  await seedCategory(base, auth, {
+    id: 'caretaker',
+    name: 'Caretaker',
+    description: 'Care at home',
+    image: '/api/uploads/care.jpg',
+  });
+  await seedService(base, auth, { id: 'elder_care', categoryId: 'caretaker', name: 'Elder Care' });
+  await seedPackage(base, auth, 'elder_care');
+
+  const am = await fetch(`${base}/api/services`, { headers: { 'X-Locale': 'am' } }).then((r) => r.json());
+  assert.equal(am.services.length, 1);
+  assert.ok(am.services[0].name.startsWith('AM:'));
+  assert.ok(am.services[0].description.startsWith('AM:'));
+  assert.ok(am.services[0].category.name.startsWith('AM:'));
+  assert.equal(am.services[0].category.id, 'caretaker');
+  assert.equal(am.services[0].displayOrder, 2);
+  assert.match(am.services[0].category.image, /^https?:\/\/.+\/api\/uploads\/care\.jpg$/);
+
+  const en = await fetch(`${base}/api/services`).then((r) => r.json());
+  assert.equal(en.services[0].name, 'Elder Care');
+  assert.equal(en.services[0].category.name, 'Caretaker');
+  assert.equal(en.services[0].category.description, 'Care at home');
+  assert.equal(en.services[0].basePrice, 500);
+
+  const detail = await fetch(`${base}/api/services/elder_care`, { headers: { 'X-Locale': 'am' } }).then((r) =>
+    r.json(),
+  );
+  assert.ok(detail.service.name.startsWith('AM:'));
+  assert.ok(detail.service.category.name.startsWith('AM:'));
+  assert.ok(detail.packages[0].name.startsWith('AM:'));
+  assert.ok(detail.packages[0].description.startsWith('AM:'));
+  const detailEn = await fetch(`${base}/api/services/elder_care`).then((r) => r.json());
+  assert.equal(detailEn.packages[0].name, 'Studio Clean');
+});
+
+test('empty Amharic falls back to English', async (t) => {
+  const { base, auth, db } = await fixture(t);
+  await seedCategory(base, auth);
+  await seedService(base, auth);
+  await db.query("UPDATE services SET name_am='' WHERE id='deep_clean'");
+  const am = await fetch(`${base}/api/services`, { headers: { 'X-Locale': 'am' } }).then((r) => r.json());
+  assert.equal(am.services[0].name, 'Home Cleaning');
+  assert.equal(am.services[0].description, 'AM:Spotless homes');
+});
+
+test('inactive category hides its services and detail 404s', async (t) => {
+  const { base, auth } = await fixture(t);
+  await seedCategory(base, auth);
+  await seedService(base, auth);
+  assert.equal((await fetch(`${base}/api/services/deep_clean`)).status, 200);
+  await send(base, auth, 'PATCH', '/api/management/categories/cleaning', { ...body, active: false });
+  const list = await fetch(`${base}/api/services`).then((r) => r.json());
+  assert.equal(list.services.length, 0);
+  assert.equal((await fetch(`${base}/api/services/deep_clean`)).status, 404);
+  const workers = await fetch(
+    `${base}/api/workers/eligible?serviceId=deep_clean&requestedStart=${encodeURIComponent(new Date(Date.now() + 86400000).toISOString())}`,
+  );
+  assert.equal(workers.status, 404);
+});
+
+test('services are ordered by category then service display order', async (t) => {
+  const { base, auth } = await fixture(t);
+  await seedCategory(base, auth, { id: 'second', name: 'Second', displayOrder: 2 });
+  await seedCategory(base, auth, { id: 'first', name: 'First', displayOrder: 1 });
+  await seedService(base, auth, { id: 'svc_2b', categoryId: 'second', name: 'Bravo', displayOrder: 2 });
+  await seedService(base, auth, { id: 'svc_2a', categoryId: 'second', name: 'Alpha', displayOrder: 1 });
+  await seedService(base, auth, { id: 'svc_1b', categoryId: 'first', name: 'Delta', displayOrder: 2 });
+  await seedService(base, auth, { id: 'svc_1a', categoryId: 'first', name: 'Charlie', displayOrder: 1 });
+  const list = await fetch(`${base}/api/services`).then((r) => r.json());
+  assert.deepEqual(
+    list.services.map((s) => s.id),
+    ['svc_1a', 'svc_1b', 'svc_2a', 'svc_2b'],
+  );
+});

@@ -58,33 +58,29 @@ test('API errors without a code are returned in Amharic with a code; English is 
     code: 'ADDRESS_SEARCH_TOO_SHORT',
   });
 
-  // Catalogue names/descriptions are translated only while the database text matches the catalog's English source.
-  await db.query("UPDATE services SET name='Laundry, Ironing & Folding' WHERE id='maid_laundry'");
+  // Catalogue names/descriptions come from the Amharic columns; an empty column falls back to English.
+  await db.query(
+    "UPDATE services SET name_am='ፕሪሚየም የቤት ጽዳት', description_am='የቤት ጽዳት መግለጫ' WHERE id='premium_home_cleaning'",
+  );
+  await db.query("UPDATE services SET name_am='' WHERE id='maid_laundry'");
   const enServices = await fetch(`${base}/api/services`).then((r) => r.json());
   const amServices = await fetch(`${base}/api/services`, { headers: { 'Accept-Language': 'am' } }).then((r) =>
     r.json(),
   );
   const byId = (list) => Object.fromEntries(list.services.map((s) => [s.id, s]));
   assert.equal(byId(enServices).premium_home_cleaning.name, 'Premium Home Cleaning');
-  assert.equal(byId(amServices).premium_home_cleaning.name, am.serviceCatalog.premium_home_cleaning.name);
-  assert.equal(
-    byId(amServices).premium_home_cleaning.description,
-    am.serviceCatalog.premium_home_cleaning.description,
-  );
+  assert.equal(byId(amServices).premium_home_cleaning.name, 'ፕሪሚየም የቤት ጽዳት');
+  assert.equal(byId(amServices).premium_home_cleaning.description, 'የቤት ጽዳት መግለጫ');
   assert.equal(
     byId(amServices).maid_laundry.name,
-    'Laundry, Ironing & Folding',
-    'a staff-edited name is never paired with a stale translation',
+    byId(enServices).maid_laundry.name,
+    'an empty Amharic name falls back to English',
   );
-  assert.equal(
-    byId(amServices).maid_laundry.description,
-    am.serviceCatalog.maid_laundry.description,
-    'the unchanged description is still translated',
-  );
+  await db.query("UPDATE services SET name_am='የቢሮ ጽዳት' WHERE id='office_cleaning'");
   const amDetail = await fetch(`${base}/api/services/office_cleaning`, {
     headers: { 'Accept-Language': 'am' },
   }).then((r) => r.json());
-  assert.equal(amDetail.service.name, am.serviceCatalog.office_cleaning.name);
+  assert.equal(amDetail.service.name, 'የቢሮ ጽዳት');
 
   // A route that already passes a code keeps it.
   const missing = await fetch(`${base}/api/services/not-a-service`, {
