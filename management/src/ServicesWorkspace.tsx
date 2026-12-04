@@ -78,7 +78,9 @@ export const ServicesWorkspace: React.FC = () => {
     setSavingId(s.id);
     setError('');
     try {
-      await saveManagementService(s);
+      const saved = await saveManagementService(s);
+      // Reflect the server row (e.g. machine-translated Amharic) without remounting the open card.
+      setRows((prev) => prev.map((row) => (row.id === s.id ? { ...row, ...saved } : row)));
       setSavedCategory((prev) => ({ ...prev, [s.id]: s.category_id }));
       setNotice(`${s.name} saved. Website and mobile catalogue now use this price and copy.`);
     } catch (e) {

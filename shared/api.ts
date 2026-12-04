@@ -805,9 +805,7 @@ export type CustomerBooking = {
   paymentStatus?: CustomerPaymentStatus;
   items: CustomerBookingItem[];
 };
-export async function getCustomerBookings(): Promise<
-  CustomerBooking[]
-> {
+export async function getCustomerBookings(): Promise<CustomerBooking[]> {
   return (
     await request<{
       bookings: CustomerBooking[];
@@ -827,7 +825,8 @@ export type CustomerPriceProposal = {
   decidedAt: string | null;
 };
 export async function getCustomerPriceProposals(): Promise<CustomerPriceProposal[]> {
-  return (await request<{ proposals: CustomerPriceProposal[] }>('/api/customers/me/price-proposals')).proposals;
+  return (await request<{ proposals: CustomerPriceProposal[] }>('/api/customers/me/price-proposals'))
+    .proposals;
 }
 export type ChapaInitializationInput = {
   bookingReference: string;
@@ -1206,23 +1205,27 @@ export async function createManagementService(input: {
 }): Promise<void> {
   await request('/api/management/services', { method: 'POST', body: JSON.stringify(input) });
 }
-export async function saveManagementService(service: ManagementService): Promise<void> {
-  await request(`/api/management/services/${encodeURIComponent(service.id)}`, {
-    method: 'PATCH',
-    body: JSON.stringify({
-      name: service.name,
-      description: service.description,
-      categoryId: service.category_id,
-      displayOrder: service.display_order,
-      pricingType: service.pricing_type,
-      basePrice: Number(service.base_price),
-      currency: service.currency,
-      unit: service.unit,
-      durationMinutes: service.estimated_duration_minutes,
-      image: service.image || '',
-      active: service.is_active,
-    }),
-  });
+export async function saveManagementService(service: ManagementService): Promise<ManagementService> {
+  const { service: saved } = await request<{ service: ManagementService }>(
+    `/api/management/services/${encodeURIComponent(service.id)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({
+        name: service.name,
+        description: service.description,
+        categoryId: service.category_id,
+        displayOrder: service.display_order,
+        pricingType: service.pricing_type,
+        basePrice: Number(service.base_price),
+        currency: service.currency,
+        unit: service.unit,
+        durationMinutes: service.estimated_duration_minutes,
+        image: service.image || '',
+        active: service.is_active,
+      }),
+    },
+  );
+  return saved;
 }
 export async function getManagementServicePackages(serviceId: string): Promise<ManagementServicePackage[]> {
   return (
