@@ -19,10 +19,12 @@ import {
   Search,
   ChevronDown,
   TrendingUp,
+  Layers,
 } from 'lucide-react';
 import { WorkersWorkspace } from './WorkersWorkspace';
 import { CustomersWorkspace } from './CustomersWorkspace';
 import { PromotionsWorkspace } from './PromotionsWorkspace';
+import { CategoriesWorkspace } from './CategoriesWorkspace';
 import { ServicesWorkspace } from './ServicesWorkspace';
 import { BookingDetailModal } from './BookingDetailModal';
 import {
@@ -78,6 +80,7 @@ const nav = [
   ['/workers', 'Workers', BriefcaseBusiness],
   ['/payments', 'Payments', CircleDollarSign],
   ['/customers', 'Customers', Users],
+  ['/categories', 'Categories', Layers],
   ['/services', 'Services & packages', Wrench],
   ['/promotions', 'Mobile carousel', Megaphone],
   ['/contact-submissions', 'Contact inbox', MessageSquareText],
@@ -239,6 +242,8 @@ export const ManagementApp: React.FC = () => {
             <BookingsPage navigate={navigate} />
           ) : path === '/customers' ? (
             <CustomersWorkspace />
+          ) : path === '/categories' ? (
+            <CategoriesWorkspace />
           ) : path === '/services' ? (
             <ServicesWorkspace />
           ) : path === '/promotions' ? (

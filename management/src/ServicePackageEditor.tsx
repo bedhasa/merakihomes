@@ -114,6 +114,12 @@ export const ServicePackageEditor: React.FC<{ serviceId: string; serviceName: st
                   className="mt-1 h-10 w-full rounded-lg border px-2 text-sm"
                 />
               </label>
+              <div className="text-xs text-slate-600 lg:col-span-6">
+                Amharic name:{' '}
+                <span className={row.name_am ? 'text-slate-700' : 'italic text-slate-400'}>
+                  {row.name_am || 'Amharic pending'}
+                </span>
+              </div>
               <label className="text-xs lg:col-span-2">
                 Description
                 <input
