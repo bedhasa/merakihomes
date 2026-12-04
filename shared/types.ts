@@ -54,6 +54,15 @@ export interface ServicePackage {
   durationMinutes: number;
 }
 
+export interface ServiceQuestion {
+  id: string;
+  key: string;
+  label: string;
+  answerType: 'short_text' | 'number' | 'select' | 'yes_no' | 'photo';
+  required: boolean;
+  options: Array<{ value: string; label: string }>;
+}
+
 export interface Booking {
   id: string;
   serviceId: string;

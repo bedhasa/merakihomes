@@ -15,8 +15,8 @@ import {
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { ADDIS_NEIGHBORHOODS } from '@shared/data/mockServices';
-import { Booking, CatalogueService, ServicePackage } from '@shared/types';
-import { isValidContact } from './request';
+import { Booking, CatalogueService, ServicePackage, ServiceQuestion } from '@shared/types';
+import { isAnswerableQuestion, isValidContact, missingRequiredAnswers } from './request';
 import {
   ApiError,
   BookingRequestPayload,
@@ -43,145 +43,6 @@ type Props = {
   onSubmit: (payload: BookingRequestPayload, key: string) => Promise<Booking>;
   onViewBookings: () => void;
 };
-// `value` is the English text submitted to the API; `key` selects the translated label under booking.options.
-type Option = { value: string; key: string };
-// `label` / `placeholder` are keys under booking.fields.
-type Field = { key: string; label: string; placeholder?: string; options?: Option[] };
-const o = (value: string, key: string): Option => ({ value, key });
-const fields: Record<string, Field[]> = {
-  premium_home_cleaning: [
-    {
-      key: 'propertySize',
-      label: 'propertySize',
-      options: [
-        o('Studio or 1 bedroom', 'studio'),
-        o('2 bedrooms', 'bed2'),
-        o('3 bedrooms', 'bed3'),
-        o('4 or more bedrooms', 'bed4'),
-      ],
-    },
-    { key: 'rooms', label: 'roomsPriority', placeholder: 'roomsPriorityHint' },
-    {
-      key: 'frequency',
-      label: 'cleaningFrequency',
-      options: [
-        o('One visit', 'oneVisit'),
-        o('Weekly', 'weekly'),
-        o('Every two weeks', 'biweekly'),
-        o('Monthly', 'monthly'),
-      ],
-    },
-  ],
-  gardening_outdoor: [
-    {
-      key: 'outdoorSpace',
-      label: 'outdoorSpace',
-      options: [
-        o('Garden', 'garden'),
-        o('Yard', 'yard'),
-        o('Balcony or terrace', 'balcony'),
-        o('Shared grounds', 'sharedGrounds'),
-      ],
-    },
-    { key: 'tasks', label: 'workRequested', placeholder: 'workRequestedHint' },
-    { key: 'size', label: 'approxSize', placeholder: 'approxSizeHint' },
-  ],
-  office_cleaning: [
-    {
-      key: 'premises',
-      label: 'premisesType',
-      options: [
-        o('Office', 'office'),
-        o('Shop', 'shop'),
-        o('Clinic', 'clinic'),
-        o('Other commercial space', 'otherCommercial'),
-      ],
-    },
-    { key: 'size', label: 'approxSize', placeholder: 'premisesSizeHint' },
-    { key: 'schedule', label: 'preferredSchedule', placeholder: 'scheduleHint' },
-  ],
-  elder_companion: [
-    {
-      key: 'support',
-      label: 'companionshipKind',
-      options: [
-        o('Conversation and company', 'conversation'),
-        o('Reading or activities', 'readingActivities'),
-        o('Light daily support', 'dailySupport'),
-        o('Accompaniment', 'accompaniment'),
-      ],
-    },
-    { key: 'schedule', label: 'preferredSchedule', placeholder: 'scheduleHint' },
-    { key: 'accessibility', label: 'anythingToKnow', placeholder: 'optionalHint' },
-  ],
-  handyman_plumbing: [
-    {
-      key: 'repairType',
-      label: 'repairType',
-      options: [
-        o('Plumbing', 'plumbing'),
-        o('Electrical', 'electrical'),
-        o('Installation', 'installation'),
-        o('Carpentry', 'carpentry'),
-        o('Other', 'other'),
-      ],
-    },
-    {
-      key: 'urgency',
-      label: 'helpWhen',
-      options: [
-        o('As soon as possible', 'asap'),
-        o('Within a week', 'withinWeek'),
-        o('Flexible', 'flexible'),
-      ],
-    },
-    { key: 'issue', label: 'issue', placeholder: 'issueHint' },
-  ],
-  childcare_nanny: [
-    { key: 'children', label: 'childCount', placeholder: 'childCountHint' },
-    { key: 'ageRanges', label: 'ageRanges', placeholder: 'ageRangesHint' },
-    { key: 'schedule', label: 'scheduleRequested', placeholder: 'scheduleHint' },
-  ],
-  cooking_service: [
-    { key: 'mealQuantity', label: 'mealQuantity', placeholder: 'mealQuantityHint' },
-    { key: 'dietaryNeeds', label: 'dietary', placeholder: 'optionalHint' },
-    {
-      key: 'ingredients',
-      label: 'ingredients',
-      options: [
-        o('I will provide ingredients', 'ownIngredients'),
-        o('Please discuss sourcing', 'discussSourcing'),
-        o('Not sure yet', 'notSureYet'),
-      ],
-    },
-  ],
-  maid_laundry: [
-    {
-      key: 'loadSize',
-      label: 'loadSize',
-      options: [o('Small', 'small'), o('Medium', 'medium'), o('Large', 'large'), o('Not sure', 'notSure')],
-    },
-    {
-      key: 'tasks',
-      label: 'servicesRequested',
-      options: [
-        o('Wash and fold', 'washFold'),
-        o('Ironing', 'ironing'),
-        o('Wash and iron', 'washIron'),
-        o('Laundry and organization', 'laundryOrganize'),
-      ],
-    },
-    {
-      key: 'turnaround',
-      label: 'turnaround',
-      options: [
-        o('Same day if possible', 'sameDay'),
-        o('Within 2 days', 'within2Days'),
-        o('Flexible', 'flexible'),
-      ],
-    },
-  ],
-};
 // Area names are submitted in English; this maps them to translated labels under booking.areas.
 const areaKeys: Record<string, string> = {
   'Bole Atlas': 'boleAtlas',
@@ -207,11 +68,11 @@ export const RequestFlow: React.FC<Props> = ({
   const router = useRouter();
   const { formatFromPrice, formatMoney, formatDate, formatDateTime, formatNumber } = useFormatters();
   const areaLabel = (area: string) => translateDynamic(t, `areas.${areaKeys[area]}`, area);
-  const fieldText = (group: 'fields' | 'options', key: string) => translateDynamic(t, `${group}.${key}`, key);
   const [step, setStep] = useState(1),
     [serviceId, setServiceId] = useState(presetServiceId ?? ''),
     [packageId, setPackageId] = useState(presetPackageId ?? ''),
     [packageOptions, setPackageOptions] = useState<ServicePackage[]>([]),
+    [questions, setQuestions] = useState<ServiceQuestion[]>([]),
     [packageState, setPackageState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle'),
     [packageRetry, setPackageRetry] = useState(0),
     [packageError, setPackageError] = useState(''),
@@ -267,6 +128,7 @@ export const RequestFlow: React.FC<Props> = ({
   useEffect(() => {
     if (!serviceId) {
       setPackageOptions([]);
+      setQuestions([]);
       setPackageState('idle');
       setPackageError('');
       return;
@@ -276,6 +138,7 @@ export const RequestFlow: React.FC<Props> = ({
     const selectedService = services.find((s) => s.id === serviceId);
     setPackageError('');
     setPackageOptions([]);
+    setQuestions([]);
     if (!selectedService) {
       setPackageState('error');
       setPackageError(t('errors.serviceUnavailable'));
@@ -288,6 +151,7 @@ export const RequestFlow: React.FC<Props> = ({
         if (!live) return;
         if (data.service.id !== serviceId) throw new Error(t('errors.serviceNotVerified'));
         setPackageOptions(data.packages);
+        setQuestions(data.questions);
         setPackageState('ready');
         if (
           presetPackageId &&
@@ -301,6 +165,7 @@ export const RequestFlow: React.FC<Props> = ({
       .catch((e) => {
         if (live) {
           setPackageOptions([]);
+          setQuestions([]);
           setPackageState('error');
           setPackageError(errorMessage(e, t('errors.verifyFailed')));
         }
@@ -350,6 +215,8 @@ export const RequestFlow: React.FC<Props> = ({
       return setError(t('errors.verifying'));
     if (step === 1 && packageOptions.length > 0 && !packageId) return setError(t('errors.choosePackage'));
     if (step === 1 && packageId && !selectedPackage) return setError(t('errors.packageUnavailable'));
+    if (step === 2 && missingRequiredAnswers(questions, answers).length > 0)
+      return setError(t('errors.questionsRequired'));
     if (step === 3 && (!area || !address.trim() || !visitAt)) return setError(t('errors.locationRequired'));
     if (step === 4 && workerLoading) return setError(t('errors.workerChecking'));
     if (
@@ -406,10 +273,12 @@ export const RequestFlow: React.FC<Props> = ({
         getServiceDetails(service.id)
           .then((data) => {
             setPackageOptions(data.packages);
+            setQuestions(data.questions);
             setPackageState('ready');
           })
           .catch(() => {
             setPackageOptions([]);
+            setQuestions([]);
             setPackageState('error');
           });
         setError('');
@@ -469,14 +338,17 @@ export const RequestFlow: React.FC<Props> = ({
         </div>
       </section>
     );
-  const fieldDefs = fields[serviceId] || [];
-  const answerLines = Object.entries(answers)
-    .filter(([, v]) => v)
-    .map(([k, v]) => {
-      const f = fieldDefs.find((x) => x.key === k),
-        opt = f?.options?.find((x) => x.value === v);
-      return `${f ? fieldText('fields', f.label) : k}: ${opt ? fieldText('options', opt.key) : v}`;
-    });
+  const answerDisplay = (q: ServiceQuestion, value: string) =>
+    q.answerType === 'yes_no'
+      ? value === 'yes'
+        ? t('form.yes')
+        : value === 'no'
+          ? t('form.no')
+          : value
+      : (q.options.find((opt) => opt.value === value)?.label ?? value);
+  const answerLines = questions
+    .filter((q) => isAnswerableQuestion(q) && answers[q.key]?.trim())
+    .map((q) => `${q.label}: ${answerDisplay(q, answers[q.key])}`);
   const workerAvailability = (availability: EligibleWorker['availability']) =>
     availability === 'available'
       ? t('worker.available')
@@ -578,33 +450,59 @@ export const RequestFlow: React.FC<Props> = ({
                       </h2>
                     </div>
                     <div className="grid gap-x-5 gap-y-7 sm:grid-cols-2">
-                      {fieldDefs.map((f) => (
-                        <label key={f.key} className="block text-sm font-semibold text-[#102A43]">
-                          {fieldText('fields', f.label)}
-                          {f.options ? (
-                            <select
-                              value={answers[f.key] || ''}
-                              onChange={(e) => setAnswers((a) => ({ ...a, [f.key]: e.target.value }))}
-                              className="mt-2 h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal text-slate-700 outline-none transition focus:border-[#D4A853] focus:ring-4 focus:ring-[#D4A853]/15"
-                            >
-                              <option value="">{t('form.chooseIfKnown')}</option>
-                              {f.options.map((opt) => (
-                                <option key={opt.value} value={opt.value}>
-                                  {fieldText('options', opt.key)}
+                      {questions.filter(isAnswerableQuestion).map((q) => {
+                        const value = answers[q.key] || '';
+                        const setValue = (next: string) => setAnswers((a) => ({ ...a, [q.key]: next }));
+                        const controlClass =
+                          'mt-2 h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-[#D4A853] focus:ring-4 focus:ring-[#D4A853]/15';
+                        const choices =
+                          q.answerType === 'yes_no'
+                            ? [
+                                { value: 'yes', label: t('form.yes') },
+                                { value: 'no', label: t('form.no') },
+                              ]
+                            : q.options;
+                        return (
+                          <label key={q.key} className="block text-sm font-semibold text-[#102A43]">
+                            {q.label}
+                            {q.required && (
+                              <>
+                                {' '}
+                                <span className="text-red-700" aria-hidden="true">
+                                  *
+                                </span>
+                              </>
+                            )}
+                            {q.answerType === 'select' || q.answerType === 'yes_no' ? (
+                              <select
+                                value={value}
+                                required={q.required}
+                                onChange={(e) => setValue(e.target.value)}
+                                className={controlClass}
+                              >
+                                <option value="">
+                                  {q.required ? t('form.chooseOption') : t('form.chooseIfKnown')}
                                 </option>
-                              ))}
-                            </select>
-                          ) : (
-                            <input
-                              value={answers[f.key] || ''}
-                              onChange={(e) => setAnswers((a) => ({ ...a, [f.key]: e.target.value }))}
-                              placeholder={f.placeholder ? fieldText('fields', f.placeholder) : ''}
-                              maxLength={300}
-                              className="mt-2 h-12 w-full rounded-xl border border-slate-300 px-3 text-sm font-normal text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-[#D4A853] focus:ring-4 focus:ring-[#D4A853]/15"
-                            />
-                          )}
-                        </label>
-                      ))}
+                                {choices.map((opt) => (
+                                  <option key={opt.value} value={opt.value}>
+                                    {opt.label}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <input
+                                type={q.answerType === 'number' ? 'number' : 'text'}
+                                inputMode={q.answerType === 'number' ? 'decimal' : undefined}
+                                value={value}
+                                required={q.required}
+                                onChange={(e) => setValue(e.target.value)}
+                                maxLength={300}
+                                className={controlClass}
+                              />
+                            )}
+                          </label>
+                        );
+                      })}
                     </div>
                     {!(packageState === 'ready' && packageOptions.length === 0) && (
                       <label className="block text-sm font-semibold text-[#102A43]">

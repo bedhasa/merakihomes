@@ -1,4 +1,4 @@
-import { Booking, CatalogueCategory, CatalogueService, ServicePackage } from './types';
+import { Booking, CatalogueCategory, CatalogueService, ServicePackage, ServiceQuestion } from './types';
 import { defaultLocale, isUiLocale, type UiLocale } from './locales/config';
 import { formatDate } from './utils/formatters';
 
@@ -108,7 +108,7 @@ export async function getServices(): Promise<CatalogueService[]> {
 
 export async function getServiceDetails(
   serviceId: string,
-): Promise<{ service: CatalogueService; packages: ServicePackage[] }> {
+): Promise<{ service: CatalogueService; packages: ServicePackage[]; questions: ServiceQuestion[] }> {
   const data = await request<{
     service: Record<string, unknown> & {
       id: string;
@@ -128,6 +128,7 @@ export async function getServiceDetails(
       currency: 'ETB' | 'USD';
       durationMinutes: number;
     }>;
+    questions?: ServiceQuestion[];
   }>(`/api/services/${encodeURIComponent(serviceId)}`);
   return {
     service: {
@@ -139,6 +140,7 @@ export async function getServiceDetails(
       addons: [],
     } as CatalogueService,
     packages: data.packages,
+    questions: data.questions ?? [],
   };
 }
 
