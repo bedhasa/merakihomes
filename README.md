@@ -58,6 +58,22 @@ Open pgAdmin at `http://localhost:5050`. The local pgAdmin login is `admin@merak
 - `GEMINI_API_KEY` is required for Agaz and remains on the Express server. Set `GEMINI_MODEL` (recommended: `gemini-3.8-flash`) and optional `GEMINI_FALLBACK_MODEL` (`gemini-3-flash-preview`). New Gemini API projects reject `gemini-2.5-flash` with HTTP 404. Do not put Gemini or Geoapify keys in the mobile app.
 - Mobile Google Maps keys (`GOOGLE_MAPS_ANDROID_API_KEY`, `GOOGLE_MAPS_IOS_API_KEY`) are native build-time values in `meraki-homes-mobile/.env.local`. They are injected into Android/iOS config only, never into JS `extra`. Expo Go uses Expo’s Maps credentials; a custom key requires `npx expo run:android` or an EAS development/production build after the key changes. Restrict the Android key to package `com.merakihomes.mobile` and the SHA-1 of the debug keystore for local development, plus the Play App Signing / EAS production certificate for store builds.
 
+## Service categories rollout
+
+The catalogue is now Category, then Service, then Package. Migration 023 moves the database to this structure and is destructive: it deletes all services, bookings, and everything linked to them. Customer, worker, and staff accounts stay.
+
+1. Back up the production database first.
+2. Run `npm run db:legacy-report` against production. It prints per-table row counts of what migration 023 will delete. Keep the output.
+3. Run `npm run db:migrate:production`.
+4. In the staff portal, create categories, services, and packages.
+
+Notes:
+
+- Amharic text for categories, services, and packages is translated by Gemini when an admin saves. Set `GEMINI_API_KEY` on the API server. Without it saves still work and Amharic visitors see English.
+- For local development, after `npm run db:migrate` run `npm run db:seed-demo` to create the demo categories. It does not wipe anything.
+- The mobile app still lists services ungrouped; its update is a separate task.
+- New Amharic UI strings drafted during this work are listed in `docs/i18n/amharic-review.md` for native review.
+
 ## Checks
 
 ```sh
