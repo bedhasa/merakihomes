@@ -13,6 +13,7 @@ import { useTheme } from './contexts/ThemeContext';
 import { ChatWidget } from './assistant/ChatWidget';
 import { BrandMark } from './website/home/BrandMark';
 import { LanguageSwitcher } from './components/LanguageSwitcher';
+import { PrimaryButton } from './components/PrimaryButton';
 import { Link, useRouter } from './i18n/navigation';
 import { splitPathAndSearch, stripLocalePrefix } from './i18n/path';
 import { NotificationBell } from '@shared/notifications/NotificationBell';
@@ -76,7 +77,7 @@ export default function App({
   const [servicesState, setServicesState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [bookingSelection, setBookingSelection] = useState(() => {
     const query = new URLSearchParams(initialQuery);
-    return { serviceId: query.get('service'), packageId: query.get('package') };
+    return { serviceId: query.get('service'), packageId: query.get('package'), categoryId: query.get('category') };
   });
   const [path, setPath] = useState(() => stripLocalePrefix(initialPath));
   const { isDarkMode, toggleTheme } = useTheme();
@@ -103,7 +104,11 @@ export default function App({
   useEffect(() => {
     setPath(stripLocalePrefix(initialPath));
     const query = new URLSearchParams(initialQuery);
-    setBookingSelection({ serviceId: query.get('service'), packageId: query.get('package') });
+    setBookingSelection({
+      serviceId: query.get('service'),
+      packageId: query.get('package'),
+      categoryId: query.get('category'),
+    });
   }, [initialPath, initialQuery]);
 
   const navigate = (next: string) => {
@@ -111,7 +116,11 @@ export default function App({
     router.push(`${pathname}${search}${hash}`);
     setPath(pathname);
     const query = new URLSearchParams(search);
-    setBookingSelection({ serviceId: query.get('service'), packageId: query.get('package') });
+    setBookingSelection({
+      serviceId: query.get('service'),
+      packageId: query.get('package'),
+      categoryId: query.get('category'),
+    });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -174,10 +183,15 @@ export default function App({
           <button
             onClick={toggleTheme}
             aria-label={themeLabel}
-            className="rounded-sm p-2 text-white/80 hover:bg-white/10"
+            className={`rounded-sm p-2 text-white/80 hover:bg-white/10 ${path !== '/booking' ? 'hidden sm:block' : ''}`}
           >
             {isDarkMode ? <Sun size={18} /> : <Moon size={18} />}
           </button>
+          {path !== '/booking' && (
+            <PrimaryButton onDark onClick={() => navigate('/booking')} className="ml-1 whitespace-nowrap px-4 sm:ml-2">
+              {tCommon('bookNow')}
+            </PrimaryButton>
+          )}
         </nav>
       </div>
     </header>
@@ -193,6 +207,7 @@ export default function App({
           selectedCategoryId={categoryRoute ? decodeURIComponent(categoryRoute[1]) : undefined}
           onServiceDetails={(id) => navigate(`/services/${encodeURIComponent(id)}`)}
           onCategory={(id) => navigate('/categories/' + encodeURIComponent(id))}
+          onBookCategory={(id) => navigate('/booking?category=' + encodeURIComponent(id))}
           onBookService={(id, packageId) =>
             navigate(
               id
@@ -216,6 +231,7 @@ export default function App({
         servicesState={servicesState}
         presetServiceId={bookingSelection.serviceId}
         presetPackageId={bookingSelection.packageId}
+        presetCategoryId={bookingSelection.categoryId}
         onSubmit={submitBooking}
         onViewBookings={() => navigate('/track-booking')}
         onBack={() => navigate('/services')}

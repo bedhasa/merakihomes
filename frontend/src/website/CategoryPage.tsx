@@ -5,6 +5,7 @@ import { CatalogueService } from '@shared/types';
 import { groupByCategory } from '@shared/utils/catalogue';
 import { ServiceCard } from './ServiceCard';
 import { CategoryImage } from './CategoryImage';
+import { PrimaryButton } from '../components/PrimaryButton';
 
 interface CategoryPageProps {
   services: CatalogueService[];
@@ -12,6 +13,7 @@ interface CategoryPageProps {
   categoryId?: string;
   onServiceDetails?: (serviceId: string) => void;
   onBackToAll: () => void;
+  onBook: (categoryId: string) => void;
 }
 
 export const CategoryPage: React.FC<CategoryPageProps> = ({
@@ -20,8 +22,10 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({
   categoryId,
   onServiceDetails,
   onBackToAll,
+  onBook,
 }) => {
   const t = useTranslations('categoryPage');
+  const tCommon = useTranslations('common');
   const tCategories = useTranslations('categories');
   const tServices = useTranslations('servicesPage');
   const group = useMemo(
@@ -91,6 +95,9 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({
               {category.name}
             </h1>
             <p className="mt-4 text-base leading-7 text-slate-600">{category.description}</p>
+            <PrimaryButton onClick={() => onBook(category.id)} className="mt-6">
+              {tCommon('bookNow')}
+            </PrimaryButton>
           </div>
         </div>
       </section>

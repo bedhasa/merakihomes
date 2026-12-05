@@ -25,6 +25,7 @@ import { HomePage } from './home/HomePage';
 import { Footer } from './home/Footer';
 import AboutPage from './AboutPage';
 import { useFormatters } from '../i18n/useFormatters';
+import { PrimaryButton } from '../components/PrimaryButton';
 
 interface MarketingViewProps {
   services: CatalogueService[];
@@ -34,6 +35,8 @@ interface MarketingViewProps {
   onServiceDetails?: (serviceId: string) => void;
   selectedCategoryId?: string;
   onCategory?: (categoryId: string) => void;
+  /** "Book now" on a category page: the booking form opens on that category. */
+  onBookCategory?: (categoryId: string) => void;
   initialSubPage?: string;
   onSubPageChange?: (page: string) => void;
 }
@@ -48,10 +51,12 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
   onServiceDetails,
   selectedCategoryId,
   onCategory,
+  onBookCategory,
   initialSubPage = 'home',
   onSubPageChange,
 }) => {
   const tNav = useTranslations('nav');
+  const tCommon = useTranslations('common');
   const tServices = useTranslations('servicesPage');
   const tDetail = useTranslations('serviceDetail');
   const tTrust = useTranslations('trustPage');
@@ -143,9 +148,9 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
       {showPrototypeNote && (
         <p className="mt-2 text-xs leading-5 text-slate-500">{tDetail('prototypeNote')}</p>
       )}
-      <button onClick={() => onBookService(service.id)} className="meraki-button mt-4 w-full">
-        {tDetail('requestService')} <ArrowRight size={16} />
-      </button>
+      <PrimaryButton onClick={() => onBookService(service.id)} className="mt-4 w-full">
+        {tCommon('bookNow')}
+      </PrimaryButton>
     </div>
   );
 
@@ -273,6 +278,7 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
             categoryId={selectedCategoryId}
             onServiceDetails={onServiceDetails}
             onBackToAll={() => changePage('services')}
+            onBook={(categoryId) => (onBookCategory ? onBookCategory(categoryId) : onBookService())}
           />
         )}
 
@@ -403,14 +409,13 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
                               </button>
                             ))}
                           </div>
-                          <button
-                            disabled={!selectedPackage}
-                            onClick={() => selectedPackage && onBookService(service.id, selectedPackage.id)}
-                            className="meraki-button mt-5 w-full disabled:cursor-not-allowed disabled:opacity-50"
+                          {/* Never a dead button: without a package the form opens on this service to pick one. */}
+                          <PrimaryButton
+                            onClick={() => onBookService(service.id, selectedPackage?.id)}
+                            className="mt-5 w-full"
                           >
-                            {selectedPackage ? tDetail('bookThis') : tDetail('choosePackage')}{' '}
-                            <ArrowRight size={16} />
-                          </button>
+                            {tCommon('bookNow')}
+                          </PrimaryButton>
                         </>
                       )}
                     </aside>
@@ -458,14 +463,14 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
                 </article>
               ))}
             </div>
-            <div className="mt-8 rounded-md bg-[#102A43] px-6 py-8 text-white sm:flex sm:items-center sm:justify-between sm:gap-8 sm:px-9">
+            <div className="mt-8 rounded-md border border-[#D4A853]/40 bg-[#FBF8F0] px-6 py-8 text-[#102A43] sm:flex sm:items-center sm:justify-between sm:gap-8 sm:px-9 dark:border-white/15 dark:bg-white/5 dark:text-white">
               <div>
                 <p className="text-xl font-semibold">{tTrust('ctaTitle')}</p>
-                <p className="mt-2 text-sm leading-6 text-white/75">{tTrust('ctaBody')}</p>
+                <p className="mt-2 text-sm leading-6 text-slate-700 dark:text-white/75">{tTrust('ctaBody')}</p>
               </div>
-              <button className="meraki-button-accent mt-5 shrink-0 sm:mt-0" onClick={() => onBookService()}>
-                {tTrust('ctaButton')} <ArrowRight size={16} />
-              </button>
+              <PrimaryButton className="mt-5 shrink-0 sm:mt-0" onClick={() => onBookService()}>
+                {tCommon('bookNow')}
+              </PrimaryButton>
             </div>
           </section>
         )}

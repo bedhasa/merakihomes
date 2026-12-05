@@ -1,36 +1,33 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import {
-  ArrowLeft,
-  ArrowRight,
-  BadgeCheck,
-  CalendarDays,
-  Check,
-  CircleDollarSign,
-  Clock3,
-  LoaderCircle,
-  MapPin,
-  Package,
-  ShieldCheck,
-} from 'lucide-react';
+import { MotionConfig, motion, useReducedMotion } from 'motion/react';
+import { BadgeCheck, Check, ShieldCheck } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { ADDIS_NEIGHBORHOODS } from '@shared/data/mockServices';
 import { Booking, CatalogueService, ServicePackage, ServiceQuestion } from '@shared/types';
-import { isAnswerableQuestion, isValidContact, missingRequiredAnswers } from './request';
 import {
   ApiError,
   BookingRequestPayload,
+  CustomerAccount,
+  DemoPaymentReceipt,
   EligibleWorker,
+  getCustomerAccount,
   getEligibleWorkers,
   getPublicConfig,
   getServiceDetails,
 } from '@shared/api';
-import { LocationPicker, LocationValue } from './LocationPicker';
-import { ServicePackageSelector } from './ServicePackageSelector';
+import { firstIncompleteStep, isAnswerableQuestion, stepIssues, type BookingStep, type StepValues } from './request';
+import { addressForApi, type ValidationKey } from './validation';
+import { isFutureVisit } from './dateSlots';
+import { DRAFT_KEY, dropMissingService, parseDraft, restoreDraft, serializeDraft, stepFromSearch } from './draft';
+import type { AddressValue } from './LocationPicker';
 import { DemoPaymentStep, DemoReceipt } from './DemoPaymentStep';
-import { DemoPaymentReceipt } from '@shared/api';
 import { BookingProgressBar } from './BookingProgressBar';
-import { WorkerChoiceCard } from './WorkerChoiceCard';
+import { BookingConfirmation } from './BookingConfirmation';
+import { MobileSummaryBar, SummaryPanel, type ActionProps, type SummaryData } from './BookingSummary';
+import { useVisitLabel } from './DateTimePicker';
+import { ServiceStep } from './steps/ServiceStep';
+import { WhenWhereStep } from './steps/WhenWhereStep';
+import { ProfessionalStep, type ProfessionalChoice } from './steps/ProfessionalStep';
+import { ReviewStep, type ReviewRow } from './steps/ReviewStep';
 import { useApiErrorMessage } from './useApiErrorMessage';
 import { translateDynamic } from './translateDynamic';
 import { useFormatters } from '../i18n/useFormatters';
@@ -41,6 +38,8 @@ type Props = {
   servicesState: 'loading' | 'ready' | 'error';
   presetServiceId?: string | null;
   presetPackageId?: string | null;
+  /** `?category=` from a category page: the tab step 1 opens on. */
+  presetCategoryId?: string | null;
   onSubmit: (payload: BookingRequestPayload, key: string) => Promise<Booking>;
   onViewBookings: () => void;
   onBack: () => void;
@@ -57,11 +56,30 @@ const areaKeys: Record<string, string> = {
   'Mexico / Lideta': 'mexicoLideta',
 };
 
+const readStoredDraft = () => {
+  try {
+    return parseDraft(window.sessionStorage.getItem(DRAFT_KEY));
+  } catch {
+    return null;
+  }
+};
+
+/** Writes `?step=` into the address bar: a new history entry per step, so the browser's Back moves between steps. */
+function writeStep(step: BookingStep, mode: 'push' | 'replace', from?: BookingStep) {
+  const url = new URL(window.location.href);
+  url.searchParams.set('step', String(step));
+  // Plain data without Next.js's own keys: Next copies its router state in and keeps its URL in sync.
+  const data = { bookingStep: step, bookingFrom: from ?? null };
+  if (mode === 'push') window.history.pushState(data, '', url);
+  else window.history.replaceState(data, '', url);
+}
+
 export const RequestFlow: React.FC<Props> = ({
   services,
   servicesState,
   presetServiceId,
   presetPackageId,
+  presetCategoryId,
   onSubmit,
   onViewBookings,
   onBack,
@@ -69,43 +87,53 @@ export const RequestFlow: React.FC<Props> = ({
   const t = useTranslations('booking'),
     errorMessage = useApiErrorMessage();
   const router = useRouter();
-  const { formatFromPrice, formatMoney, formatDate, formatDateTime } = useFormatters();
+  const reduceMotion = useReducedMotion();
+  const { formatFromPrice, formatMoney } = useFormatters();
+  const visitLabel = useVisitLabel();
   const areaLabel = (area: string) => translateDynamic(t, `areas.${areaKeys[area]}`, area);
-  const [step, setStep] = useState(1),
-    [serviceId, setServiceId] = useState(presetServiceId ?? ''),
-    [packageId, setPackageId] = useState(presetPackageId ?? ''),
+
+  // The draft from this tab's sessionStorage, merged with the link the customer came in on. Client only (ssr: false).
+  const [initial] = useState(() => {
+    const draft = restoreDraft(readStoredDraft(), { presetServiceId, presetPackageId, now: new Date() });
+    return { draft, requestedStep: presetServiceId ? draft.step : (stepFromSearch(window.location.search) ?? draft.step) };
+  });
+  const d = initial.draft;
+  const urlPackage = useRef(presetPackageId || '');
+
+  const [step, setStep] = useState<BookingStep>(1),
+    [serviceId, setServiceId] = useState(d.serviceId),
+    [packageId, setPackageId] = useState(d.packageId),
     [packageOptions, setPackageOptions] = useState<ServicePackage[]>([]),
     [questions, setQuestions] = useState<ServiceQuestion[]>([]),
     [packageState, setPackageState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle'),
     [packageRetry, setPackageRetry] = useState(0),
     [packageError, setPackageError] = useState(''),
-    [details, setDetails] = useState(''),
-    [answers, setAnswers] = useState<Record<string, string>>({}),
-    [area, setArea] = useState(''),
-    [address, setAddress] = useState(''),
-    [landmark, setLandmark] = useState(''),
-    [location, setLocation] = useState<LocationValue>({
-      latitude: null,
-      longitude: null,
-      method: 'manual',
-      confirmed: false,
+    [details, setDetails] = useState(d.details),
+    [answers, setAnswers] = useState<Record<string, string>>(d.answers),
+    [place, setPlace] = useState<AddressValue>({
+      landmark: d.landmark,
+      area: d.area,
+      latitude: d.latitude,
+      longitude: d.longitude,
+      method: d.locationMethod,
     }),
-    [visitAt, setVisitAt] = useState(''),
-    [name, setName] = useState(''),
-    [phone, setPhone] = useState(''),
-    [email, setEmail] = useState(''),
-    [error, setError] = useState(''),
+    [visitAt, setVisitAt] = useState(d.visitAt),
+    [name, setName] = useState(d.name),
+    [phone, setPhone] = useState(d.phone),
+    [email, setEmail] = useState(d.email),
+    [account, setAccount] = useState<CustomerAccount | null>(null),
+    [contactFieldsOpen, setContactFieldsOpen] = useState(false),
+    [sendError, setSendError] = useState(''),
+    [waitShown, setWaitShown] = useState(false),
+    [errors, setErrors] = useState<Record<string, ValidationKey>>({}),
     [submitted, setSubmitted] = useState<Booking | null>(null),
     [submitting, setSubmitting] = useState(false),
     [workers, setWorkers] = useState<EligibleWorker[]>([]),
-    [workerLoading, setWorkerLoading] = useState(false),
-    [workerError, setWorkerError] = useState(''),
-    [workerSelectionMode, setWorkerSelectionMode] = useState<
-      'customer_selected' | 'meraki_matched' | 'operations_review'
-    >('meraki_matched'),
-    [preferredWorkerId, setPreferredWorkerId] = useState(''),
-    [paymentReceipt, setPaymentReceipt] = useState<DemoPaymentReceipt | null>(null),
-    [paymentSkipped, setPaymentSkipped] = useState(false);
+    [workerState, setWorkerState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle'),
+    [choice, setChoice] = useState<ProfessionalChoice>(d.workerMode),
+    [preferredWorkerId, setPreferredWorkerId] = useState(d.preferredWorkerId),
+    [paying, setPaying] = useState(false),
+    [paymentReceipt, setPaymentReceipt] = useState<DemoPaymentReceipt | null>(null);
   // Demo (simulated) payments are switched off on the live site; default to hidden until the API says otherwise.
   const [demoPayments, setDemoPayments] = useState(false);
   useEffect(() => {
@@ -119,15 +147,47 @@ export const RequestFlow: React.FC<Props> = ({
       live = false;
     };
   }, []);
+  // A signed-in customer gets their saved name, phone and email; guests get a 401 and type them in.
+  useEffect(() => {
+    let live = true;
+    getCustomerAccount()
+      .then((customer) => {
+        if (!live) return;
+        setAccount(customer);
+        setName((v) => v || customer.name || '');
+        setPhone((v) => v || customer.phone || '');
+        setEmail((v) => v || customer.email || '');
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+
   const submissionKey = useRef(crypto.randomUUID()),
-    service = useMemo(() => services.find((s) => s.id === serviceId), [services, serviceId]),
-    contactValid = isValidContact(name, phone);
+    service = useMemo(() => services.find((s) => s.id === serviceId), [services, serviceId]);
   const selectedPackage = packageOptions.find((p) => p.id === packageId);
   // Without a package the server only sets a starting estimate for fixed-price services; otherwise the price follows scope review.
   const noPackagePrice =
     service?.pricingType === 'fixed' && service.fromPrice
       ? t('package.from', { price: formatFromPrice(service.fromPrice) ?? '' })
       : null;
+
+  // A stored service that has left the catalogue is dropped quietly.
+  useEffect(() => {
+    if (servicesState !== 'ready' || !serviceId || services.some((s) => s.id === serviceId)) return;
+    const dropped = dropMissingService(
+      { ...d, serviceId, packageId, answers, details, workerMode: choice, preferredWorkerId },
+      services.map((s) => s.id),
+    );
+    setServiceId(dropped.serviceId);
+    setPackageId(dropped.packageId);
+    setAnswers(dropped.answers);
+    setDetails(dropped.details);
+    setChoice(dropped.workerMode);
+    setPreferredWorkerId(dropped.preferredWorkerId);
+  }, [servicesState, services, serviceId]);
+
   useEffect(() => {
     if (!serviceId) {
       setPackageOptions([]);
@@ -136,18 +196,11 @@ export const RequestFlow: React.FC<Props> = ({
       setPackageError('');
       return;
     }
-    if (servicesState === 'loading') return;
+    if (servicesState !== 'ready' || !services.some((s) => s.id === serviceId)) return;
     let live = true;
-    const selectedService = services.find((s) => s.id === serviceId);
     setPackageError('');
     setPackageOptions([]);
     setQuestions([]);
-    if (!selectedService) {
-      setPackageState('error');
-      setPackageError(t('errors.serviceUnavailable'));
-      setPackageId('');
-      return;
-    }
     setPackageState('loading');
     getServiceDetails(serviceId)
       .then((data) => {
@@ -156,14 +209,12 @@ export const RequestFlow: React.FC<Props> = ({
         setPackageOptions(data.packages);
         setQuestions(data.questions);
         setPackageState('ready');
-        if (
-          presetPackageId &&
-          !data.packages.some((p) => p.id === presetPackageId) &&
-          packageId === presetPackageId
-        ) {
-          setPackageId('');
-          setPackageError(t('errors.packageRemoved'));
-        }
+        // A package that no longer exists is dropped. Only one named by the link the customer followed gets a note.
+        setPackageId((current) => {
+          if (!current || data.packages.some((p) => p.id === current)) return current;
+          if (current === urlPackage.current) setPackageError(t('errors.packageRemoved'));
+          return '';
+        });
       })
       .catch((e) => {
         if (live) {
@@ -177,74 +228,260 @@ export const RequestFlow: React.FC<Props> = ({
       live = false;
     };
   }, [serviceId, servicesState, services, packageRetry]);
+
+  // Who is free at the chosen time, looked up from step 3 on. The API allows each visitor only a few
+  // public requests every few minutes (shared with address search and sending), so each answer is kept
+  // per service, time and rough location, and moving the pin a few metres doesn't ask again.
+  const duration = selectedPackage?.durationMinutes || service?.durationMinutes;
+  const nearLat = place.latitude === null ? null : Number(place.latitude.toFixed(3));
+  const nearLon = place.longitude === null ? null : Number(place.longitude.toFixed(3));
+  const workerCache = useRef(new Map<string, EligibleWorker[]>());
+  const needWorkers = step >= 3;
   useEffect(() => {
-    if (step !== 4 || !service || !visitAt) return;
+    if (!needWorkers || !service || !visitAt || !isFutureVisit(visitAt, new Date())) {
+      if (!needWorkers) return;
+      setWorkers([]);
+      setWorkerState('idle');
+      return;
+    }
+    const key = [service.id, visitAt, duration, nearLat, nearLon].join('|');
+    const cached = workerCache.current.get(key);
+    if (cached) {
+      setWorkers(cached);
+      setWorkerState('ready');
+      return;
+    }
     let live = true;
-    setWorkerLoading(true);
-    setWorkerError('');
+    setWorkerState('loading');
     getEligibleWorkers({
       serviceId: service.id,
       requestedStart: new Date(visitAt).toISOString(),
-      durationMinutes: selectedPackage?.durationMinutes || service.durationMinutes,
-      latitude: location.latitude,
-      longitude: location.longitude,
+      durationMinutes: duration ?? service.durationMinutes,
+      latitude: place.latitude,
+      longitude: place.longitude,
     })
       .then((result) => {
-        if (live) {
-          setWorkers(result.workers);
-          if (!result.workers.some((worker) => worker.availability === 'available'))
-            setWorkerSelectionMode('operations_review');
-          else if (workerSelectionMode === 'operations_review') setWorkerSelectionMode('meraki_matched');
-        }
+        if (!live) return;
+        workerCache.current.set(key, result.workers);
+        setWorkers(result.workers);
+        setWorkerState('ready');
       })
-      .catch((error) => {
-        if (live) {
-          setWorkers([]);
-          setWorkerError(errorMessage(error, t('errors.workersFailed')));
-          setWorkerSelectionMode('operations_review');
-        }
-      })
-      .finally(() => {
-        if (live) setWorkerLoading(false);
+      .catch(() => {
+        if (!live) return;
+        setWorkers([]);
+        setWorkerState('error');
       });
     return () => {
       live = false;
     };
-  }, [step, service, visitAt, selectedPackage?.durationMinutes, location.latitude, location.longitude]);
-  const next = () => {
-    setError('');
-    if (step === 1 && !service) return setError(t('errors.chooseService'));
-    if (step === 1 && (packageState === 'idle' || packageState === 'loading'))
-      return setError(t('errors.verifying'));
-    // Questions arrive with the service details, so a failed fetch must not let the customer skip required answers.
-    if (step === 1 && packageState === 'error') return setError(packageError || t('errors.verifyFailed'));
-    if (step === 1 && packageOptions.length > 0 && !packageId) return setError(t('errors.choosePackage'));
-    if (step === 1 && packageId && !selectedPackage) return setError(t('errors.packageUnavailable'));
-    if (step === 2 && missingRequiredAnswers(questions, answers).length > 0)
-      return setError(t('errors.questionsRequired'));
-    if (step === 3 && (!area || !address.trim() || !visitAt)) return setError(t('errors.locationRequired'));
-    if (step === 4 && workerLoading) return setError(t('errors.workerChecking'));
-    if (
-      step === 4 &&
-      workerSelectionMode === 'customer_selected' &&
-      !workers.some((worker) => worker.id === preferredWorkerId && worker.availability === 'available')
-    )
-      return setError(t('errors.workerRequired'));
-    if (step === 5 && !contactValid) return setError(t('errors.contactRequired'));
-    setStep((v) => Math.min(5, v + 1));
+  }, [needWorkers, service?.id, visitAt, duration, nearLat, nearLon]);
+
+  const freeWorkers = workers.filter((worker) => worker.availability === 'available');
+  // "I'll pick" needs someone free. When nobody is, the choice quietly returns to "Choose for me".
+  useEffect(() => {
+    if (workerState === 'error' || (workerState === 'ready' && freeWorkers.length === 0)) {
+      if (choice === 'customer_selected') setChoice('meraki_matched');
+    } else if (workerState === 'ready' && preferredWorkerId && !freeWorkers.some((w) => w.id === preferredWorkerId))
+      setPreferredWorkerId('');
+  }, [workerState, workers]);
+
+  // Everything the step rules look at, from the current state.
+  const workerLoading = workerState === 'idle' || workerState === 'loading';
+  const values: StepValues = {
+    // Until the catalogue arrives a stored service counts as chosen, so a reload doesn't jump back to step 1.
+    hasService: servicesState === 'ready' ? Boolean(service) : Boolean(serviceId),
+    packageState,
+    packageCount: packageOptions.length,
+    packageId,
+    hasSelectedPackage: Boolean(selectedPackage),
+    missingAnswers: questions
+      .filter((q) => q.required && isAnswerableQuestion(q) && !(answers[q.key] ?? '').trim())
+      .map((q) => ({ key: q.key, choice: q.answerType === 'select' || q.answerType === 'yes_no' })),
+    visitAt,
+    visitInFuture: isFutureVisit(visitAt, new Date()),
+    area: place.area,
+    landmark: place.landmark,
+    workerMode: choice,
+    workerLoading,
+    preferredWorkerAvailable: freeWorkers.some((w) => w.id === preferredWorkerId),
+    name,
+    phone,
+    email,
   };
+  const issues = ([1, 2, 3, 4] as const).map((s) => stepIssues(s, values));
+  const fieldIssues: Record<string, ValidationKey> = {};
+  for (const stepResult of issues) for (const issue of stepResult.fields) fieldIssues[issue.field] ??= issue.key;
+  const reachable = firstIncompleteStep(values);
+  const reachableRef = useRef(reachable);
+  reachableRef.current = reachable;
+
+  // A shown error follows the value: it updates or clears as the customer fixes the field.
+  const issueSignature = JSON.stringify(fieldIssues);
+  useEffect(() => {
+    setErrors((prev) => {
+      const next: Record<string, ValidationKey> = {};
+      let changed = false;
+      for (const field of Object.keys(prev)) {
+        if (fieldIssues[field]) next[field] = fieldIssues[field];
+        if (next[field] !== prev[field]) changed = true;
+      }
+      return changed ? next : prev;
+    });
+  }, [issueSignature]);
+  // Read through a ref: a field may commit its value in the same blur (the area list does), and the
+  // check must see that value, not the one from the render the handler was created in.
+  const fieldIssuesRef = useRef(fieldIssues);
+  fieldIssuesRef.current = fieldIssues;
+  const blur = (field: string) => {
+    const key = fieldIssuesRef.current[field];
+    if (key) setErrors((prev) => (prev[field] === key ? prev : { ...prev, [field]: key }));
+  };
+  const errorText = (field: string) => (errors[field] ? t(`validation.${errors[field]}`) : undefined);
+  const errorTexts = (fields: string[]) => Object.fromEntries(fields.map((field) => [field, errorText(field)]));
+
+  // Start on the stored step, but never past the first one that still needs something.
+  const started = useRef(false);
+  // Set once the customer moves between steps; the first render neither scrolls nor fades.
+  const navigated = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    const first = Math.min(initial.requestedStep, reachable) as BookingStep;
+    setStep(first);
+    // The link's ?service= and ?package= now live in the draft; dropping them keeps a reload from resetting the choice.
+    const url = new URL(window.location.href);
+    for (const key of ['service', 'package', 'category']) url.searchParams.delete(key);
+    url.searchParams.set('step', String(first));
+    window.history.replaceState({ bookingStep: first, bookingFrom: null }, '', url);
+  }, []);
+  // If something earlier stops being valid (the catalogue changed, a time passed), go back to it.
+  useEffect(() => {
+    if (!started.current || submitted || step <= reachable) return;
+    setStep(reachable);
+    writeStep(reachable, 'replace');
+  }, [reachable, step, submitted]);
+
+  // Save the draft on every change, for as long as this tab is open.
+  useEffect(() => {
+    if (submitted || !started.current) return;
+    try {
+      window.sessionStorage.setItem(
+        DRAFT_KEY,
+        serializeDraft({
+          step,
+          serviceId,
+          packageId,
+          answers,
+          details,
+          visitAt,
+          area: place.area,
+          landmark: place.landmark,
+          latitude: place.latitude,
+          longitude: place.longitude,
+          locationMethod: place.method,
+          workerMode: choice,
+          preferredWorkerId,
+          name,
+          phone,
+          email,
+        }),
+      );
+    } catch {
+      // Storage full or blocked (private mode): the form still works, it just won't survive a reload.
+    }
+  }, [step, serviceId, packageId, answers, details, visitAt, place, choice, preferredWorkerId, name, phone, email, submitted]);
+
+  // The browser's Back and Forward move between steps, never past the first one that still needs something.
+  useEffect(() => {
+    const onPop = () => {
+      if (!/\/booking\/?$/.test(window.location.pathname)) return;
+      const wanted = stepFromSearch(window.location.search) ?? 1;
+      const target = Math.min(wanted, reachableRef.current) as BookingStep;
+      navigated.current = true;
+      setSendError('');
+      setWaitShown(false);
+      setStep(target);
+      if (target !== wanted) writeStep(target, 'replace');
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  // On a step change, start at the top of the new step and move focus to its heading.
+  useEffect(() => {
+    if (!navigated.current) return;
+    window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+    document.getElementById('booking-step-title')?.focus({ preventScroll: true });
+  }, [step]);
+  const goTo = (target: BookingStep) => {
+    if (target === step) return;
+    navigated.current = true;
+    setSendError('');
+    setWaitShown(false);
+    writeStep(target, 'push', step);
+    setStep(target);
+  };
+
+  /** Moves focus to a field (or the first control in a group) and brings it into view. */
+  const focusField = (field: string) => {
+    window.setTimeout(() => {
+      const hosts = Array.from(document.querySelectorAll<HTMLElement>(`[data-field="${CSS.escape(field)}"]`));
+      const host = hosts.find((el) => el.getClientRects().length > 0) ?? hosts[0];
+      if (!host) return;
+      const target = host.matches('input, select, textarea, button')
+        ? host
+        : (host.querySelector<HTMLElement>('[data-autofocus]') ??
+          host.querySelector<HTMLElement>('select, input:not([type="hidden"]):not(:disabled), textarea, button:not(:disabled)') ??
+          host);
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
+    }, 30);
+  };
+
+  /** Shows every problem on the step and focuses the first; true when the step is complete. */
+  const checkStep = (target: BookingStep) => {
+    const { wait, fields } = issues[target - 1];
+    if (fields.length) {
+      setErrors((prev) => ({ ...prev, ...Object.fromEntries(fields.map((issue) => [issue.field, issue.key])) }));
+      if (target === 4 && fields.some((issue) => ['name', 'phone', 'email'].includes(issue.field)))
+        setContactFieldsOpen(true);
+      focusField(fields[0].field);
+      return false;
+    }
+    if (wait) {
+      setWaitShown(true);
+      return false;
+    }
+    return true;
+  };
+  const next = () => {
+    if (checkStep(step) && step < 4) goTo((step + 1) as BookingStep);
+  };
+  const back = () => {
+    if (step === 1) return onBack();
+    // Came here with Continue: step back through history, so the browser's Back and ours agree.
+    const state = window.history.state as { bookingStep?: number; bookingFrom?: number } | null;
+    if (state?.bookingStep === step && state.bookingFrom === step - 1) window.history.back();
+    else goTo((step - 1) as BookingStep);
+  };
+
   const submit = async () => {
-    if (!service || !name.trim() || !contactValid || !area || !address.trim() || !visitAt) {
-      setError(t('errors.incomplete'));
-      return;
-    }
-    if (packageId && !selectedPackage) {
-      setStep(1);
-      setError(t('errors.packageChecking'));
-      return;
-    }
+    for (const target of [1, 2, 3] as const)
+      if (issues[target - 1].fields.length) {
+        goTo(target);
+        window.setTimeout(() => checkStep(target), 60);
+        return;
+      }
+    if (!checkStep(4) || !service) return;
     setSubmitting(true);
-    setError('');
+    setSendError('');
+    // "Choose for me" goes to the matcher; when nobody is free, or the schedule couldn't be read, Operations assigns.
+    const workerSelectionMode =
+      choice === 'customer_selected'
+        ? 'customer_selected'
+        : workerState === 'error' || (workerState === 'ready' && freeWorkers.length === 0)
+          ? 'operations_review'
+          : 'meraki_matched';
     const payload: BookingRequestPayload = {
       serviceId: service.id,
       packageId: selectedPackage?.id,
@@ -253,13 +490,14 @@ export const RequestFlow: React.FC<Props> = ({
       expectedPackageDuration: selectedPackage?.durationMinutes,
       details,
       serviceAnswers: answers,
-      neighborhood: area,
-      address: address.trim(),
-      nearbyLandmark: landmark.trim() || undefined,
-      latitude: location.latitude,
-      longitude: location.longitude,
-      locationMethod: location.method,
-      locationConfirmed: location.confirmed,
+      neighborhood: place.area,
+      // The API needs an address; the optional landmark is it, or else the area's name.
+      address: addressForApi(place.landmark, place.area),
+      latitude: place.latitude,
+      longitude: place.longitude,
+      locationMethod: place.method,
+      // A pin the customer placed or dragged themselves counts as confirmed.
+      locationConfirmed: place.method === 'map' && place.latitude !== null,
       requestedStart: new Date(visitAt).toISOString(),
       name: name.trim(),
       phone: phone.trim(),
@@ -268,10 +506,20 @@ export const RequestFlow: React.FC<Props> = ({
       preferredWorkerId: workerSelectionMode === 'customer_selected' ? preferredWorkerId : undefined,
     };
     try {
-      setSubmitted(await onSubmit(payload, submissionKey.current));
+      const booking = await onSubmit(payload, submissionKey.current);
+      try {
+        window.sessionStorage.removeItem(DRAFT_KEY);
+      } catch {
+        // Nothing stored to clear.
+      }
+      const url = new URL(window.location.href);
+      url.searchParams.delete('step');
+      window.history.replaceState({}, '', url);
+      setSubmitted(booking);
+      window.scrollTo({ top: 0, behavior: 'auto' });
     } catch (e) {
       if (e instanceof ApiError && e.status === 409 && payload.packageId) {
-        setStep(1);
+        goTo(1);
         setPackageId('');
         setPackageState('loading');
         setPackageError(errorMessage(e, e.message));
@@ -286,12 +534,12 @@ export const RequestFlow: React.FC<Props> = ({
             setQuestions([]);
             setPackageState('error');
           });
-        setError('');
-      } else setError(errorMessage(e instanceof ApiError ? e : null, t('errors.sendFailed')));
+      } else setSendError(errorMessage(e instanceof ApiError ? e : null, t('errors.sendFailed')));
     } finally {
       setSubmitting(false);
     }
   };
+
   if (submitted && paymentReceipt)
     return (
       <DemoReceipt
@@ -300,7 +548,7 @@ export const RequestFlow: React.FC<Props> = ({
         onBookAnother={() => router.push('/booking')}
       />
     );
-  if (submitted && !paymentSkipped && demoPayments)
+  if (submitted && paying && demoPayments)
     return (
       <DemoPaymentStep
         booking={submitted}
@@ -308,41 +556,25 @@ export const RequestFlow: React.FC<Props> = ({
         currency={selectedPackage?.currency || 'ETB'}
         phone={phone}
         onReceipt={setPaymentReceipt}
-        onSkip={() => setPaymentSkipped(true)}
+        onSkip={() => setPaying(false)}
       />
     );
-  if (submitted && (paymentSkipped || !demoPayments))
+  if (submitted)
     return (
-      <section className="mx-auto max-w-2xl px-5 py-14">
-        <div className="rounded-lg border border-slate-200 bg-white p-7 text-center sm:p-10">
-          <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#D4A853]/20 text-[#102A43]">
-            <Check size={26} />
-          </div>
-          <p className="mt-5 text-xs font-semibold uppercase tracking-[.18em] text-[#102A43]">
-            {t('received.eyebrow')}
-          </p>
-          <h1 className="mt-2 text-2xl font-semibold text-[#102A43]">{t('received.title')}</h1>
-          <p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-slate-600">
-            {[
-              t('received.body'),
-              location.latitude === null ? t('received.manualAddress') : '',
-              demoPayments ? t('received.noPayment') : t('received.paymentByTeam'),
-            ]
-              .filter(Boolean)
-              .join(' ')}
-          </p>
-          <p className="mt-5 rounded-md bg-[#F7F8FA] p-3 font-mono text-sm">
-            {t('received.reference', { id: submitted.id })}
-          </p>
-          <button
-            onClick={onViewBookings}
-            className="mt-6 min-h-12 rounded-md bg-[#102A43] px-5 font-semibold text-white"
-          >
-            {t('received.track')}
-          </button>
-        </div>
-      </section>
+      <BookingConfirmation
+        booking={submitted}
+        serviceName={service?.name || submitted.serviceName}
+        whenLabel={visitLabel(visitAt)}
+        phone={phone.trim()}
+        signedIn={Boolean(account)}
+        demoPayments={demoPayments}
+        onPayNow={() => {
+          setPaying(true);
+          window.scrollTo({ top: 0, behavior: 'auto' });
+        }}
+      />
     );
+
   const answerDisplay = (q: ServiceQuestion, value: string) =>
     q.answerType === 'yes_no'
       ? value === 'yes'
@@ -354,546 +586,214 @@ export const RequestFlow: React.FC<Props> = ({
   const answerLines = questions
     .filter((q) => isAnswerableQuestion(q) && answers[q.key]?.trim())
     .map((q) => `${q.label}: ${answerDisplay(q, answers[q.key])}`);
+  // Services without packages take their description in step 1; the others get a notes box on the review step.
+  const notesInReview = !(packageState === 'ready' && packageOptions.length === 0);
+  const priceLabel = selectedPackage
+    ? formatMoney(selectedPackage.basePrice, selectedPackage.currency)
+    : (noPackagePrice ?? (service ? t('summary.toBeConfirmed') : null));
+  const whenLabel = visitAt ? visitLabel(visitAt) : '';
+  // "Area: Bole Atlas", plus the landmark when there is one and it is not just the area's name again.
+  const landmarkText = place.landmark.trim();
+  const areaText = place.area ? areaLabel(place.area) : '';
+  const showLandmark =
+    landmarkText && ![place.area, areaText].some((name) => name.toLocaleLowerCase() === landmarkText.toLocaleLowerCase());
+  const whereLabel = areaText
+    ? showLandmark
+      ? t('summary.whereAreaLandmark', { area: areaText, landmark: landmarkText })
+      : t('summary.whereArea', { area: areaText })
+    : landmarkText;
+  const chosenWorker = freeWorkers.find((worker) => worker.id === preferredWorkerId);
+  const professionalLabel =
+    choice === 'customer_selected'
+      ? (chosenWorker?.name ?? t('summary.workerNotPicked'))
+      : t('summary.workerMatched');
+
+  const summary: SummaryData = {
+    serviceName: service?.name,
+    packageName: selectedPackage?.name,
+    price: priceLabel,
+    rows: [
+      ...(whenLabel ? [{ key: 'when', label: t('summary.reviewTime'), value: whenLabel }] : []),
+      ...(whereLabel && step >= 2 ? [{ key: 'where', label: t('summary.reviewAddress'), value: whereLabel }] : []),
+      ...(step >= 3 ? [{ key: 'pro', label: t('summary.reviewWorker'), value: professionalLabel }] : []),
+    ],
+  };
+  const lines = (items: string[]) =>
+    items.map((item, index) => (
+      <span key={index} className="block">
+        {item}
+      </span>
+    ));
+  const workLines = notesInReview ? answerLines : [...answerLines, details.trim()].filter(Boolean);
+  const reviewRows: ReviewRow[] = [
+    {
+      key: 'service',
+      label: t('summary.reviewService'),
+      value: lines([service?.name ?? '', selectedPackage?.name || t('summary.quoteBased')]),
+      editStep: 1,
+    },
+    ...(workLines.length
+      ? [{ key: 'work', label: t('summary.reviewWork'), value: lines(workLines), editStep: 1 as const }]
+      : []),
+    { key: 'when', label: t('summary.reviewTime'), value: whenLabel, editStep: 2 },
+    { key: 'where', label: t('summary.reviewAddress'), value: whereLabel, editStep: 2 },
+    { key: 'pro', label: t('summary.reviewWorker'), value: professionalLabel, editStep: 3 },
+    {
+      key: 'price',
+      label: t('summary.estimatedPrice'),
+      value: selectedPackage
+        ? formatMoney(selectedPackage.basePrice, selectedPackage.currency)
+        : (noPackagePrice ?? t('summary.confirmedAfterScope')),
+    },
+  ];
+  const wait = issues[step - 1].wait;
+  const waitText =
+    wait === 'verifying'
+      ? t('errors.verifying')
+      : wait === 'verifyFailed'
+        ? packageError || t('errors.verifyFailed')
+        : wait === 'workerChecking'
+          ? t('errors.workerChecking')
+          : '';
+  const actions: ActionProps = {
+    step,
+    onBack: back,
+    onNext: next,
+    onSubmit: () => void submit(),
+    nextDisabled: step === 1 && servicesState !== 'ready',
+    submitting,
+    status: sendError
+      ? { tone: 'error', text: sendError }
+      : waitShown && waitText
+        ? { tone: 'wait', text: waitText }
+        : null,
+  };
+
   return (
-    <div
-      id="customer-request"
-      className="min-h-[calc(100vh-5rem)] bg-[#F7F8FA] px-4 pb-14 pt-6 sm:px-6 lg:pt-8"
-    >
-      <div className="mx-auto max-w-7xl">
-        <button
-          onClick={onBack}
-          className="mb-4 inline-flex min-h-10 items-center gap-2 rounded-lg text-sm font-medium text-slate-500 transition-colors hover:text-[#102A43] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853]"
-        >
-          <ArrowLeft size={16} aria-hidden="true" />
-          {t('backToServices')}
-        </button>
+    <MotionConfig reducedMotion="user">
+      <div id="customer-request" className="bg-[#F7F8FA] px-4 pt-4 sm:px-6 lg:pb-14 lg:pt-6">
+        <div className="mx-auto max-w-6xl">
+          <BookingProgressBar currentStep={step} onStepClick={goTo} />
 
-        <section
-          aria-labelledby="booking-hero-title"
-          className="mb-5 rounded-2xl bg-white px-5 py-5 sm:px-8 sm:py-6"
-        >
-          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-            <div>
-              <h1
-                id="booking-hero-title"
-                className="text-3xl font-bold tracking-tight text-[#102A43] sm:text-4xl"
-              >
-                {t('heroTitle')}
-              </h1>
-              <p className="mt-1 text-sm leading-6 text-slate-600 sm:text-base">{t('heroSubtitle')}</p>
-            </div>
-          </div>
-        </section>
-
-        <div className="mb-5">
-          <BookingProgressBar currentStep={step} />
-        </div>
-
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(280px,3fr)] lg:gap-8">
-          <section
-            aria-label={t('stepAria', { step, total: 5 })}
-            className="min-w-0 rounded-2xl bg-white p-5 sm:p-8"
-          >
-            <AnimatePresence mode="wait" initial={false}>
+          <div className="mt-5 grid items-start gap-10 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:gap-12">
+            <div className="min-w-0">
               <motion.div
                 key={step}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.24, ease: 'easeOut' }}
-                aria-live="polite"
+                initial={navigated.current ? { opacity: 0 } : false}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.15, ease: 'easeOut' }}
               >
                 {step === 1 && (
-                  <div>
-                    <div className="mb-7">
-                      <h2 className="text-2xl font-bold text-[#102A43] sm:text-3xl">
-                        {t('steps.chooseService')}
-                      </h2>
-                    </div>
-                    <ServicePackageSelector
-                      services={services}
-                      servicesState={servicesState}
-                      serviceId={serviceId}
-                      onServiceChange={(nextServiceId) => {
-                        if (nextServiceId !== serviceId) {
-                          setAnswers({});
-                          setPackageId('');
-                          setPackageOptions([]);
-                          setPackageState('idle');
-                          setPackageError('');
-                        }
-                        setServiceId(nextServiceId);
-                        setError('');
-                      }}
-                      packages={packageOptions}
-                      packagesState={packageState}
-                      packageId={packageId}
-                      onPackageChange={(nextPackageId) => {
-                        setPackageId(nextPackageId);
+                  <ServiceStep
+                    services={services}
+                    servicesState={servicesState}
+                    serviceId={serviceId}
+                    onServiceChange={(nextServiceId) => {
+                      if (nextServiceId !== serviceId) {
+                        setAnswers({});
+                        setPackageId('');
+                        setPackageOptions([]);
+                        setPackageState('idle');
                         setPackageError('');
-                        setError('');
-                      }}
-                      packageMessage={packageError}
-                      onRetry={() => setPackageRetry((v) => v + 1)}
-                      details={details}
-                      onDetailsChange={setDetails}
-                    />
-                  </div>
+                        setPreferredWorkerId('');
+                      }
+                      setServiceId(nextServiceId);
+                      setSendError('');
+                    }}
+                    packages={packageOptions}
+                    packagesState={packageState}
+                    packageId={packageId}
+                    onPackageChange={(nextPackageId) => {
+                      setPackageId(nextPackageId);
+                      setPackageError('');
+                      setSendError('');
+                    }}
+                    packageMessage={packageError}
+                    onRetry={() => setPackageRetry((v) => v + 1)}
+                    details={details}
+                    onDetailsChange={setDetails}
+                    questions={questions}
+                    answers={answers}
+                    onAnswer={(key, value) => setAnswers((a) => ({ ...a, [key]: value }))}
+                    onAnswerBlur={(key) => blur(`answer:${key}`)}
+                    initialCategoryId={presetCategoryId}
+                    errors={errorTexts(['service', 'package', ...questions.map((q) => `answer:${q.key}`)])}
+                  />
                 )}
-
                 {step === 2 && (
-                  <div className="space-y-6">
-                    <div>
-                      <h2 className="text-2xl font-bold text-[#102A43] sm:text-3xl">
-                        {t('steps.workDetails')}
-                      </h2>
-                    </div>
-                    <div className="grid gap-x-5 gap-y-7 sm:grid-cols-2">
-                      {questions.filter(isAnswerableQuestion).map((q) => {
-                        const value = answers[q.key] || '';
-                        const setValue = (next: string) => setAnswers((a) => ({ ...a, [q.key]: next }));
-                        const controlClass =
-                          'mt-2 h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-[#D4A853] focus:ring-4 focus:ring-[#D4A853]/15';
-                        const choices =
-                          q.answerType === 'yes_no'
-                            ? [
-                                { value: 'yes', label: t('form.yes') },
-                                { value: 'no', label: t('form.no') },
-                              ]
-                            : q.options;
-                        return (
-                          <label key={q.key} className="block text-sm font-semibold text-[#102A43]">
-                            {q.label}
-                            {q.required && (
-                              <>
-                                {' '}
-                                <span className="text-red-700" aria-hidden="true">
-                                  *
-                                </span>
-                              </>
-                            )}
-                            {q.answerType === 'select' || q.answerType === 'yes_no' ? (
-                              <select
-                                value={value}
-                                required={q.required}
-                                onChange={(e) => setValue(e.target.value)}
-                                className={controlClass}
-                              >
-                                <option value="">
-                                  {q.required ? t('form.chooseOption') : t('form.chooseIfKnown')}
-                                </option>
-                                {choices.map((opt) => (
-                                  <option key={opt.value} value={opt.value}>
-                                    {opt.label}
-                                  </option>
-                                ))}
-                              </select>
-                            ) : (
-                              <input
-                                type={q.answerType === 'number' ? 'number' : 'text'}
-                                inputMode={q.answerType === 'number' ? 'decimal' : undefined}
-                                value={value}
-                                required={q.required}
-                                onChange={(e) => setValue(e.target.value)}
-                                maxLength={300}
-                                className={controlClass}
-                              />
-                            )}
-                          </label>
-                        );
-                      })}
-                    </div>
-                    {!(packageState === 'ready' && packageOptions.length === 0) && (
-                      <label className="block text-sm font-semibold text-[#102A43]">
-                        {t('form.additionalNotes')}{' '}
-                        <span className="font-normal text-slate-500">{t('form.optional')}</span>
-                        <textarea
-                          value={details}
-                          onChange={(e) => setDetails(e.target.value)}
-                          rows={3}
-                          maxLength={1000}
-                          className="mt-2 w-full rounded-xl border border-slate-300 p-3 text-sm font-normal text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-[#D4A853] focus:ring-4 focus:ring-[#D4A853]/15"
-                          placeholder={t('form.notesPlaceholder')}
-                        />
-                      </label>
-                    )}
-                  </div>
+                  <WhenWhereStep
+                    visitAt={visitAt}
+                    onVisitAt={setVisitAt}
+                    address={place}
+                    onAddress={(patch) => setPlace((current) => ({ ...current, ...patch }))}
+                    onLandmarkBlur={() => blur('landmark')}
+                    onAreaBlur={() => blur('area')}
+                    areaLabel={areaLabel}
+                    errors={errorTexts(['visit', 'area', 'landmark'])}
+                  />
                 )}
-
                 {step === 3 && (
-                  <div className="space-y-6">
-                    <div>
-                      <h2 className="text-2xl font-bold text-[#102A43] sm:text-3xl">
-                        {t('steps.locationTime')}
-                      </h2>
-                    </div>
-                    <label className="block text-sm font-semibold text-[#102A43]">
-                      {t('form.serviceArea')}
-                      <select
-                        value={area}
-                        onChange={(e) => setArea(e.target.value)}
-                        className="mt-2 h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal text-slate-700 outline-none transition focus:border-[#D4A853] focus:ring-4 focus:ring-[#D4A853]/15"
-                      >
-                        <option value="">{t('form.chooseArea')}</option>
-                        {ADDIS_NEIGHBORHOODS.map((a) => (
-                          <option key={a} value={a}>
-                            {areaLabel(a)}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <div className="rounded-2xl bg-[#F7F8FA] p-4 sm:p-5">
-                      <LocationPicker
-                        value={location}
-                        address={address}
-                        landmark={landmark}
-                        onAddress={setAddress}
-                        onLandmark={setLandmark}
-                        onChange={(p) => setLocation({ ...p, confirmed: p.confirmed ?? false })}
-                      />
-                    </div>
-                    <label className="block text-sm font-semibold text-[#102A43]">
-                      {t('form.dateTime')}
-                      <input
-                        type="datetime-local"
-                        min={new Date().toISOString().slice(0, 16)}
-                        value={visitAt}
-                        onChange={(e) => setVisitAt(e.target.value)}
-                        className="mt-2 h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal text-slate-700 outline-none transition focus:border-[#D4A853] focus:ring-4 focus:ring-[#D4A853]/15"
-                      />
-                    </label>
-                    <p className="flex items-center gap-2 text-xs text-slate-500">
-                      <CalendarDays size={15} className="shrink-0 text-[#8C6A2F]" aria-hidden="true" />
-                      {t('form.timeNote')}
-                    </p>
-                  </div>
+                  <ProfessionalStep
+                    workers={workers}
+                    workerLoading={workerLoading}
+                    workerError={workerState === 'error'}
+                    choice={choice}
+                    preferredWorkerId={preferredWorkerId}
+                    onChoice={setChoice}
+                    onChooseWorker={(workerId) => {
+                      setChoice('customer_selected');
+                      setPreferredWorkerId(workerId);
+                    }}
+                    error={errorText('worker')}
+                  />
                 )}
-
                 {step === 4 && (
-                  <div className="space-y-6">
-                    <div>
-                      <h2 className="text-2xl font-bold text-[#102A43] sm:text-3xl">
-                        {t('steps.chooseWorker')}
-                      </h2>
-                    </div>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <button
-                        type="button"
-                        aria-pressed={workerSelectionMode === 'meraki_matched'}
-                        onClick={() => {
-                          setWorkerSelectionMode('meraki_matched');
-                          setPreferredWorkerId('');
-                        }}
-                        className={`rounded-2xl border p-5 text-left transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] focus-visible:ring-offset-2 ${workerSelectionMode === 'meraki_matched' ? 'border-[#102A43] bg-[#102A43]/[.035] ring-1 ring-[#102A43]/10' : 'border-slate-200 hover:border-[#D4A853]'}`}
-                      >
-                        <strong className="text-sm text-[#102A43]">{t('worker.matchTitle')}</strong>
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={workerSelectionMode === 'operations_review'}
-                        onClick={() => {
-                          setWorkerSelectionMode('operations_review');
-                          setPreferredWorkerId('');
-                        }}
-                        className={`rounded-2xl border p-5 text-left transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] focus-visible:ring-offset-2 ${workerSelectionMode === 'operations_review' ? 'border-[#102A43] bg-[#102A43]/[.035] ring-1 ring-[#102A43]/10' : 'border-slate-200 hover:border-[#D4A853]'}`}
-                      >
-                        <strong className="text-sm text-[#102A43]">{t('worker.opsTitle')}</strong>
-                      </button>
-                    </div>
-                    {workerLoading ? (
-                      <p role="status" className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
-                        {t('worker.checking')}
-                      </p>
-                    ) : workerError ? (
-                      <p
-                        role="alert"
-                        className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
-                      >
-                        {t('worker.loadError')}
-                      </p>
-                    ) : (
-                      <>
-                        <div className="space-y-3">
-                          {workers.map((worker) => (
-                            <WorkerChoiceCard
-                              key={worker.id}
-                              worker={worker}
-                              selected={workerSelectionMode === 'customer_selected' && preferredWorkerId === worker.id}
-                              onSelect={() => {
-                                setWorkerSelectionMode('customer_selected');
-                                setPreferredWorkerId(worker.id);
-                              }}
-                            />
-                          ))}
-                          {workers.length === 0 && (
-                            <p className="rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-600">{t('worker.noWorkersCopy')}</p>
-                          )}
-                        </div>
-                      </>
-                    )}
-                  </div>
-                )}
-
-                {step === 5 && (
-                  <div className="space-y-6">
-                    <div>
-                      <h2 className="text-2xl font-bold text-[#102A43] sm:text-3xl">
-                        {t('steps.contactDetails')}
-                      </h2>
-                    </div>
-                    <div className="grid gap-5 sm:grid-cols-2">
-                      <label className="block text-sm font-semibold text-[#102A43]">
-                        {t('form.name')} <span className="text-red-700">*</span>
-                        <input
-                          autoComplete="name"
-                          value={name}
-                          onChange={(e) => setName(e.target.value)}
-                          className="mt-2 h-12 w-full rounded-xl border border-slate-300 px-3 text-sm font-normal text-slate-700 outline-none transition focus:border-[#D4A853] focus:ring-4 focus:ring-[#D4A853]/15"
-                        />
-                      </label>
-                      <label className="block text-sm font-semibold text-[#102A43]">
-                        {t('form.phone')} <span className="text-red-700">*</span>
-                        <input
-                          type="tel"
-                          autoComplete="tel"
-                          value={phone}
-                          onChange={(e) => setPhone(e.target.value)}
-                          placeholder={t('form.phonePlaceholder')}
-                          className="mt-2 h-12 w-full rounded-xl border border-slate-300 px-3 text-sm font-normal text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-[#D4A853] focus:ring-4 focus:ring-[#D4A853]/15"
-                        />
-                      </label>
-                    </div>
-                    <label className="block text-sm font-semibold text-[#102A43]">
-                      {t('form.email')}{' '}
-                      <span className="font-normal text-slate-500">{t('form.optional')}</span>
-                      <input
-                        type="email"
-                        autoComplete="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        className="mt-2 h-12 w-full rounded-xl border border-slate-300 px-3 text-sm font-normal text-slate-700 outline-none transition focus:border-[#D4A853] focus:ring-4 focus:ring-[#D4A853]/15"
-                      />
-                    </label>
-                    <dl className="divide-y divide-slate-100 rounded-2xl bg-[#F7F8FA] px-4">
-                      {[
-                        [t('summary.reviewService'), service?.name],
-                        [t('summary.reviewPackage'), selectedPackage?.name || t('summary.quoteBased')],
-                        [
-                          t('summary.reviewPrice'),
-                          selectedPackage
-                            ? formatMoney(selectedPackage.basePrice, selectedPackage.currency)
-                            : (noPackagePrice ?? t('summary.confirmedAfterScope')),
-                        ],
-                        [
-                          t('summary.reviewWork'),
-                          [...answerLines, details].filter(Boolean).join(' · ') || t('summary.noDetails'),
-                        ],
-                        [
-                          t('summary.reviewAddress'),
-                          [address, landmark, area ? areaLabel(area) : ''].filter(Boolean).join(', '),
-                        ],
-                        [t('summary.reviewTime'), visitAt ? formatDateTime(visitAt) : ''],
-                      ].map(([k, v]) => (
-                        <div key={k} className="grid gap-1 py-3 sm:grid-cols-[140px_1fr]">
-                          <dt className="text-xs font-medium text-slate-500">{k}</dt>
-                          <dd className="break-words text-sm text-[#102A43]">{v}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                    <p className="text-xs text-slate-500">{t('summary.requestOnly')}</p>
-                  </div>
+                  <ReviewStep
+                    account={account}
+                    name={name}
+                    onName={setName}
+                    phone={phone}
+                    onPhone={setPhone}
+                    email={email}
+                    onEmail={setEmail}
+                    forceContactFields={contactFieldsOpen}
+                    rows={reviewRows}
+                    onEdit={goTo}
+                    showNotes={notesInReview}
+                    notes={details}
+                    onNotes={setDetails}
+                    errors={errorTexts(['name', 'phone', 'email'])}
+                    onBlur={blur}
+                  />
                 )}
               </motion.div>
-            </AnimatePresence>
 
-            {error && (
-              <p
-                role="alert"
-                className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
-                aria-live="assertive"
+              <ul
+                aria-label={t('assurances.ariaLabel')}
+                className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-600"
               >
-                {error}
-              </p>
-            )}
-            <div className="sticky bottom-2 z-20 -mx-2 mt-8 flex gap-3 rounded-2xl bg-white/95 p-3 shadow-lg backdrop-blur sm:static sm:mx-0 sm:rounded-none sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-6 sm:shadow-none sm:backdrop-blur-none">
-              {step > 1 && (
-                <button
-                  onClick={() => {
-                    setError('');
-                    setStep((s) => s - 1);
-                  }}
-                  className="inline-flex min-h-12 items-center gap-2 rounded-xl px-4 font-medium text-slate-500 transition hover:bg-slate-50 hover:text-[#102A43] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853]"
-                >
-                  <ArrowLeft size={16} aria-hidden="true" />
-                  {t('back')}
-                </button>
-              )}
-              {step < 5 ? (
-                <button
-                  onClick={next}
-                  disabled={servicesState !== 'ready'}
-                  className="group ml-auto inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#102A43] px-6 font-semibold text-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:bg-[#173A58] hover:shadow-md active:scale-[.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
-                >
-                  {t('continue')}{' '}
-                  <ArrowRight
-                    size={17}
-                    className="transition-transform duration-200 group-hover:translate-x-0.5"
-                    aria-hidden="true"
-                  />
-                </button>
-              ) : (
-                <button
-                  onClick={() => void submit()}
-                  disabled={submitting}
-                  className="group ml-auto inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#102A43] px-6 font-semibold text-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:bg-[#173A58] hover:shadow-md active:scale-[.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:flex-none"
-                >
-                  {submitting ? (
-                    <>
-                      <LoaderCircle size={17} className="animate-spin" aria-hidden="true" />
-                      {t('sending')}
-                    </>
-                  ) : (
-                    <>
-                      {t('sendRequest')}{' '}
-                      <ArrowRight
-                        size={17}
-                        className="transition-transform duration-200 group-hover:translate-x-0.5"
-                        aria-hidden="true"
-                      />
-                    </>
-                  )}
-                </button>
-              )}
+                <li className="inline-flex items-center gap-1.5">
+                  <BadgeCheck size={14} className="text-[#8C6A2F]" aria-hidden="true" />
+                  {t('assurances.verified')}
+                </li>
+                <li className="inline-flex items-center gap-1.5">
+                  <ShieldCheck size={14} className="text-[#8C6A2F]" aria-hidden="true" />
+                  {t('assurances.background')}
+                </li>
+                <li className="inline-flex items-center gap-1.5">
+                  <Check size={14} className="text-[#8C6A2F]" aria-hidden="true" />
+                  {t('assurances.guarantee')}
+                </li>
+              </ul>
             </div>
-          </section>
 
-          <aside aria-label={t('summary.ariaLabel')} className="space-y-5 lg:sticky lg:top-28">
-            <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
-              <h2 className="text-lg font-bold text-[#102A43]">{t('summary.title')}</h2>
-              <div className="mt-4 divide-y divide-slate-100">
-                <div className="flex gap-3 py-3">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#D4A853]/15 text-[#8C6A2F]">
-                    <BadgeCheck size={17} aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
-                      {t('summary.selectedService')}
-                    </p>
-                    <p className="mt-0.5 break-words text-sm font-semibold text-[#102A43]">
-                      {service?.name || t('summary.notSelected')}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex gap-3 py-3">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#D4A853]/15 text-[#8C6A2F]">
-                    <Package size={17} aria-hidden="true" />
-                  </span>
-                  <div>
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
-                      {t('summary.selectedPackage')}
-                    </p>
-                    <p className="mt-0.5 text-sm font-medium text-[#102A43]">
-                      {selectedPackage?.name || t('summary.notSelected')}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex gap-3 py-3">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#D4A853]/15 text-[#8C6A2F]">
-                    <CalendarDays size={17} aria-hidden="true" />
-                  </span>
-                  <div>
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
-                      {t('summary.preferredDate')}
-                    </p>
-                    <p className="mt-0.5 text-sm font-medium text-[#102A43]">
-                      {visitAt ? formatDate(visitAt, { dateStyle: 'medium' }) : t('summary.notSelected')}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex gap-3 py-3">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#D4A853]/15 text-[#8C6A2F]">
-                    <Clock3 size={17} aria-hidden="true" />
-                  </span>
-                  <div>
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
-                      {t('summary.preferredTime')}
-                    </p>
-                    <p className="mt-0.5 text-sm font-medium text-[#102A43]">
-                      {visitAt
-                        ? formatDate(visitAt, { hour: 'numeric', minute: '2-digit' })
-                        : t('summary.notSelected')}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex gap-3 py-3">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#D4A853]/15 text-[#8C6A2F]">
-                    <MapPin size={17} aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
-                      {t('summary.location')}
-                    </p>
-                    <p className="mt-0.5 break-words text-sm font-medium text-[#102A43]">
-                      {[area ? areaLabel(area) : '', address, landmark].filter(Boolean).join(' · ') ||
-                        t('summary.notSelected')}
-                    </p>
-                  </div>
-                </div>
-              </div>
-              <div className="mt-4 flex items-center gap-3 rounded-xl bg-[#D4A853]/10 p-4">
-                <CircleDollarSign size={22} className="shrink-0 text-[#8C6A2F]" aria-hidden="true" />
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#8C6A2F]">
-                    {t('summary.estimatedPrice')}
-                  </p>
-                  <p className="mt-0.5 text-xl font-bold tracking-tight text-[#102A43]">
-                    {selectedPackage
-                      ? formatMoney(selectedPackage.basePrice, selectedPackage.currency)
-                      : (noPackagePrice ?? (service ? t('summary.toBeConfirmed') : t('summary.notSelected')))}
-                  </p>
-                </div>
-              </div>
-              <div className="mt-5 rounded-xl bg-[#F7F8FA] p-4">
-                <div className="mb-2 flex items-center justify-between text-xs">
-                  <span className="font-semibold text-[#102A43]">{t('progressLabel')}</span>
-                  <span className="text-slate-500">{t('stepCounter', { step, total: 5 })}</span>
-                </div>
-                <div
-                  role="progressbar"
-                  aria-label={t('progressAria')}
-                  aria-valuemin={1}
-                  aria-valuemax={5}
-                  aria-valuenow={step}
-                  className="h-1.5 overflow-hidden rounded-full bg-slate-200"
-                >
-                  <div
-                    className="h-full rounded-full bg-[#D4A853] transition-all duration-[250ms] ease-out"
-                    style={{ width: `${(step / 5) * 100}%` }}
-                  />
-                </div>
-              </div>
-            </section>
-          </aside>
+            <aside className="sticky top-24 hidden lg:block">
+              <SummaryPanel data={summary} actions={actions} />
+            </aside>
+          </div>
         </div>
-
-        <ul
-          aria-label={t('assurances.ariaLabel')}
-          className="mt-8 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 py-2 text-xs font-medium text-slate-500"
-        >
-          <li className="inline-flex items-center gap-2">
-            <BadgeCheck size={15} className="text-[#8C6A2F]" aria-hidden="true" />
-            {t('assurances.verified')}
-          </li>
-          <li className="inline-flex items-center gap-2">
-            <ShieldCheck size={15} className="text-[#8C6A2F]" aria-hidden="true" />
-            {t('assurances.background')}
-          </li>
-          <li className="inline-flex items-center gap-2">
-            <Check size={15} className="text-[#8C6A2F]" aria-hidden="true" />
-            {t('assurances.guarantee')}
-          </li>
-        </ul>
+        <MobileSummaryBar data={summary} actions={actions} />
       </div>
-    </div>
+    </MotionConfig>
   );
 };

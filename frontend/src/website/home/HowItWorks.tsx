@@ -1,7 +1,8 @@
 import React from 'react';
-import { Search, CalendarCheck, UserCheck, Home, ArrowRight } from 'lucide-react';
+import { Search, CalendarCheck, UserCheck, Home } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useTranslations } from 'next-intl';
+import { PrimaryButton } from '../../components/PrimaryButton';
 
 interface HowItWorksProps {
   onBookNow: () => void;
@@ -9,6 +10,7 @@ interface HowItWorksProps {
 
 export const HowItWorks: React.FC<HowItWorksProps> = ({ onBookNow }) => {
   const t = useTranslations('howItWorks');
+  const tCommon = useTranslations('common');
   const reduceMotion = useReducedMotion();
 
   const steps = [
@@ -74,13 +76,7 @@ export const HowItWorks: React.FC<HowItWorksProps> = ({ onBookNow }) => {
         </div>
 
         <div className="mt-14 text-center">
-          <button
-            onClick={onBookNow}
-            className="inline-flex items-center gap-2 rounded-2xl bg-[#102A43] dark:bg-[#D4A853] dark:text-[#102A43] px-8 py-4 text-sm font-bold text-white shadow-lg shadow-[#102A43]/20 hover:bg-[#193a5b] dark:hover:bg-[#deb35e] transition-all hover:scale-[1.02] active:scale-[0.98]"
-          >
-            <span>{t('cta')}</span>
-            <ArrowRight size={16} className="text-[#D4A853] dark:text-[#102A43]" />
-          </button>
+          <PrimaryButton onClick={onBookNow}>{tCommon('bookNow')}</PrimaryButton>
         </div>
       </div>
     </section>

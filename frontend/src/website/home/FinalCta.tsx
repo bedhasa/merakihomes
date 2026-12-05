@@ -1,7 +1,8 @@
 import React from 'react';
-import { ArrowRight, CheckCircle2, Phone } from 'lucide-react';
+import { CheckCircle2, Phone } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useTranslations } from 'next-intl';
+import { PrimaryButton } from '../../components/PrimaryButton';
 
 interface FinalCtaProps {
   onBookNow: () => void;
@@ -10,6 +11,7 @@ interface FinalCtaProps {
 
 export const FinalCta: React.FC<FinalCtaProps> = ({ onBookNow, onContactUs }) => {
   const t = useTranslations('finalCta');
+  const tCommon = useTranslations('common');
   const reduceMotion = useReducedMotion();
 
   return (
@@ -47,17 +49,13 @@ export const FinalCta: React.FC<FinalCtaProps> = ({ onBookNow, onContactUs }) =>
             </p>
 
             <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
-              <button
-                onClick={onBookNow}
-                className="w-full sm:w-auto inline-flex min-h-14 items-center justify-center gap-3 rounded-2xl bg-[#D4A853] px-9 py-4 text-base font-bold text-[#102A43] shadow-xl shadow-[#D4A853]/25 hover:bg-[#e0b764] hover:shadow-2xl hover:scale-[1.02] active:scale-[0.98] transition-all motion-reduce:transform-none motion-reduce:transition-none"
-              >
-                <span>{t('bookNow')}</span>
-                <ArrowRight size={18} />
-              </button>
+              <PrimaryButton onDark onClick={onBookNow} className="w-full sm:w-auto">
+                {tCommon('bookNow')}
+              </PrimaryButton>
 
               <button
                 onClick={onContactUs}
-                className="w-full sm:w-auto inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-white/30 bg-white/10 px-8 py-4 text-base font-semibold text-white backdrop-blur-md hover:bg-white/20 hover:border-white/50 active:scale-[0.98] transition-all"
+                className="w-full sm:w-auto inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-white/30 bg-white/10 px-6 text-[15px] font-semibold text-white backdrop-blur-md hover:bg-white/20 hover:border-white/50 active:scale-[0.98] transition-all"
               >
                 <span>{t('contactUs')}</span>
               </button>

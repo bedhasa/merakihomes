@@ -31,6 +31,14 @@
   .meraki-surface {
     @apply rounded-lg border border-slate-200 bg-white;
   }
+  /* The one main action on every page ("Book now", Continue, Send request). PrimaryButton.tsx renders it. */
+  .btn-primary {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-[#102A43] px-6 text-[15px] font-semibold leading-tight text-white transition-colors duration-150 select-none hover:bg-[#1E4266] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-[#102A43]/45 disabled:hover:bg-[#102A43]/45 motion-reduce:transition-none;
+  }
+  /* On a dark photo or a navy panel the same button gets a light edge so it still reads as a button. */
+  .btn-primary-edge {
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.55);
+  }
 }
 
 @layer base {
@@ -215,15 +223,21 @@ html.dark #app-nav {
   background: transparent;
   border: 0;
 }
+/* A 26px teardrop whose tip marks the point; LocationPicker anchors the icon at the tip. */
 .meraki-map-pin span {
   display: block;
-  width: 20px;
-  height: 20px;
+  width: 26px;
+  height: 26px;
   border: 3px solid #102a43;
   border-radius: 50% 50% 50% 0;
   background: #d4a853;
   transform: rotate(-45deg);
-  box-shadow: 0 2px 5px #102a4355;
+  box-shadow: 0 2px 6px #102a4366;
+  cursor: grab;
+}
+/* Grey until the first tiles arrive; a soft map-like tint reads as "loading", not "broken". */
+.meraki-location-map .leaflet-container {
+  background: #eef1ec;
 }
 .meraki-location-map .leaflet-control-zoom {
   overflow: hidden;
@@ -243,6 +257,69 @@ html.dark #app-nav {
 }
 .meraki-location-map .leaflet-control-attribution {
   font-size: 10px;
+}
+
+/* Booking date-and-time picker: the navy selection would vanish on the dark page, so it turns gold. */
+html.dark #customer-request .booking-pill {
+  background-color: #d4a853 !important;
+  border-color: #d4a853 !important;
+  color: #102a43 !important;
+}
+/* Dark theme: the navy main button would disappear on the navy page, so it turns gold everywhere. */
+html.dark .btn-primary {
+  background-color: #d4a853;
+  color: #102a43;
+}
+html.dark .btn-primary:hover {
+  background-color: #e5c883;
+}
+html.dark #customer-request .booking-step-done {
+  background-color: #f3f7fb !important;
+}
+html.dark #customer-request .booking-step-todo {
+  background-color: #456078 !important;
+}
+/* Booking flow, dark theme: what the broad overrides above miss. Labels and links in their own colours, error
+   text and borders that read on navy, and selections marked in gold, since a navy border vanishes on the navy page.
+   '~=' matches the whole class, so hover:border-[#102A43]/40 on unselected items is left alone. */
+html.dark #customer-request [class*='text-[#334155]'] {
+  color: #dbe4ee !important;
+}
+html.dark #customer-request [class*='text-[#7A5A22]'] {
+  color: #e5c883 !important;
+}
+html.dark #customer-request [class*='text-red-700'] {
+  color: #fca5a5 !important;
+}
+html.dark #customer-request [aria-invalid='true'] {
+  border-color: #f87171 !important;
+}
+html.dark #customer-request input::placeholder,
+html.dark #customer-request textarea::placeholder {
+  color: #9fb3c8;
+  opacity: 1;
+}
+html.dark #customer-request [class~='border-[#102A43]'] {
+  border-color: #d4a853 !important;
+}
+html.dark #customer-request [class~='ring-[#102A43]'] {
+  --tw-ring-color: #d4a853;
+}
+html.dark #customer-request .booking-check,
+html.dark #customer-request .booking-tab-active {
+  background-color: #d4a853 !important;
+  border-color: #d4a853 !important;
+  color: #102a43 !important;
+}
+html.dark #customer-request [class~='bg-[#F4F6F8]'] {
+  background-color: #173a58 !important;
+}
+html.dark #customer-request [class~='bg-[#F4F6F8]'] [class*='bg-white'] {
+  background-color: #1d4565 !important;
+}
+html.dark #customer-request .booking-pill-strong,
+html.dark #customer-request .booking-pill-muted {
+  color: #102a43 !important;
 }
 
 /* Keep the light theme bright and make secondary copy readable across pages. */

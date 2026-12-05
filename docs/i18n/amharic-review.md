@@ -30,7 +30,6 @@ Category, service and package names and descriptions are not in the locale catal
 | `booking.form.yes` | Yes | አዎ |
 | `booking.form.no` | No | አይ |
 | `booking.form.chooseOption` | Choose an option | አንዱን ይምረጡ |
-| `booking.errors.questionsRequired` | Answer the required questions to continue. | ለመቀጠል አስፈላጊ የሆኑትን ጥያቄዎች ይመልሱ። |
 | `meta.serviceTitle` | {name} Service | {name} አገልግሎት |
 | `common.notFoundBody` | This page doesn’t exist or has moved. Browse our services or go back to the home page. | ይህ ገጽ የለም ወይም ተዛውሯል። አገልግሎቶቻችንን ይመልከቱ ወይም ወደ መነሻ ገጹ ይመለሱ። |
 | `common.browseServices` | Browse services | አገልግሎቶችን ይመልከቱ |
@@ -108,11 +107,93 @@ Category, service and package names and descriptions are not in the locale catal
 | `booking.worker.requested` | Requested, not yet confirmed | ተጠይቋል፣ ገና አልተረጋገጠም |
 | `booking.worker.assignedSoon` | We'll show you who's coming once a professional is assigned. | ባለሙያ ሲመደብ የሚመጣው ማን እንደሆነ እናሳይዎታለን። |
 | `booking.worker.whoIsComing` | Who's coming | የሚመጣው ማን ነው |
-| `booking.worker.noWorkersCopy` | No professional is free at that time. You can still send the request — we'll assign someone and show you who's coming before the visit. | በዚያ ሰዓት ነፃ የሆነ ባለሙያ የለም። ጥያቄዎን አሁንም መላክ ይችላሉ፤ ሰው መድበን ከጉብኝቱ በፊት የሚመጣው ማን እንደሆነ እናሳይዎታለን። |
 | `booking.worker.profileLoading` | Loading profile… | መገለጫ በመጫን ላይ… |
 | `booking.worker.profileError` | This profile could not be loaded. Please try again. | ይህን መገለጫ መጫን አልተቻለም። እባክዎ እንደገና ይሞክሩ። |
 | `booking.worker.profileClose` | Close profile | መገለጫውን ዝጋ |
 | `booking.worker.profileServices` | Services | አገልግሎቶች |
+| `booking.steps.whenWhere` | When & where | መቼ እና የት |
+| `booking.steps.professional` | Professional | ባለሙያ |
+| `booking.steps.reviewSend` | Review & send | ይገምግሙ እና ይላኩ |
+| `booking.when.title` | Date and time | ቀን እና ሰዓት |
+| `booking.when.dayLegend` | Day | ቀን |
+| `booking.when.today` | Today | ዛሬ |
+| `booking.when.tomorrow` | Tomorrow | ነገ |
+| `booking.when.morning` | Morning | ጠዋት |
+| `booking.when.afternoon` | Afternoon | ከሰዓት በኋላ |
+| `booking.when.chosen` | {date} at {time} | {date}፣ {time} |
+| `booking.when.none` | Pick a day, then a time. | ቀን፣ ከዚያም ሰዓት ይምረጡ። |
+| `booking.where.title` | Address | አድራሻ |
+| `booking.details.title` | A few details | ጥቂት ዝርዝሮች |
+| `booking.review.contactTitle` | Your contact details | የመገናኛ ዝርዝሮችዎ |
+| `booking.review.bookingAs` | Booking as <b>{name}</b>, {phone} | የሚያስይዙት፡ <b>{name}</b>፣ {phone} |
+| `booking.review.change` | Change | ቀይር |
+| `booking.review.edit` | Edit | አስተካክል |
+| `booking.review.notesLabel` | Anything else the team should know? | ቡድኑ ማወቅ ያለበት ሌላ ነገር አለ? |
+| `booking.review.notesPlaceholder` | Gate code, pets, parking, or what to bring | የበር ኮድ፣ የቤት እንስሳት፣ የመኪና ማቆሚያ ወይም ምን ይዘው እንደሚመጡ |
+| `booking.summary.reviewWorker` | Professional | ባለሙያ |
+| `booking.summary.workerMatched` | We’ll choose for you | እኛ እንመርጥልዎታለን |
+| `booking.summary.empty` | Choose a service to start. | ለመጀመር አገልግሎት ይምረጡ። |
+| `booking.summary.showDetails` | Show booking details | የቦታ ማስያዝ ዝርዝሮችን አሳይ |
+| `booking.summary.hideDetails` | Hide booking details | የቦታ ማስያዝ ዝርዝሮችን ደብቅ |
+| `booking.confirm.title` | Request sent | ጥያቄዎ ተልኳል |
+| `booking.confirm.lead` | We have your request for {service} on {when}. | ለ{when} የ{service} ጥያቄዎ ደርሶናል። |
+| `booking.confirm.reference` | Reference | የቦታ ማስያዝ ማጣቀሻ |
+| `booking.confirm.copy` | Copy | ቅዳ |
+| `booking.confirm.copied` | Copied | ተቀድቷል |
+| `booking.confirm.nextTitle` | What happens next | ቀጥሎ ምን ይሆናል |
+| `booking.confirm.next1` | Our team checks the time, address and price. | ቡድናችን ሰዓቱን፣ አድራሻውን እና ዋጋውን ያጣራል። |
+| `booking.confirm.next2` | We call you on {phone} to confirm. | ለማረጋገጥ በ{phone} እንደውልልዎታለን። |
+| `booking.confirm.next3` | Once it's confirmed, you can see who's coming on the tracking page. | ከተረጋገጠ በኋላ የሚመጣውን ባለሙያ በመከታተያ ገጹ ላይ ማየት ይችላሉ። |
+| `booking.confirm.payNow` | Pay now | አሁን ይክፈሉ |
+| `booking.confirm.payLater` | Pay later | በኋላ ይክፈሉ |
+| `booking.confirm.payLaterNote` | You can pay once we confirm the price. | ዋጋውን ካረጋገጥን በኋላ መክፈል ይችላሉ። |
+| `booking.confirm.track` | Track this booking | ይህን ቦታ ማስያዝ ይከታተሉ |
+| `booking.summary.requestOnly` | This sends a request, not a confirmed booking. We'll confirm the time and price with you before the visit. | ይህ ጥያቄ ይልካል እንጂ የተረጋገጠ ቀጠሮ አይደለም። ከጉብኝቱ በፊት ሰዓቱን እና ዋጋውን ከእርስዎ ጋር እናረጋግጣለን። |
+| `booking.validation.name` | Enter your name (at least 2 letters). | ስምዎን ያስገቡ (ቢያንስ 2 ፊደላት)። |
+| `booking.validation.phone` | Enter a phone number like 0911 234 567. | እንደ 0911 234 567 ያለ ስልክ ቁጥር ያስገቡ። |
+| `booking.validation.email` | Enter a valid email, like name@example.com, or leave it empty. | ትክክለኛ ኢሜይል ያስገቡ (ለምሳሌ name@example.com)፣ ወይም ባዶ ይተዉት። |
+| `booking.validation.area` | Choose your area from the list. | አካባቢዎን ከዝርዝሩ ይምረጡ። |
+| `booking.validation.package` | Choose a package to continue. | ለመቀጠል ጥቅል ይምረጡ። |
+| `booking.validation.answer` | Answer this question to continue. | ለመቀጠል ይህን ጥያቄ ይመልሱ። |
+| `booking.validation.answerChoice` | Choose an answer to continue. | ለመቀጠል መልስ ይምረጡ። |
+| `booking.validation.worker` | Pick a professional, or choose “Choose for me”. | ባለሙያ ይምረጡ፣ ወይም «እርስዎ ይምረጡልኝ» የሚለውን ይምረጡ። |
+| `booking.errors.workerChecking` | One moment, we’re checking who’s free at your time. | አንድ አፍታ፣ በመረጡት ሰዓት ማን ነፃ እንደሆነ እያጣራን ነው። |
+| `booking.package.categories` | Service categories | የአገልግሎት ምድቦች |
+| `booking.package.pickServiceFirst` | Pick a service to see its packages and prices. | ጥቅሎቹን እና ዋጋዎቹን ለማየት አገልግሎት ይምረጡ። |
+| `booking.package.hours` | ~{count} h | ~{count} ሰዓት |
+| `booking.when.earlier` | Earlier days | ቀደም ያሉ ቀናት |
+| `booking.when.later` | Later days | ቀጣይ ቀናት |
+| `booking.when.partLegend` | Time of day | የቀኑ ክፍል |
+| `booking.when.noTimesLeft` | no times left | ምንም ሰዓት አልቀረም |
+| `booking.location.useMyLocation` | Use my current location | አሁን ያለሁበትን ቦታ ተጠቀም |
+| `booking.location.locating` | Finding your location… | ቦታዎን በመፈለግ ላይ… |
+| `booking.location.locatedMessage` | Pin set where you are. Drag it if it’s not quite right. | ፒኑ ባሉበት ቦታ ተቀምጧል። በትክክል ካልሆነ ይጎትቱት። |
+| `booking.location.geoUnavailable` | We couldn’t get your location. Choose your area from the list, or drop a pin instead. | አካባቢዎን ማግኘት አልቻልንም። ከዝርዝሩ አካባቢዎን ይምረጡ፣ ወይም በካርታው ላይ ፒን ያስቀምጡ። |
+| `booking.location.permissionDenied` | Location is turned off for this site. Choose your area from the list, or drop a pin instead. | ለዚህ ጣቢያ የአካባቢ መረጃ ጠፍቷል። ከዝርዝሩ አካባቢዎን ይምረጡ፣ ወይም በካርታው ላይ ፒን ያስቀምጡ። |
+| `booking.location.dropPin` | Drop a pin on the map | በካርታው ላይ ፒን ያስቀምጡ |
+| `booking.location.adjustPin` | Adjust the pin | ፒኑን ያስተካክሉ |
+| `booking.location.hideMap` | Hide map | ካርታውን ደብቅ |
+| `booking.location.mapHint` | Tap the map where you live, or drag the pin to your door. | የሚኖሩበትን ቦታ በካርታው ላይ ይንኩ፣ ወይም ፒኑን ወደ በርዎ ይጎትቱ። |
+| `booking.location.mapLoading` | Loading map… | ካርታ በመጫን ላይ… |
+| `booking.location.areaLabel` | Your area | አካባቢዎ |
+| `booking.worker.legend` | Who should do the work? | ስራውን ማን ይስራ? |
+| `booking.worker.matchTitle` | Choose for me | እርስዎ ይምረጡልኝ |
+| `booking.worker.matchBody` | We’ll match you with a verified professional who is free at your time. | በመረጡት ሰዓት ነፃ የሆነ የተረጋገጠ ባለሙያ እንመድብልዎታለን። |
+| `booking.worker.pickTitle` | I’ll pick a professional | ባለሙያውን እኔ እመርጣለሁ |
+| `booking.worker.pickBody` | See who’s free at your time and choose. | በመረጡት ሰዓት ማን ነፃ እንደሆነ ይመልከቱ እና ይምረጡ። |
+| `booking.worker.noneFree` | No one is free at that time. Choose for me, and we’ll find someone and show you before the visit. | በዚያ ሰዓት ነፃ የሆነ ባለሙያ የለም። «እርስዎ ይምረጡልኝ»ን ይምረጡ፤ ሰው አፈላልገን ከጉብኝቱ በፊት እናሳይዎታለን። |
+| `booking.worker.listUnavailable` | We couldn’t load the list just now. Choose for me, and we’ll find someone and show you before the visit. | ዝርዝሩን አሁን መጫን አልቻልንም። «እርስዎ ይምረጡልኝ»ን ይምረጡ፤ ሰው አፈላልገን ከጉብኝቱ በፊት እናሳይዎታለን። |
+| `booking.worker.listLabel` | Professionals free at your time | በመረጡት ሰዓት ነፃ የሆኑ ባለሙያዎች |
+| `booking.worker.checking` | Checking who’s free at your time… | በመረጡት ሰዓት ማን ነፃ እንደሆነ በማጣራት ላይ… |
+| `booking.summary.workerNotPicked` | Not picked yet | ገና አልተመረጠም |
+| `booking.location.areaPlaceholder` | Start typing, for example Bole | መተየብ ይጀምሩ፣ ለምሳሌ ቦሌ |
+| `booking.location.noAreaMatch` | No area by that name. Try another spelling, or drop a pin on the map. | በዚህ ስም የሚታወቅ አካባቢ የለም። ሌላ አጻጻፍ ይሞክሩ፣ ወይም በካርታው ላይ ፒን ያስቀምጡ። |
+| `booking.location.areaCount` | {count, plural, =0 {No areas match} one {# area matches} other {# areas match}} | {count, plural, =0 {የሚዛመድ አካባቢ የለም} one {# አካባቢ ተገኝቷል} other {# አካባቢዎች ተገኝተዋል}} |
+| `booking.location.landmark` | Nearest known landmark | በአቅራቢያ ያለ የታወቀ ምልክት |
+| `booking.location.landmarkPlaceholder` | For example: behind Edna Mall, blue gate | ለምሳሌ፡ ከኤድና ሞል ጀርባ፣ ሰማያዊ በር |
+| `booking.validation.landmark` | Keep the landmark under 160 characters. | ምልክቱ ከ160 ፊደላት መብለጥ የለበትም። |
+| `booking.summary.whereArea` | Area: {area} | አካባቢ፡ {area} |
+| `booking.summary.whereAreaLandmark` | Area: {area}, {landmark} | አካባቢ፡ {area}፣ {landmark} |
 
 ## Batch 5 drafts (2026-11-27)
 

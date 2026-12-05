@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, Menu, Moon, Sun, X } from 'lucide-react';
+import { Menu, Moon, Sun, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import { useTheme } from '../../contexts/ThemeContext';
 import { LanguageSwitcher } from '../../components/LanguageSwitcher';
+import { PrimaryButton } from '../../components/PrimaryButton';
 import { Link } from '../../i18n/navigation';
 import { BrandMark } from './BrandMark';
 
@@ -18,6 +19,7 @@ const navLinkIds = ['home', 'services', 'about', 'trust', 'contact'] as const;
 
 export const Navbar: React.FC<NavbarProps> = ({ currentPage, onPageChange, onBookNow }) => {
   const t = useTranslations('nav');
+  const tCommon = useTranslations('common');
   const { isDarkMode, toggleTheme } = useTheme();
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -88,29 +90,14 @@ export const Navbar: React.FC<NavbarProps> = ({ currentPage, onPageChange, onBoo
           >
             {isDarkMode ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
           </button>
-          <button
-            onClick={onBookNow}
-            className="group inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#D4A853] px-5 py-2.5 text-sm font-bold text-[#102A43] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#102A43] focus-visible:ring-offset-2"
-          >
-            {t('bookNow')}
-            <ArrowRight
-              size={15}
-              aria-hidden="true"
-              className="transition-transform group-hover:translate-x-0.5"
-            />
-          </button>
+          <PrimaryButton onClick={onBookNow}>{tCommon('bookNow')}</PrimaryButton>
         </div>
 
-        <div className="flex items-center gap-1 lg:hidden">
-          <LanguageSwitcher compact />
-          <button
-            onClick={toggleTheme}
-            aria-label={themeLabel}
-            title={themeLabel}
-            className="grid h-10 w-10 place-items-center rounded-lg text-[#102A43] transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] dark:text-white dark:hover:bg-white/10"
-          >
-            {isDarkMode ? <Sun size={19} aria-hidden="true" /> : <Moon size={19} aria-hidden="true" />}
-          </button>
+        {/* Phones: the one main action stays in sight; language and theme move into the menu. */}
+        <div className="flex items-center gap-1.5 lg:hidden">
+          <PrimaryButton onClick={onBookNow} className="whitespace-nowrap px-4">
+            {tCommon('bookNow')}
+          </PrimaryButton>
           <button
             onClick={() => setMobileMenuOpen((value) => !value)}
             aria-expanded={mobileMenuOpen}
@@ -148,16 +135,16 @@ export const Navbar: React.FC<NavbarProps> = ({ currentPage, onPageChange, onBoo
               >
                 {t('signIn')}
               </Link>
-              <button
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  onBookNow();
-                }}
-                className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#D4A853] px-4 py-3 text-base font-bold text-[#102A43] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#102A43] focus-visible:ring-offset-2"
-              >
-                {t('bookNow')}
-                <ArrowRight size={17} aria-hidden="true" />
-              </button>
+              <div className="mt-2 flex items-center justify-between gap-3 border-t border-slate-200 pt-3 dark:border-slate-700">
+                <LanguageSwitcher />
+                <button
+                  onClick={toggleTheme}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium text-[#102A43] hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] dark:text-white dark:hover:bg-white/10"
+                >
+                  {isDarkMode ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
+                  {themeLabel}
+                </button>
+              </div>
             </nav>
           </motion.div>
         )}
