@@ -94,10 +94,10 @@ export const WorkerPage: React.FC<{ workerId: string; navigate: (to: string) => 
   }, [workerId]);
 
   /** Re-reads the worker after a save. Never throws: the tab that saved has already told the person. */
-  const refresh = async () => {
+  const refresh = async (clearReasons = true) => {
     try {
       await fetchWorker();
-      setNotReady(null);
+      if (clearReasons) setNotReady(null);
     } catch (e) {
       toast(errorText(e), 'error');
     }
@@ -120,7 +120,8 @@ export const WorkerPage: React.FC<{ workerId: string; navigate: (to: string) => 
         setNotReady({ message: e.message, items: Object.values(e.fields ?? {}) });
       else if (e instanceof ApiError && e.code === 'WORKER_SUSPENDED') setNotReady({ message: e.message, items: [] });
       else toast(errorText(e), 'error');
-      await refresh();
+      // Keep the reasons on screen: the re-read only updates the checklist.
+      await refresh(false);
     } finally {
       setMaking(false);
     }
@@ -266,11 +267,11 @@ export const WorkerPage: React.FC<{ workerId: string; navigate: (to: string) => 
           worker={mgmt.worker}
           serviceIds={mgmt.services.map((s) => s.id)}
           services={services}
-          onChanged={refresh}
+          onChanged={() => refresh()}
         />
       </div>
       <div role="tabpanel" id="worker-panel-identity" aria-labelledby="worker-tab-identity" hidden={tab !== 'identity'}>
-        <IdentityTab workerId={workerId} detail={detail} signInPhone={mgmt.worker.phone ?? null} onChanged={refresh} />
+        <IdentityTab workerId={workerId} detail={detail} signInPhone={mgmt.worker.phone ?? null} onChanged={() => refresh()} />
       </div>
       <div role="tabpanel" id="worker-panel-guarantor" aria-labelledby="worker-tab-guarantor" hidden={tab !== 'guarantor'}>
         <ComingNext title="Guarantor" />
