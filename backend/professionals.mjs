@@ -14,7 +14,7 @@ import {
   accuracyError,
   locationFreshness,
 } from './geo.mjs';
-import { BOOKABLE_SQL, TRUST_COLUMNS_SQL, toPublicTrust } from './worker-trust.mjs';
+import { BOOKABLE_SQL, TRUST_COLUMNS_SQL, displayName, toPublicTrust } from './worker-trust.mjs';
 
 const SHARING_DEFAULT_TTL_MS = 4 * 60 * 60 * 1000;
 const ACTIVE_ASSIGNMENT_STATUSES = ['assigned', 'confirmed', 'in_progress'];
@@ -687,18 +687,19 @@ export function registerProfessionalRoutes(app, deps) {
       return { error: [404, 'Booking not found.'] };
 
     const assigned = await pool.query(
-      `SELECT DISTINCT ba.worker_id AS "workerId", w.full_name AS "workerName"
+      `SELECT DISTINCT ba.worker_id AS "workerId", w.first_name AS "firstName", w.fathers_name AS "fathersName", w.full_name AS "fullName"
          FROM booking_assignments ba JOIN workers w ON w.id = ba.worker_id
         WHERE ba.booking_id = $1 AND ba.assignment_status = ANY($2::text[])`,
       [bookingId, ACTIVE_ASSIGNMENT_STATUSES],
     );
-    const assignedWorkerIds = assigned.rows.map((row) => row.workerId);
+    const assignedRows = assigned.rows.map((row) => ({ workerId: row.workerId, workerName: displayName(row) }));
+    const assignedWorkerIds = assignedRows.map((row) => row.workerId);
     if (actor.workerId && !assignedWorkerIds.includes(actor.workerId))
       return { error: [404, 'Booking not found.'] };
     if (!actor.customerId && !actor.workerId)
       return { error: [401, 'Sign in to manage live location sharing.'] };
 
-    return { booking, assigned: assigned.rows, assignedWorkerIds };
+    return { booking, assigned: assignedRows, assignedWorkerIds };
   }
 
   async function markSessionStopped(sessionId, reason) {

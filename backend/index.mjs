@@ -41,7 +41,7 @@ import {
   pickLocalized,
   resolveRequestLocale,
 } from './i18n.mjs';
-import { BOOKABLE_SQL, TRUST_COLUMNS_SQL, toPublicTrust } from './worker-trust.mjs';
+import { BOOKABLE_SQL, TRUST_COLUMNS_SQL, displayName, toPublicTrust } from './worker-trust.mjs';
 import { getChapaSecretKey, initializeChapaPayment, preparePaymentInitializationPayload, verifyChapaPayment, verifyChapaWebhookSignature } from './chapa.mjs';
 
 const { Pool } = pg;
@@ -509,6 +509,68 @@ async function reconcileChapaPayment(pool,transactionReference,verifiedResult=nu
     return{transactionReference,bookingReference:payment.booking_reference,paymentStatus:nextStatus,duplicate};
   }catch(error){await client.query('ROLLBACK').catch(()=>{});throw error;}finally{client.release();}
 }
+// What a client sees of the worker on their booking: the display name and trust badges only.
+// Assigned workers always show. Before assignment only the worker the customer picked themselves is shown
+// (status 'preferred'); Meraki's internal suggested_worker_id is never exposed to clients.
+const CLIENT_ASSIGNED_STATUSES_SQL = "('assigned','confirmed','in_progress','completed')";
+const CLIENT_WORKER_COLUMNS_SQL = `w.id AS "workerId",${TRUST_COLUMNS_SQL},w.photo_url AS "photoUrl",w.is_demo AS "isDemo",w.rating,w.review_count AS "reviewCount",COALESCE((SELECT array_agg(ws.qualification_name ORDER BY ws.qualification_name) FROM worker_services ws WHERE ws.worker_id=w.id AND ws.qualification_status='verified' AND ws.qualification_name<>''),'{}') AS skills`;
+async function clientWorkersByItem(db, itemIds, locale) {
+  const byItem = new Map();
+  if (!itemIds.length) return byItem;
+  const { rows } = await db.query(
+    `SELECT * FROM (
+      SELECT i.id AS "itemId",${CLIENT_WORKER_COLUMNS_SQL},a.assignment_status AS status,a.assignment_start AS "startsAt",a.created_at AS "sortAt"
+        FROM booking_items i JOIN booking_assignments a ON a.booking_item_id=i.id AND a.assignment_status IN ${CLIENT_ASSIGNED_STATUSES_SQL} JOIN workers w ON w.id=a.worker_id
+       WHERE i.id=ANY($1::uuid[])
+      UNION ALL
+      SELECT i.id,${CLIENT_WORKER_COLUMNS_SQL},'preferred',NULL::timestamptz,i.created_at
+        FROM booking_items i JOIN workers w ON w.id=i.preferred_worker_id
+       WHERE i.id=ANY($1::uuid[]) AND i.worker_selection_mode='customer_selected'
+         AND NOT EXISTS(SELECT 1 FROM booking_assignments a WHERE a.booking_item_id=i.id AND a.assignment_status IN ${CLIENT_ASSIGNED_STATUSES_SQL})
+    ) x ORDER BY "sortAt"`,
+    [itemIds],
+  );
+  for (const row of rows) {
+    const trust = toPublicTrust(row, locale);
+    const worker = {
+      workerId: row.workerId,
+      name: trust.name,
+      photoUrl: row.photoUrl,
+      isDemo: row.isDemo,
+      rating: row.rating === null ? null : Number(row.rating),
+      reviewCount: row.reviewCount,
+      skills: row.skills,
+      status: row.status,
+      startsAt: row.startsAt,
+      trust,
+    };
+    if (!byItem.has(row.itemId)) byItem.set(row.itemId, []);
+    byItem.get(row.itemId).push(worker);
+  }
+  return byItem;
+}
+// Booking-level summary: workers across the given items, de-duplicated, in item order.
+function summarizeClientWorkers(itemIds, byItem) {
+  const seen = new Set();
+  const workers = [];
+  for (const itemId of itemIds) {
+    for (const w of byItem.get(itemId) || []) {
+      if (seen.has(w.workerId)) continue;
+      seen.add(w.workerId);
+      workers.push({
+        workerId: w.workerId,
+        name: w.name,
+        photoUrl: w.photoUrl,
+        rating: w.rating,
+        reviewCount: w.reviewCount,
+        status: w.status,
+        trust: w.trust,
+      });
+    }
+  }
+  return workers;
+}
+
 async function eligibleWorkers(
   pool,
   { serviceId, requestedStart, durationMinutes, latitude, longitude, excludeBookingId = null, locale = 'en' },
@@ -1063,6 +1125,42 @@ export function createApp({
           distanceKm: null,
         })),
         demoData: rows.some((w) => w.isDemo),
+      });
+    }),
+  );
+  app.get(
+    '/api/workers/:id/profile',
+    publicLimit,
+    asyncRoute(async (req, res) => {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.id))
+        return apiError(res, 404, 'Worker not found.');
+      const worker = (
+        await pool.query(
+          `SELECT w.id,w.worker_code AS "workerId",${TRUST_COLUMNS_SQL},w.photo_url AS "photoUrl",w.service_area AS "serviceArea",w.rating,w.review_count AS "reviewCount",COALESCE((SELECT array_agg(ws.qualification_name ORDER BY ws.qualification_name) FROM worker_services ws WHERE ws.worker_id=w.id AND ws.qualification_status='verified' AND ws.qualification_name<>''),'{}') AS skills
+             FROM workers w WHERE w.id=$1 AND w.operational_status='active' AND w.eligibility_status='eligible' AND ${BOOKABLE_SQL}`,
+          [req.params.id],
+        )
+      ).rows[0];
+      if (!worker) return apiError(res, 404, 'Worker not found.');
+      // Published reviews only; never the reviewer's name or any other customer detail.
+      const reviews = (
+        await pool.query(
+          `SELECT rating,comment,submitted_at AS "submittedAt" FROM booking_item_reviews WHERE worker_id=$1 AND publication_status='approved' ORDER BY submitted_at DESC LIMIT 5`,
+          [worker.id],
+        )
+      ).rows;
+      res.json({
+        worker: {
+          id: worker.id,
+          workerId: worker.workerId,
+          photoUrl: worker.photoUrl,
+          serviceArea: worker.serviceArea,
+          skills: worker.skills,
+          rating: worker.rating === null ? null : Number(worker.rating),
+          reviewCount: worker.reviewCount,
+          ...toPublicTrust(worker, res.locals.uiLocale),
+        },
+        reviews,
       });
     }),
   );
@@ -1936,8 +2034,21 @@ ${JSON.stringify(serviceContext)}`;
         `SELECT b.reference,b.service_name_snapshot AS service_name,b.status,b.requested_start,b.created_at,b.starting_estimate AS "startingEstimate",b.agreed_amount AS "agreedAmount",b.currency,COALESCE((SELECT sum(p.amount) FROM payments p WHERE p.booking_id=b.id AND p.status='verified'),0)::numeric AS "amountPaid",GREATEST(COALESCE(b.agreed_amount,b.starting_estimate,0)-COALESCE((SELECT sum(p.amount) FROM payments p WHERE p.booking_id=b.id AND p.status='verified'),0),0)::numeric AS "remainingBalance",CASE WHEN COALESCE(b.agreed_amount,b.starting_estimate,0)>0 AND COALESCE((SELECT sum(p.amount) FROM payments p WHERE p.booking_id=b.id AND p.status='verified'),0)>=COALESCE(b.agreed_amount,b.starting_estimate,0) THEN 'paid' WHEN COALESCE((SELECT sum(p.amount) FROM payments p WHERE p.booking_id=b.id AND p.status='verified'),0)>0 THEN 'partial' ELSE 'unpaid' END AS "paymentStatus",COALESCE((SELECT json_agg(json_build_object('id',i.id,'serviceName',i.service_name_snapshot,'packageName',i.package_name_snapshot,'status',i.item_status,'requestedStart',i.preferred_start_at,'estimate',i.estimated_amount,'currency',i.currency,'reviewSubmitted',EXISTS(SELECT 1 FROM booking_item_reviews r WHERE r.booking_item_id=i.id AND r.customer_id=b.customer_id)) ORDER BY i.item_number) FROM booking_items i WHERE i.booking_id=b.id),'[]'::json) AS items FROM bookings b WHERE b.customer_id=$1 ORDER BY b.created_at DESC`,
         [req.customer.id],
       );
+      const byItem = await clientWorkersByItem(
+        pool,
+        rows.flatMap((b) => b.items.map((item) => item.id)),
+        res.locals.uiLocale,
+      );
       res.set('Cache-Control', 'private, no-store');
-      res.json({ bookings: rows });
+      res.json({
+        bookings: rows.map((b) => ({
+          ...b,
+          workers: summarizeClientWorkers(
+            b.items.map((item) => item.id),
+            byItem,
+          ),
+        })),
+      });
     }),
   );
   app.get(
@@ -1953,7 +2064,7 @@ ${JSON.stringify(serviceContext)}`;
       if (!booking) return apiError(res, 404, 'Booking not found.');
       const items = (
         await pool.query(
-          `SELECT i.id,i.item_number AS "itemNumber",i.service_name_snapshot AS "serviceName",i.package_name_snapshot AS "packageName",i.item_status AS status,i.preferred_start_at AS "requestedStart",i.confirmed_start_at AS "confirmedStart",i.estimated_amount AS estimate,i.approved_amount AS "approvedAmount",i.currency,i.scope_notes AS notes,i.answers_snapshot AS answers,COALESCE((SELECT json_agg(json_build_object('workerId',w.id,'name',w.full_name,'photoUrl',w.photo_url,'isDemo',w.is_demo,'rating',w.rating,'reviewCount',w.review_count,'skills',COALESCE((SELECT array_agg(ws.qualification_name ORDER BY ws.qualification_name) FROM worker_services ws WHERE ws.worker_id=w.id AND ws.qualification_status='verified' AND ws.qualification_name<>''),'{}'),'status',a.assignment_status,'startsAt',a.assignment_start) ORDER BY a.created_at) FROM booking_assignments a JOIN workers w ON w.id=a.worker_id WHERE a.booking_item_id=i.id AND a.assignment_status IN ('assigned','confirmed','in_progress','completed')), (SELECT json_agg(json_build_object('workerId',w.id,'name',w.full_name,'photoUrl',w.photo_url,'isDemo',w.is_demo,'rating',w.rating,'reviewCount',w.review_count,'skills',COALESCE((SELECT array_agg(ws.qualification_name ORDER BY ws.qualification_name) FROM worker_services ws WHERE ws.worker_id=w.id AND ws.qualification_status='verified' AND ws.qualification_name<>''),'{}'),'status','preferred','startsAt',NULL)) FROM workers w WHERE w.id=COALESCE(i.preferred_worker_id,i.suggested_worker_id) AND NOT EXISTS(SELECT 1 FROM booking_assignments a WHERE a.booking_item_id=i.id AND a.assignment_status IN ('assigned','confirmed','in_progress','completed'))),'[]'::json) AS workers,EXISTS(SELECT 1 FROM booking_item_reviews r WHERE r.booking_item_id=i.id AND r.customer_id=$2) AS "reviewSubmitted" FROM booking_items i WHERE i.booking_id=$1 ORDER BY i.item_number`,
+          `SELECT i.id,i.item_number AS "itemNumber",i.service_name_snapshot AS "serviceName",i.package_name_snapshot AS "packageName",i.item_status AS status,i.preferred_start_at AS "requestedStart",i.confirmed_start_at AS "confirmedStart",i.estimated_amount AS estimate,i.approved_amount AS "approvedAmount",i.currency,i.scope_notes AS notes,i.answers_snapshot AS answers,EXISTS(SELECT 1 FROM booking_item_reviews r WHERE r.booking_item_id=i.id AND r.customer_id=$2) AS "reviewSubmitted" FROM booking_items i WHERE i.booking_id=$1 ORDER BY i.item_number`,
           [booking.id, req.customer.id],
         )
       ).rows;
@@ -1963,6 +2074,12 @@ ${JSON.stringify(serviceContext)}`;
           [booking.id],
         )
       ).rows;
+      const workersByItem = await clientWorkersByItem(
+        pool,
+        items.map((item) => item.id),
+        res.locals.uiLocale,
+      );
+      for (const item of items) item.workers = workersByItem.get(item.id) || [];
       const payments = (
         await pool.query(
           `SELECT provider AS "paymentMethod",payment_stage AS "paymentType",transaction_reference AS "receiptNumber",amount::numeric,created_at AS "paidAt" FROM payments WHERE booking_id=$1 AND status='verified' AND is_simulated=TRUE ORDER BY created_at DESC`,
@@ -2712,13 +2829,13 @@ ${JSON.stringify(serviceContext)}`;
           'LOOKUP_DETAILS_REQUIRED',
         );
       const paymentSummary = `COALESCE(b.agreed_amount,b.starting_estimate)::numeric AS "totalAmount",b.currency,COALESCE((SELECT sum(p.amount) FROM payments p WHERE p.booking_id=b.id AND p.status='verified'),0)::numeric AS "amountPaid",GREATEST(COALESCE(b.agreed_amount,b.starting_estimate,0)-COALESCE((SELECT sum(p.amount) FROM payments p WHERE p.booking_id=b.id AND p.status='verified'),0),0)::numeric AS "remainingBalance"`;
-      const booking = (
+      const found = (
         await pool.query(
-          `SELECT b.reference,b.status,COALESCE((SELECT string_agg(i.service_name_snapshot, ', ' ORDER BY i.item_number) FROM booking_items i WHERE i.booking_id=b.id),b.service_name_snapshot) AS "serviceName",b.requested_start AS "requestedStart",b.created_at AS "createdAt",${paymentSummary} FROM bookings b WHERE b.reference=$1 AND regexp_replace(b.customer_phone_snapshot,'[^0-9]','','g')=$2`,
+          `SELECT b.id AS "bookingId",b.reference,b.status,COALESCE((SELECT string_agg(i.service_name_snapshot, ', ' ORDER BY i.item_number) FROM booking_items i WHERE i.booking_id=b.id),b.service_name_snapshot) AS "serviceName",b.requested_start AS "requestedStart",b.created_at AS "createdAt",${paymentSummary} FROM bookings b WHERE b.reference=$1 AND regexp_replace(b.customer_phone_snapshot,'[^0-9]','','g')=$2`,
           [reference.trim().toUpperCase(), normalized],
         )
       ).rows[0];
-      if (!booking)
+      if (!found)
         return apiError(
           res,
           404,
@@ -2726,6 +2843,14 @@ ${JSON.stringify(serviceContext)}`;
           null,
           'LOOKUP_NOT_FOUND',
         );
+      const { bookingId, ...bookingFields } = found;
+      const itemIds = (
+        await pool.query('SELECT id FROM booking_items WHERE booking_id=$1 ORDER BY item_number', [bookingId])
+      ).rows.map((row) => row.id);
+      const booking = {
+        ...bookingFields,
+        workers: summarizeClientWorkers(itemIds, await clientWorkersByItem(pool, itemIds, res.locals.uiLocale)),
+      };
       res.json(mode === 'reference' ? { mode, booking } : { booking });
     }),
   );
@@ -3603,19 +3728,24 @@ ${JSON.stringify(serviceContext)}`;
     asyncRoute(async (req, res) => {
       const approvals = (
         await pool.query(
-          `SELECT p.id,'worker' AS kind,b.reference AS "bookingReference",i.service_name_snapshot AS "serviceName",w.full_name AS "workerName",p.reason,p.created_at AS "createdAt",NULL::timestamptz AS "proposedStart",NULL::numeric AS "proposedAmount",NULL::text AS currency
+          `SELECT p.id,'worker' AS kind,b.reference AS "bookingReference",i.service_name_snapshot AS "serviceName",w.first_name AS "workerFirstName",w.fathers_name AS "workerFathersName",w.full_name AS "workerFullName",p.reason,p.created_at AS "createdAt",NULL::timestamptz AS "proposedStart",NULL::numeric AS "proposedAmount",NULL::text AS currency
       FROM booking_change_proposals p JOIN booking_items i ON i.id=p.booking_item_id JOIN bookings b ON b.id=i.booking_id LEFT JOIN workers w ON w.id=(p.proposed_values->>'workerId')::uuid
       WHERE b.customer_id=$1 AND p.proposal_status='pending'
       UNION ALL
-      SELECT p.id,'schedule',b.reference,b.service_name_snapshot,NULL,p.reason,p.created_at,p.proposed_start,NULL::numeric,b.currency
+      SELECT p.id,'schedule',b.reference,b.service_name_snapshot,NULL,NULL,NULL,p.reason,p.created_at,p.proposed_start,NULL::numeric,b.currency
       FROM booking_reschedule_proposals p JOIN bookings b ON b.id=p.booking_id WHERE b.customer_id=$1 AND p.status='pending_customer_approval'
       UNION ALL
-      SELECT p.id,'price',b.reference,i.service_name_snapshot,NULL,p.reason,p.created_at,NULL::timestamptz,p.amount,p.currency
+      SELECT p.id,'price',b.reference,i.service_name_snapshot,NULL,NULL,NULL,p.reason,p.created_at,NULL::timestamptz,p.amount,p.currency
       FROM booking_price_proposals p JOIN booking_items i ON i.id=p.booking_item_id JOIN bookings b ON b.id=i.booking_id WHERE b.customer_id=$1 AND p.proposal_status='sent'
       ORDER BY "createdAt" DESC`,
           [req.customer.id],
         )
-      ).rows;
+      ).rows.map(({ workerFirstName, workerFathersName, workerFullName, ...row }) => ({
+        ...row,
+        workerName: workerFullName
+          ? displayName({ firstName: workerFirstName, fathersName: workerFathersName, fullName: workerFullName })
+          : null,
+      }));
       res.json({ approvals });
     }),
   );
@@ -4031,7 +4161,7 @@ ${JSON.stringify(serviceContext)}`;
         );
         const assigned = (
           await client.query(
-            `SELECT b.reference,i.service_name_snapshot AS service,w.full_name AS worker
+            `SELECT b.reference,i.service_name_snapshot AS service,w.first_name AS "firstName",w.fathers_name AS "fathersName",w.full_name AS "fullName"
                FROM booking_items i JOIN bookings b ON b.id=i.booking_id JOIN workers w ON w.id=$2
               WHERE i.id=$1`,
             [item.id, workerId],
@@ -4040,7 +4170,7 @@ ${JSON.stringify(serviceContext)}`;
         if (assigned) {
           await notify.enqueue(client, 'booking.worker_assigned', {
             to: [{ type: 'booking', bookingId: booking.id }],
-            data: { reference: assigned.reference, service: assigned.service, worker: assigned.worker },
+            data: { reference: assigned.reference, service: assigned.service, worker: displayName(assigned) },
             entity: { type: 'booking', id: booking.id },
           });
           await notify.enqueue(client, 'job.assigned', {
