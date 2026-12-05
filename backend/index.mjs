@@ -607,7 +607,7 @@ export function createApp({
       res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
       res.setHeader(
         'Access-Control-Allow-Headers',
-        'Accept,Accept-Language,Authorization,Content-Type,Idempotency-Key,X-Filename,X-Locale,X-UI-Locale',
+        'Accept,Accept-Language,Authorization,Content-Type,Idempotency-Key,X-Document-Type,X-Expires-On,X-Filename,X-Issued-On,X-Locale,X-UI-Locale',
       );
       if (req.method === 'OPTIONS') return res.sendStatus(204);
     }

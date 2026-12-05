@@ -230,3 +230,20 @@ test('viewing is audited', async (t) => {
   assert.equal(uploaded.length, 1);
   assert.equal(uploaded[0].metadata.type, 'police_clearance');
 });
+
+test('CORS preflight allows the document upload headers', async (t) => {
+  const { base, createWorker } = await fixture(t);
+  const workerId = await createWorker();
+  const res = await fetch(`${base}/api/management/workers/${workerId}/documents`, {
+    method: 'OPTIONS',
+    headers: {
+      Origin: 'http://localhost:8081',
+      'Access-Control-Request-Method': 'POST',
+      'Access-Control-Request-Headers': 'x-document-type,x-issued-on,x-expires-on,x-filename,content-type',
+    },
+  });
+  assert.equal(res.status, 204);
+  const allowed = res.headers.get('access-control-allow-headers').toLowerCase().split(',');
+  for (const header of ['x-document-type', 'x-issued-on', 'x-expires-on', 'x-filename', 'content-type'])
+    assert.ok(allowed.includes(header), `${header} is allowed`);
+});
