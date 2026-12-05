@@ -51,13 +51,15 @@ test('staff can create a worker, deactivate without deleting, and restore', asyn
       baseRate: 400,
       currency: 'ETB',
       status: 'active',
-      eligibility: 'eligible',
+      eligibility: 'pending_review',
       serviceIds: ['premium_home_cleaning'],
     }),
   });
   assert.equal(created.status, 201);
   const id = (await created.json()).worker.id;
+  await db.query('UPDATE workers SET date_of_birth=$2 WHERE id=$1', [id, '1990-01-01']);
   await verifyWorkerForTests(db, id);
+  await db.query("UPDATE workers SET eligibility_status='eligible' WHERE id=$1", [id]);
   const listed = await fetch(`${base}/api/management/workers`, { headers: auth }).then((r) => r.json());
   assert.ok(listed.workers.some((w) => w.id === id && w.skills.includes('Premium Home Cleaning')));
   const saved = await fetch(`${base}/api/management/workers/${id}`, {

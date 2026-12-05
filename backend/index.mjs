@@ -5562,6 +5562,8 @@ ${JSON.stringify(serviceContext)}`;
       const rate = baseRate === null || baseRate === '' ? null : Number(baseRate);
       if (rate !== null && (!Number.isFinite(rate) || rate < 0))
         return apiError(res, 400, 'Enter a valid rate or leave it blank.');
+      if (eligibility === 'eligible')
+        return apiError(res, 400, NOT_BOOKABLE_MESSAGE, { eligibility: NOT_BOOKABLE_MESSAGE });
       const client = await pool.connect();
       try {
         await client.query('BEGIN');

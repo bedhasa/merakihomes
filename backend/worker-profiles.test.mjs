@@ -344,3 +344,44 @@ test('list shows warnings without Fayda data', async (t) => {
   assert.equal(/fayda/i.test(stripped), false);
   assert.equal(list.text.includes('9012'), false);
 });
+
+test('create cannot make a worker bookable', async (t) => {
+  const { call, db } = await fixture(t);
+  const res = await call('POST', '/workers', {
+    name: 'Direct Eligible',
+    serviceArea: 'Bole',
+    baseRate: 400,
+    currency: 'ETB',
+    status: 'active',
+    eligibility: 'eligible',
+    serviceIds: [SERVICE_ID],
+  });
+  assert.equal(res.status, 400);
+  assert.equal(res.json.error.fields.eligibility, 'Complete the checklist before making this worker bookable.');
+  assert.equal((await db.query("SELECT 1 FROM workers WHERE full_name='Direct Eligible'")).rows.length, 0);
+});
+
+test('make-bookable does not lift a suspension', async (t) => {
+  const { db, call, createWorker, profileBody } = await fixture(t);
+  const worker = await createWorker();
+  assert.equal((await call('PUT', `/workers/${worker.id}/profile`, profileBody())).status, 200);
+  await addWorkerDocument(db, worker.id, 'fayda_front');
+  await call('PUT', `/workers/${worker.id}/fayda`, { number: FAYDA });
+  await call('POST', `/workers/${worker.id}/fayda/verify`);
+  await call('POST', `/workers/${worker.id}/consent`, {});
+  await addWorkerDocument(db, worker.id, 'police_clearance', { expiresOn: isoDate(300) });
+  for (const [column, value] of [
+    ['operational_status', 'suspended'],
+    ['eligibility_status', 'suspended'],
+    ['eligibility_status', 'restricted'],
+  ]) {
+    await db.query("UPDATE workers SET operational_status='unavailable',eligibility_status='pending_review' WHERE id=$1", [worker.id]);
+    await db.query(`UPDATE workers SET ${column}=$2 WHERE id=$1`, [worker.id, value]);
+    const res = await call('POST', `/workers/${worker.id}/make-bookable`);
+    assert.equal(res.status, 409, `${column}=${value}`);
+    assert.equal(res.json.error.code, 'WORKER_SUSPENDED');
+    assert.equal(res.json.error.message, 'This worker is suspended. Reactivate them before making them bookable.');
+  }
+  await db.query("UPDATE workers SET operational_status='unavailable',eligibility_status='pending_review' WHERE id=$1", [worker.id]);
+  assert.equal((await call('POST', `/workers/${worker.id}/make-bookable`)).status, 200);
+});

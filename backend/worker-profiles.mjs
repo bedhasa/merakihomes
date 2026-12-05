@@ -496,6 +496,20 @@ export function registerWorkerProfileRoutes(app, { pool, staffAuth, apiError, as
     asyncRoute(async (req, res) => {
       const checklist = await loadChecklist(pool, req.params.id);
       if (!checklist) return apiError(res, 404, NOT_FOUND);
+      const state = (
+        await pool.query('SELECT operational_status,eligibility_status FROM workers WHERE id=$1', [req.params.id])
+      ).rows[0];
+      if (
+        state.operational_status === 'suspended' ||
+        ['suspended', 'restricted'].includes(state.eligibility_status)
+      )
+        return apiError(
+          res,
+          409,
+          'This worker is suspended. Reactivate them before making them bookable.',
+          null,
+          'WORKER_SUSPENDED',
+        );
       if (missingChecklistItems(checklist).length)
         return apiError(res, 409, NOT_BOOKABLE_MESSAGE, missingChecklistFields(checklist), 'WORKER_NOT_READY');
       await withTransaction(async (client) => {
