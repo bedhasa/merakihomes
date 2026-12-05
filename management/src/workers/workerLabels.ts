@@ -19,6 +19,10 @@ export function workerStateOf(w: { status: string; eligibility: string; bookable
   return 'not_bookable';
 }
 
+/** Shown when a worker has no first name or father's name yet (workers created before the Identity tab). */
+export const NAMES_NEEDED_MESSAGE =
+  "Add the worker's first name and father's name on the Identity tab, then save here again.";
+
 // Warning codes come from GET /api/management/workers. They carry no Fayda data.
 const WARNING_TEXT: Record<string, string> = {
   no_consent: 'Consent not recorded',
@@ -29,6 +33,7 @@ const WARNING_TEXT: Record<string, string> = {
   police_expired: 'Police clearance expired',
   // The list gives the code only, not the date; the worker page shows the exact expiry.
   police_expiring: 'Police clearance expires within 30 days',
+  no_working_hours: 'Working hours not set',
 };
 
 export const warningText = (code: string) => WARNING_TEXT[code] ?? code.replace(/_/g, ' ');

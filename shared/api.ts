@@ -682,7 +682,7 @@ export type ManagementWorker = {
   skills: string[];
   /** Active, eligible and fully verified: the only workers clients can be matched with. */
   bookable: boolean;
-  /** Warning codes such as 'no_consent', 'fayda_missing', 'police_expiring'. Never Fayda data. */
+  /** Warning codes such as 'no_consent', 'fayda_missing', 'police_expiring', 'no_working_hours'. Never Fayda data. */
   warnings: string[];
 };
 export async function getManagementWorkers(): Promise<ManagementWorker[]> {
@@ -749,6 +749,8 @@ export type WorkerChecklist = {
   policeExpiresOn: string | null;
   adult: boolean;
   services: boolean;
+  /** Informational only: false when no working hours are set, so the worker cannot be assigned yet. */
+  workingHours: boolean;
 };
 /** The editable identity and CV fields. Free-text fields are always strings ('' when empty). */
 export type WorkerProfileInput = {

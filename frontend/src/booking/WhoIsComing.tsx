@@ -3,11 +3,9 @@ import { useTranslations } from 'next-intl';
 import type { BookingWorker } from '@shared/api';
 import { WorkerTrustCard } from '@shared/workers/WorkerTrustCard';
 import { useTrustLabels } from './useTrustLabels';
+import { isActiveBooking, visibleWorkers } from './whoIsComingRules';
 
-const CLOSED_STATUSES = ['completed', 'cancelled'];
-
-/** True while a booking can still get a professional assigned or visit the home. */
-export const isActiveBooking = (status: string) => !CLOSED_STATUSES.includes(status);
+export { isActiveBooking, visibleWorkers };
 
 /**
  * "Who's coming" for a booking: a trust card per worker. `preferred` means the client asked for
@@ -17,7 +15,7 @@ export const isActiveBooking = (status: string) => !CLOSED_STATUSES.includes(sta
 export const WhoIsComing: React.FC<{ workers?: BookingWorker[]; status: string }> = ({ workers, status }) => {
   const t = useTranslations('booking.worker');
   const labels = useTrustLabels();
-  const list = workers ?? [];
+  const list = visibleWorkers(workers, status);
   if (list.length === 0 && !isActiveBooking(status)) return null;
   return (
     <section aria-label={t('whoIsComing')} className="w-full">

@@ -29,7 +29,7 @@ import {
   SCHEDULE_OPTIONS,
   validateProfile,
 } from './workerForm';
-import { TRUST_LABELS } from './workerLabels';
+import { NAMES_NEEDED_MESSAGE, TRUST_LABELS } from './workerLabels';
 import { focusFirstError, FormError, Section } from './workerUi';
 
 const FIELD_ORDER = ['bio', 'bioAm', 'yearsExperience', 'languagesOther', 'serviceArea', 'baseRate', 'eligibility'];
@@ -104,7 +104,7 @@ export const ProfileTab: React.FC<{
       setErrors(fields);
       setFormError(
         fields.firstName || fields.fathersName
-          ? "Add the worker's first name and father's name on the Identity tab, then save here again."
+          ? NAMES_NEEDED_MESSAGE
           : errorText(e),
       );
       focusFirstError(fields, FIELD_ORDER, 'profile');
@@ -316,14 +316,15 @@ export const ProfileTab: React.FC<{
                 <option value="active">Active</option>
                 <option value="unavailable">Unavailable</option>
                 <option value="inactive">Inactive</option>
-                <option value="suspended">Suspended</option>
+                {/* Suspend and Reactivate are the only ways to change a suspension. */}
+                {initial.status === 'suspended' ? <option value="suspended">Suspended</option> : null}
               </select>
             </Field>
             <Field
               label="Eligibility"
               htmlFor="profile-eligibility"
               error={errors.eligibility}
-              hint="Eligible needs every checklist item done. Use Make bookable at the top of the page."
+              hint="Use Make bookable at the top of the page to make this worker eligible, and Suspend or Reactivate to change a suspension."
             >
               <select
                 id="profile-eligibility"
@@ -333,9 +334,9 @@ export const ProfileTab: React.FC<{
                 className={inputClass}
               >
                 <option value="pending_review">Pending review</option>
-                <option value="eligible">Eligible</option>
+                {initial.eligibility === 'eligible' ? <option value="eligible">Eligible</option> : null}
                 <option value="restricted">Restricted</option>
-                <option value="suspended">Suspended</option>
+                {initial.eligibility === 'suspended' ? <option value="suspended">Suspended</option> : null}
               </select>
             </Field>
           </div>

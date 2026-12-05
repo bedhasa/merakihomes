@@ -9,7 +9,7 @@ import {
   isDirty,
   validateGuarantor,
 } from './workerForm';
-import { formatDate } from './workerLabels';
+import { formatDate, NAMES_NEEDED_MESSAGE } from './workerLabels';
 import { DocumentPill } from './DocumentPill';
 import { focusFirstError, FormError, Section } from './workerUi';
 
@@ -35,6 +35,8 @@ export const GuarantorTab: React.FC<{
   const letters = detail.documents.filter((d) => d.type === 'guarantee_letter');
   const letter = letters.find((d) => d.status !== 'rejected') ?? letters[0];
   const hasName = Boolean(initial.guarantorName.trim());
+  // Workers created before the Identity tab have no first or father's name, and the server refuses any profile save without them.
+  const namesMissing = !detail.profile.firstName.trim() || !detail.profile.fathersName.trim();
 
   const change = (patch: Partial<GuarantorForm>) => {
     setForm((f) => ({ ...f, ...patch }));
@@ -56,6 +58,10 @@ export const GuarantorTab: React.FC<{
     const found = validateGuarantor(form);
     setErrors(found);
     setFormError('');
+    if (namesMissing) {
+      setFormError(NAMES_NEEDED_MESSAGE);
+      return;
+    }
     if (Object.keys(found).length) {
       focusFirstError(found, FIELD_ORDER, 'guarantor');
       return;
@@ -66,7 +72,7 @@ export const GuarantorTab: React.FC<{
     } catch (e) {
       const fields = apiFieldErrors(e);
       setErrors(fields);
-      setFormError(errorText(e));
+      setFormError(fields.firstName || fields.fathersName ? NAMES_NEEDED_MESSAGE : errorText(e));
       focusFirstError(fields, FIELD_ORDER, 'guarantor');
       setBusy(false);
       return;
@@ -82,6 +88,11 @@ export const GuarantorTab: React.FC<{
   return (
     <div className="space-y-5">
       <FormError message={formError} />
+      {namesMissing && !formError ? (
+        <p data-testid="names-needed" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+          {NAMES_NEEDED_MESSAGE}
+        </p>
+      ) : null}
 
       <Section
         id="guarantor-details"

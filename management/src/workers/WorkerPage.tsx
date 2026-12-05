@@ -221,6 +221,12 @@ export const WorkerPage: React.FC<{ workerId: string; navigate: (to: string) => 
             </li>
           ))}
         </ul>
+        {checklist.workingHours === false ? (
+          <p className="mt-3 text-xs font-medium text-amber-800">
+            Working hours not set. This worker can still be made bookable, but cannot be assigned to a booking until their working
+            hours are added.
+          </p>
+        ) : null}
         {expiresIn !== null && checklist.policeClearance === 'valid' && expiresIn <= 30 ? (
           <p className="mt-3 text-xs font-medium text-amber-800">
             Police clearance expires in {expiresIn} {expiresIn === 1 ? 'day' : 'days'}. The worker stops being bookable when it
