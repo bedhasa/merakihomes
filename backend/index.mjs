@@ -7,6 +7,16 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createGeminiTranslator } from './catalogue-translate.mjs';
 import { registerProfessionalRoutes } from './professionals.mjs';
+import { assertFieldKeys } from './field-crypto.mjs';
+import { createPrivateStorage } from './private-storage.mjs';
+import {
+  NOT_BOOKABLE_MESSAGE,
+  WORKER_BOOKABLE_LIST_SQL,
+  WORKER_WARNINGS_SQL,
+  loadChecklist,
+  missingChecklistItems,
+  registerWorkerProfileRoutes,
+} from './worker-profiles.mjs';
 import { BOOKING_STATUS_EVENTS, createNotificationService } from './notifications/index.mjs';
 import {
   geoapifyReverseUrl,
@@ -563,7 +573,11 @@ export function createApp({
   notifications,
   translateCatalogue = createGeminiTranslator(),
 } = {}) {
+  assertFieldKeys();
   const app = express();
+  const storage = createPrivateStorage({
+    dir: process.env.PRIVATE_UPLOAD_DIR || resolve(here, 'private-uploads'),
+  });
   const notify = notifications ?? createNotificationService({ pool });
   app.locals.notifications = notify;
   app.locals.translateCatalogue = translateCatalogue;
@@ -4513,7 +4527,7 @@ ${JSON.stringify(serviceContext)}`;
     staffAuth('workers.read'),
     asyncRoute(async (_req, res) => {
       const { rows } = await pool.query(
-        `SELECT w.id,w.worker_code AS "workerCode",w.full_name AS name,w.photo_url AS "photoUrl",w.service_area AS "serviceArea",w.operational_status AS status,w.eligibility_status AS eligibility,w.base_rate AS "baseRate",w.rate_currency AS currency,w.rating,w.review_count AS "reviewCount",w.is_demo AS "isDemo",EXISTS(SELECT 1 FROM worker_auth wa WHERE wa.worker_id=w.id AND wa.is_active=TRUE) AS "hasProfessionalAccount",(SELECT wa.phone FROM worker_auth wa WHERE wa.worker_id=w.id AND wa.is_active=TRUE LIMIT 1) AS phone,(SELECT count(*)::int FROM booking_assignments a WHERE a.worker_id=w.id AND a.assignment_status IN ('assigned','confirmed','in_progress')) AS "activeAssignments",COALESCE(array_agg(DISTINCT s.name) FILTER(WHERE s.id IS NOT NULL),'{}') AS skills FROM workers w LEFT JOIN worker_services ws ON ws.worker_id=w.id LEFT JOIN services s ON s.id=ws.service_id GROUP BY w.id ORDER BY w.worker_code NULLS LAST,w.full_name`,
+        `SELECT w.id,w.worker_code AS "workerCode",w.full_name AS name,w.photo_url AS "photoUrl",w.service_area AS "serviceArea",w.operational_status AS status,w.eligibility_status AS eligibility,w.base_rate AS "baseRate",w.rate_currency AS currency,w.rating,w.review_count AS "reviewCount",w.is_demo AS "isDemo",EXISTS(SELECT 1 FROM worker_auth wa WHERE wa.worker_id=w.id AND wa.is_active=TRUE) AS "hasProfessionalAccount",(SELECT wa.phone FROM worker_auth wa WHERE wa.worker_id=w.id AND wa.is_active=TRUE LIMIT 1) AS phone,(SELECT count(*)::int FROM booking_assignments a WHERE a.worker_id=w.id AND a.assignment_status IN ('assigned','confirmed','in_progress')) AS "activeAssignments",${WORKER_BOOKABLE_LIST_SQL},${WORKER_WARNINGS_SQL},COALESCE(array_agg(DISTINCT s.name) FILTER(WHERE s.id IS NOT NULL),'{}') AS skills FROM workers w LEFT JOIN worker_services ws ON ws.worker_id=w.id LEFT JOIN services s ON s.id=ws.service_id GROUP BY w.id ORDER BY w.worker_code NULLS LAST,w.full_name`,
       );
       res.json({ workers: rows });
     }),
@@ -5648,6 +5662,16 @@ ${JSON.stringify(serviceContext)}`;
       const rate = baseRate === null || baseRate === '' ? null : Number(baseRate);
       if (rate !== null && (!Number.isFinite(rate) || rate < 0))
         return apiError(res, 400, 'Enter a valid rate or leave it blank.');
+      if (eligibility === 'eligible') {
+        const current = (
+          await pool.query('SELECT eligibility_status FROM workers WHERE id=$1', [req.params.id])
+        ).rows[0];
+        if (current && current.eligibility_status !== 'eligible') {
+          const checklist = await loadChecklist(pool, req.params.id);
+          if (missingChecklistItems({ ...checklist, services: serviceIds.length > 0 }).length)
+            return apiError(res, 400, NOT_BOOKABLE_MESSAGE, { eligibility: NOT_BOOKABLE_MESSAGE });
+        }
+      }
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
@@ -5808,6 +5832,7 @@ ${JSON.stringify(serviceContext)}`;
     }),
   );
 
+  registerWorkerProfileRoutes(app, { pool, staffAuth, apiError, asyncRoute, storage, phonePattern });
   registerProfessionalRoutes(app, {
     pool,
     apiError,
