@@ -194,7 +194,7 @@ export const WorkerPage: React.FC<{ workerId: string; navigate: (to: string) => 
           onClick={() => void makeBookable()}
           className={primaryButton}
         >
-          {making ? 'Workingâ€¦' : detail.bookable ? 'Bookable' : 'Make bookable'}
+          {making ? 'Working…' : detail.bookable ? 'Bookable' : 'Make bookable'}
         </button>
       </div>
 
