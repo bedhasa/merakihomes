@@ -31,6 +31,7 @@ import {
   pickLocalized,
   resolveRequestLocale,
 } from './i18n.mjs';
+import { BOOKABLE_SQL, TRUST_COLUMNS_SQL, toPublicTrust } from './worker-trust.mjs';
 import { getChapaSecretKey, initializeChapaPayment, preparePaymentInitializationPayload, verifyChapaPayment, verifyChapaWebhookSignature } from './chapa.mjs';
 
 const { Pool } = pg;
@@ -500,20 +501,20 @@ async function reconcileChapaPayment(pool,transactionReference,verifiedResult=nu
 }
 async function eligibleWorkers(
   pool,
-  { serviceId, requestedStart, durationMinutes, latitude, longitude, excludeBookingId = null },
+  { serviceId, requestedStart, durationMinutes, latitude, longitude, excludeBookingId = null, locale = 'en' },
 ) {
   const parts = addisTimeParts(requestedStart);
   if (!parts) return [];
   const rows = (
     await pool.query(
-      `SELECT w.id,w.worker_code AS "workerId",w.full_name AS name,w.photo_url AS "photoUrl",w.service_area AS "serviceArea",w.latitude,w.longitude,w.base_rate AS "baseRate",w.rate_currency AS "rateCurrency",w.rating,w.review_count AS "reviewCount",w.is_demo AS "isDemo",array_agg(ws.qualification_name ORDER BY ws.qualification_name) AS skills,
+      `SELECT w.id,w.worker_code AS "workerId",${TRUST_COLUMNS_SQL},w.photo_url AS "photoUrl",w.service_area AS "serviceArea",w.latitude,w.longitude,w.base_rate AS "baseRate",w.rate_currency AS "rateCurrency",w.rating,w.review_count AS "reviewCount",w.is_demo AS "isDemo",array_agg(ws.qualification_name ORDER BY ws.qualification_name) AS skills,
     EXISTS(SELECT 1 FROM worker_availability a WHERE a.worker_id=w.id AND (a.specific_date=$2::date OR (a.specific_date IS NULL AND a.weekday=$3)) AND a.start_time<=$4::time AND ($4::time+make_interval(mins=>$5))>=$4::time AND a.end_time>=($4::time+make_interval(mins=>$5))) AS scheduled,
     EXISTS(SELECT 1 FROM worker_availability a WHERE a.worker_id=w.id AND (a.specific_date=$2::date OR (a.specific_date IS NULL AND a.weekday=$3))) AS has_schedule,
     (EXISTS(SELECT 1 FROM worker_unavailability u WHERE u.worker_id=w.id AND u.starts_at<$6::timestamptz+make_interval(mins=>$5) AND u.ends_at>$6::timestamptz)
       OR EXISTS(SELECT 1 FROM booking_assignments ba JOIN booking_items bi ON bi.id=ba.booking_item_id WHERE ba.worker_id=w.id AND ba.assignment_status IN ('assigned','confirmed','in_progress') AND ba.booking_id<>COALESCE($7::uuid,'00000000-0000-0000-0000-000000000000'::uuid) AND COALESCE(bi.confirmed_start_at,bi.preferred_start_at)<$6::timestamptz+make_interval(mins=>$5) AND COALESCE(bi.confirmed_end_at,bi.preferred_start_at+make_interval(mins=>bi.estimated_duration_minutes))>$6::timestamptz)
       OR EXISTS(SELECT 1 FROM worker_reservations r JOIN booking_items ri ON ri.id=r.booking_item_id WHERE r.worker_id=w.id AND ri.booking_id<>COALESCE($7::uuid,'00000000-0000-0000-0000-000000000000'::uuid) AND r.reservation_status IN ('active','confirmed') AND (r.expires_at IS NULL OR r.expires_at>now()) AND r.starts_at<$6::timestamptz+make_interval(mins=>$5) AND r.ends_at>$6::timestamptz)) AS busy
     FROM workers w JOIN worker_services ws ON ws.worker_id=w.id AND ws.service_id=$1 AND ws.qualification_status='verified'
-    WHERE w.operational_status='active' AND w.eligibility_status='eligible'
+    WHERE w.operational_status='active' AND w.eligibility_status='eligible' AND ${BOOKABLE_SQL}
       AND NOT EXISTS(SELECT 1 FROM service_skill_requirements req WHERE req.service_id=$1 AND req.is_mandatory AND NOT EXISTS(SELECT 1 FROM worker_skills skill WHERE skill.worker_id=w.id AND skill.skill_id=req.skill_id AND skill.verification_status='verified' AND (skill.valid_until IS NULL OR skill.valid_until>=CURRENT_DATE)))
     GROUP BY w.id`,
       [
@@ -531,7 +532,7 @@ async function eligibleWorkers(
     .map((w) => ({
       id: w.id,
       workerId: w.workerId,
-      name: w.name,
+      ...toPublicTrust(w, locale),
       photoUrl: w.photoUrl,
       serviceArea: w.serviceArea,
       skills: w.skills,
@@ -1022,17 +1023,25 @@ export function createApp({
       const serviceId =
         typeof req.query.serviceId === 'string' && req.query.serviceId ? req.query.serviceId : null;
       const { rows } = await pool.query(
-        `SELECT w.id,w.worker_code AS "workerId",w.full_name AS name,w.photo_url AS "photoUrl",w.service_area AS "serviceArea",w.base_rate AS "baseRate",w.rate_currency AS "rateCurrency",w.rating,w.review_count AS "reviewCount",w.is_demo AS "isDemo",COALESCE(array_agg(ws.qualification_name ORDER BY ws.qualification_name) FILTER(WHERE ws.qualification_name<>''),'{}') AS skills
+        `SELECT w.id,w.worker_code AS "workerId",${TRUST_COLUMNS_SQL},w.photo_url AS "photoUrl",w.service_area AS "serviceArea",w.base_rate AS "baseRate",w.rate_currency AS "rateCurrency",w.rating,w.review_count AS "reviewCount",w.is_demo AS "isDemo",COALESCE(array_agg(ws.qualification_name ORDER BY ws.qualification_name) FILTER(WHERE ws.qualification_name<>''),'{}') AS skills
       FROM workers w JOIN worker_services ws ON ws.worker_id=w.id AND ws.qualification_status='verified'
-      WHERE w.operational_status='active' AND w.eligibility_status='eligible' AND ($1::text IS NULL OR ws.service_id=$1)
+      WHERE w.operational_status='active' AND w.eligibility_status='eligible' AND ${BOOKABLE_SQL} AND ($1::text IS NULL OR ws.service_id=$1)
       GROUP BY w.id ORDER BY w.rating DESC NULLS LAST,w.review_count DESC,w.full_name LIMIT 60`,
         [serviceId],
       );
       res.json({
         workers: rows.map((w) => ({
-          ...w,
+          id: w.id,
+          workerId: w.workerId,
+          ...toPublicTrust(w, res.locals.uiLocale),
+          photoUrl: w.photoUrl,
+          serviceArea: w.serviceArea,
+          skills: w.skills,
           baseRate: w.baseRate === null ? null : Number(w.baseRate),
+          rateCurrency: w.rateCurrency,
           rating: w.rating === null ? null : Number(w.rating),
+          reviewCount: w.reviewCount,
+          isDemo: w.isDemo,
           availability: 'needs_confirmation',
           distanceKm: null,
         })),
@@ -1077,6 +1086,7 @@ export function createApp({
         durationMinutes: duration,
         latitude: lat,
         longitude: lon,
+        locale: res.locals.uiLocale,
       });
       const workers =
         radius === null

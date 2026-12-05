@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { randomBytes, scryptSync } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import { createApp, migrate } from './index.mjs';
+import { verifyWorkerForTests } from './test-support/workers.mjs';
 
 async function fixture(t) {
   process.env.SESSION_SECRET = 'test-session-secret-for-pglite-api-suite-32-bytes-minimum';
@@ -532,6 +533,7 @@ test('multi-service items keep answers, scoped assignments, customer-approved re
     );
   }
   for (const workerId of workers) {
+    await verifyWorkerForTests(db, workerId);
     await db.query(
       "INSERT INTO worker_services(worker_id,service_id,qualification_status,qualification_name) VALUES($1,'premium_home_cleaning','verified','Home cleaning')",
       [workerId],

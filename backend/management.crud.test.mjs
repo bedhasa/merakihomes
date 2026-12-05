@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { randomBytes, scryptSync } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import { createApp, migrate } from './index.mjs';
+import { verifyWorkerForTests } from './test-support/workers.mjs';
 
 async function fixture(t) {
   process.env.SESSION_SECRET = 'test-session-secret-for-management-crud-32bytes';
@@ -56,6 +57,7 @@ test('staff can create a worker, deactivate without deleting, and restore', asyn
   });
   assert.equal(created.status, 201);
   const id = (await created.json()).worker.id;
+  await verifyWorkerForTests(db, id);
   const listed = await fetch(`${base}/api/management/workers`, { headers: auth }).then((r) => r.json());
   assert.ok(listed.workers.some((w) => w.id === id && w.skills.includes('Premium Home Cleaning')));
   const saved = await fetch(`${base}/api/management/workers/${id}`, {

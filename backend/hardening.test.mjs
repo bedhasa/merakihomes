@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { randomBytes, scryptSync } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import { createApp, migrate } from './index.mjs';
+import { verifyWorkerForTests } from './test-support/workers.mjs';
 
 const hashPassword = (password) => {
   const salt = randomBytes(16);
@@ -148,6 +149,7 @@ test('TD-007: an availability window ending before midnight does not cover a job
       "INSERT INTO workers(full_name,operational_status,eligibility_status) VALUES('Late Shift Worker','active','eligible') RETURNING id",
     )
   ).rows[0];
+  await verifyWorkerForTests(db, worker.id);
   await db.query(
     "INSERT INTO worker_services(worker_id,service_id,qualification_status,qualification_name) VALUES($1,$2,'verified','Plumbing')",
     [worker.id, serviceId],
@@ -212,6 +214,7 @@ test('TD-023: a deactivated professional credential cannot sign in', async (t) =
       "INSERT INTO workers(full_name,operational_status,eligibility_status) VALUES('Inactive Credential','active','eligible') RETURNING id",
     )
   ).rows[0];
+  await verifyWorkerForTests(db, worker.id);
   await db.query('INSERT INTO worker_auth(worker_id,phone,password_hash) VALUES($1,$2,$3)', [
     worker.id,
     '251911000999',

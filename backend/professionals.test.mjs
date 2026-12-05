@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { randomBytes, scryptSync } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import { createApp, migrate } from './index.mjs';
+import { verifyWorkerForTests } from './test-support/workers.mjs';
 import { haversineMeters, coordinateError } from './geo.mjs';
 
 async function fixture(t) {
@@ -30,6 +31,7 @@ async function fixture(t) {
     await db.query(`INSERT INTO workers(full_name,operational_status,eligibility_status,photo_url,service_area,base_rate,rate_currency,is_demo,rating,review_count)
     VALUES('Aster Mekonnen','active','eligible','https://example.test/aster.jpg','Bole',450,'ETB',false,4.8,23) RETURNING id`)
   ).rows[0];
+  await verifyWorkerForTests(db, worker.id);
   await db.query('INSERT INTO worker_auth(worker_id,phone,password_hash) VALUES($1,$2,$3)', [
     worker.id,
     '251911222333',
@@ -126,6 +128,7 @@ test('professional location update requires authentication and validates/persist
       "INSERT INTO workers(full_name,operational_status,eligibility_status) VALUES('Other Worker','active','eligible') RETURNING id",
     )
   ).rows[0];
+  await verifyWorkerForTests(db, otherWorker.id);
   assert.equal(
     (
       await post(

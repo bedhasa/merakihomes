@@ -14,6 +14,7 @@ import {
   accuracyError,
   locationFreshness,
 } from './geo.mjs';
+import { BOOKABLE_SQL, TRUST_COLUMNS_SQL, toPublicTrust } from './worker-trust.mjs';
 
 const SHARING_DEFAULT_TTL_MS = 4 * 60 * 60 * 1000;
 const ACTIVE_ASSIGNMENT_STATUSES = ['assigned', 'confirmed', 'in_progress'];
@@ -430,7 +431,7 @@ export function registerProfessionalRoutes(app, deps) {
       }
 
       const { rows } = await pool.query(
-        `SELECT w.id, w.worker_code AS "workerCode", w.full_name AS name, w.photo_url AS "photoUrl",
+        `SELECT w.id, w.worker_code AS "workerCode", ${TRUST_COLUMNS_SQL}, w.photo_url AS "photoUrl",
               w.service_area AS "serviceArea", w.latitude, w.longitude,
               w.location_accuracy_meters AS "locationAccuracyMeters",
               w.location_updated_at AS "locationUpdatedAt",
@@ -472,6 +473,7 @@ export function registerProfessionalRoutes(app, deps) {
         WHERE w.operational_status = 'active'
           AND w.eligibility_status = 'eligible'
           AND w.is_demo = FALSE
+          AND ${BOOKABLE_SQL}
           AND ($1::text IS NULL OR ws.service_id = $1)
           AND NOT EXISTS (SELECT 1 FROM service_skill_requirements req
                            WHERE req.service_id = ws.service_id
@@ -513,7 +515,7 @@ export function registerProfessionalRoutes(app, deps) {
 
         professionals.push({
           id: row.id,
-          name: row.name,
+          ...toPublicTrust(row, res.locals.uiLocale),
           photoUrl: row.photoUrl,
           serviceArea: row.serviceArea,
           services: row.services,
@@ -575,7 +577,7 @@ export function registerProfessionalRoutes(app, deps) {
       if (!/^[0-9a-f-]{36}$/i.test(id)) return apiError(res, 404, 'Professional not found.');
 
       const { rows } = await pool.query(
-        `SELECT w.id, w.worker_code AS "workerCode", w.full_name AS name, w.photo_url AS "photoUrl",
+        `SELECT w.id, w.worker_code AS "workerCode", ${TRUST_COLUMNS_SQL}, w.photo_url AS "photoUrl",
               w.service_area AS "serviceArea", w.latitude, w.longitude,
               w.location_accuracy_meters AS "locationAccuracyMeters",
               w.location_updated_at AS "locationUpdatedAt",
@@ -590,6 +592,7 @@ export function registerProfessionalRoutes(app, deps) {
          LEFT JOIN (services s JOIN service_categories c ON c.id = s.category_id AND c.is_active = TRUE)
                 ON s.id = ws.service_id AND s.is_active = TRUE
         WHERE w.id = $1 AND w.operational_status = 'active' AND w.eligibility_status = 'eligible' AND w.is_demo = FALSE
+          AND ${BOOKABLE_SQL}
         GROUP BY w.id`,
         [id],
       );
@@ -614,7 +617,7 @@ export function registerProfessionalRoutes(app, deps) {
         professional: {
           id: row.id,
           workerCode: row.workerCode,
-          name: row.name,
+          ...toPublicTrust(row, res.locals.uiLocale),
           photoUrl: row.photoUrl,
           serviceArea: row.serviceArea,
           services: row.services,
