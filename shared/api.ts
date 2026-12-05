@@ -688,8 +688,13 @@ export type ManagementWorker = {
 export async function getManagementWorkers(): Promise<ManagementWorker[]> {
   return (await request<{ workers: ManagementWorker[] }>('/api/management/workers')).workers;
 }
+/** The detail route returns the base row only: no skills, bookable, warnings or hasProfessionalAccount. */
+export type ManagementWorkerDetail = Omit<
+  ManagementWorker,
+  'skills' | 'bookable' | 'warnings' | 'hasProfessionalAccount'
+>;
 export async function getManagementWorker(id: string): Promise<{
-  worker: ManagementWorker;
+  worker: ManagementWorkerDetail;
   services: Array<{ id: string; name: string; status: string }>;
   history: Array<{ reference: string; serviceName: string; status: string; startsAt: string | null }>;
 }> {
