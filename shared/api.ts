@@ -1,6 +1,9 @@
 import { Booking, CatalogueCategory, CatalogueService, ServicePackage, ServiceQuestion } from './types';
 import { defaultLocale, isUiLocale, type UiLocale } from './locales/config';
 import { formatDate } from './utils/formatters';
+import type { PublicTrust, WorkerLanguage } from './workers/trust';
+
+export type { PublicTrust, TrustBadges, WorkerLanguage } from './workers/trust';
 
 let apiLocale: UiLocale = defaultLocale;
 
@@ -159,7 +162,18 @@ export type EligibleWorker = {
   isDemo: boolean;
   distanceKm: number | null;
   availability: 'available' | 'busy' | 'needs_confirmation';
-};
+} & Omit<PublicTrust, 'name'>;
+/** The public profile route omits the booking-time fields (rate, distance, availability, demo flag). */
+export type PublicWorkerProfile = Omit<
+  EligibleWorker,
+  'baseRate' | 'rateCurrency' | 'isDemo' | 'distanceKm' | 'availability'
+>;
+export type PublicWorkerReview = { rating: number; comment: string; submittedAt: string };
+export async function getWorkerPublicProfile(
+  id: string,
+): Promise<{ worker: PublicWorkerProfile; reviews: PublicWorkerReview[] }> {
+  return request(`/api/workers/${encodeURIComponent(id)}/profile`);
+}
 export async function getEligibleWorkers(input: {
   serviceId: string;
   requestedStart: string;
@@ -545,6 +559,17 @@ export async function postContact(payload: {
 }): Promise<void> {
   await request('/api/contact', { method: 'POST', body: JSON.stringify(payload) });
 }
+/** What a client sees of a worker on their booking: display name and trust badges only. */
+export type BookingWorker = {
+  workerId: string;
+  name: string;
+  photoUrl: string;
+  rating: number | null;
+  reviewCount: number;
+  /** 'preferred' before assignment; otherwise the assignment status ('assigned', 'confirmed', ...). */
+  status: string;
+  trust: PublicTrust;
+};
 export type PublicBookingStatus = {
   reference: string;
   status: string;
@@ -554,6 +579,7 @@ export type PublicBookingStatus = {
   paymentStatus?: string;
   amountPaid?: number;
   remainingBalance?: number;
+  workers?: BookingWorker[];
 };
 export type PublicBookingLookup = { mode: 'reference'; booking: PublicBookingStatus };
 /** Guest lookup needs both the booking reference and the phone number used for the request. */
@@ -654,6 +680,10 @@ export type ManagementWorker = {
   phone?: string | null;
   activeAssignments?: number;
   skills: string[];
+  /** Active, eligible and fully verified: the only workers clients can be matched with. */
+  bookable: boolean;
+  /** Warning codes such as 'no_consent', 'fayda_missing', 'police_expiring'. Never Fayda data. */
+  warnings: string[];
 };
 export async function getManagementWorkers(): Promise<ManagementWorker[]> {
   return (await request<{ workers: ManagementWorker[] }>('/api/management/workers')).workers;
@@ -664,6 +694,202 @@ export async function getManagementWorker(id: string): Promise<{
   history: Array<{ reference: string; serviceName: string; status: string; startsAt: string | null }>;
 }> {
   return request(`/api/management/workers/${encodeURIComponent(id)}`);
+}
+// ---- Worker profiles (staff) ----
+export type WorkerDocumentType =
+  | 'fayda_front'
+  | 'fayda_back'
+  | 'police_clearance'
+  | 'medical_certificate'
+  | 'guarantee_letter'
+  | 'broker_agreement'
+  | 'training_certificate';
+export type WorkerDocumentStatus = 'pending' | 'approved' | 'rejected' | 'expired';
+export type WorkerDocument = {
+  id: string;
+  type: WorkerDocumentType;
+  status: WorkerDocumentStatus;
+  issuedOn: string | null;
+  expiresOn: string | null;
+  reviewReason: string;
+  reviewedAt: string | null;
+  reviewedBy: string | null;
+  originalFilename: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+};
+export type WorkHistoryEntry = {
+  id?: string;
+  role: string;
+  employer: string;
+  startedOn: string | null;
+  endedOn: string | null;
+  refereeName: string;
+  refereePhone: string;
+};
+export type Training = {
+  id?: string;
+  name: string;
+  issuer: string;
+  year: number | null;
+  /** A training_certificate document uploaded for this worker. */
+  documentId: string | null;
+};
+export type WorkerChecklist = {
+  consent: boolean;
+  faydaNumber: boolean;
+  faydaVerified: boolean;
+  policeClearance: 'valid' | 'pending' | 'expired' | 'missing';
+  policeExpiresOn: string | null;
+  adult: boolean;
+  services: boolean;
+};
+/** The editable identity and CV fields. Free-text fields are always strings ('' when empty). */
+export type WorkerProfileInput = {
+  firstName: string;
+  fathersName: string;
+  grandfathersName: string;
+  phone: string;
+  addressSubcity: string;
+  addressWoreda: string;
+  addressKebele: string;
+  addressHouseNumber: string;
+  educationLevel: string;
+  languagesOther: string;
+  emergencyName: string;
+  emergencyRelationship: string;
+  emergencyPhone: string;
+  guarantorName: string;
+  guarantorRelationship: string;
+  guarantorPhone: string;
+  guarantorAddress: string;
+  bio: string;
+  bioAm: string;
+  photoUrl: string;
+  serviceArea: string;
+  gender: 'female' | 'male' | null;
+  /** YYYY-MM-DD. Must show the worker is 18 or older. */
+  dateOfBirth: string | null;
+  yearsExperience: number | null;
+  languages: WorkerLanguage[];
+  liveArrangement: 'live_in' | 'live_out' | 'either' | null;
+  workSchedule: 'full_time' | 'part_time' | 'either' | null;
+};
+export type WorkerProfile = WorkerProfileInput & {
+  id: string;
+  workerCode: string | null;
+  fullName: string;
+  /** Only the last four digits ever leave the server, except through revealWorkerFayda. */
+  faydaLast4: string | null;
+  faydaVerifiedAt: string | null;
+  faydaVerifiedBy: string | null;
+  consentRecordedAt: string | null;
+  consentRecordedBy: string | null;
+  agreementSignedOn: string | null;
+  status: string;
+  eligibility: string;
+};
+export type WorkerProfileDetail = {
+  profile: WorkerProfile;
+  workHistory: WorkHistoryEntry[];
+  trainings: Training[];
+  documents: WorkerDocument[];
+  checklist: WorkerChecklist;
+  bookable: boolean;
+  /** Exactly what clients see for this worker. */
+  trust: PublicTrust;
+};
+const workerPath = (id: string) => `/api/management/workers/${encodeURIComponent(id)}`;
+export async function getWorkerProfile(id: string): Promise<WorkerProfileDetail> {
+  return request(`${workerPath(id)}/profile`, { cache: 'no-store' });
+}
+/** Fields left out keep their current value. */
+export async function saveWorkerProfile(id: string, input: Partial<WorkerProfileInput>): Promise<void> {
+  await request(`${workerPath(id)}/profile`, { method: 'PUT', body: JSON.stringify(input) });
+}
+export async function saveWorkerHistory(id: string, entries: WorkHistoryEntry[]): Promise<WorkHistoryEntry[]> {
+  return (
+    await request<{ workHistory: WorkHistoryEntry[] }>(`${workerPath(id)}/work-history`, {
+      method: 'PUT',
+      body: JSON.stringify({ entries }),
+    })
+  ).workHistory;
+}
+export async function saveWorkerTrainings(id: string, entries: Training[]): Promise<Training[]> {
+  return (
+    await request<{ trainings: Training[] }>(`${workerPath(id)}/trainings`, {
+      method: 'PUT',
+      body: JSON.stringify({ entries }),
+    })
+  ).trainings;
+}
+/** Takes the 12-digit FIN or 16-digit FAN. Clears any earlier verification. Returns the last four digits. */
+export async function setWorkerFayda(id: string, number: string): Promise<string> {
+  return (
+    await request<{ faydaLast4: string }>(`${workerPath(id)}/fayda`, {
+      method: 'PUT',
+      body: JSON.stringify({ number }),
+    })
+  ).faydaLast4;
+}
+export async function verifyWorkerFayda(id: string): Promise<void> {
+  await request(`${workerPath(id)}/fayda/verify`, { method: 'POST' });
+}
+/** Audited: every call is logged against the staff member. */
+export async function revealWorkerFayda(id: string): Promise<string> {
+  return (
+    await request<{ number: string }>(`${workerPath(id)}/fayda/reveal`, {
+      method: 'POST',
+      cache: 'no-store',
+    })
+  ).number;
+}
+export async function recordWorkerConsent(id: string, agreementSignedOn?: string): Promise<void> {
+  await request(`${workerPath(id)}/consent`, {
+    method: 'POST',
+    body: JSON.stringify(agreementSignedOn ? { agreementSignedOn } : {}),
+  });
+}
+export async function markWorkerBookable(id: string): Promise<void> {
+  await request(`${workerPath(id)}/make-bookable`, { method: 'POST' });
+}
+/** Sends the raw file, unmodified: documents are evidence, so they are never recompressed. */
+export async function uploadWorkerDocument(
+  id: string,
+  file: File,
+  meta: { type: WorkerDocumentType; issuedOn?: string; expiresOn?: string },
+): Promise<WorkerDocument> {
+  const headers: Record<string, string> = {
+    'Content-Type': file.type,
+    'X-Document-Type': meta.type,
+    'X-Filename': encodeURIComponent(file.name || 'document'),
+  };
+  if (meta.issuedOn) headers['X-Issued-On'] = meta.issuedOn;
+  if (meta.expiresOn) headers['X-Expires-On'] = meta.expiresOn;
+  return (
+    await request<{ document: WorkerDocument }>(`${workerPath(id)}/documents`, {
+      method: 'POST',
+      headers,
+      body: file,
+    })
+  ).document;
+}
+export async function reviewWorkerDocument(
+  id: string,
+  documentId: string,
+  input: { status: 'approved' | 'rejected'; reason?: string; issuedOn?: string | null; expiresOn?: string | null },
+): Promise<WorkerDocument> {
+  return (
+    await request<{ document: WorkerDocument }>(
+      `${workerPath(id)}/documents/${encodeURIComponent(documentId)}`,
+      { method: 'PATCH', body: JSON.stringify(input) },
+    )
+  ).document;
+}
+/** Staff sign in with a cookie session, so the plain URL opens the file in a new tab. Each view is audited. */
+export function workerDocumentFileUrl(id: string, documentId: string): string {
+  return `${workerPath(id)}/documents/${encodeURIComponent(documentId)}/file`;
 }
 export async function createManagementWorker(input: {
   name: string;
@@ -804,6 +1030,7 @@ export type CustomerBooking = {
   remainingBalance: number | string;
   paymentStatus?: CustomerPaymentStatus;
   items: CustomerBookingItem[];
+  workers?: BookingWorker[];
 };
 export async function getCustomerBookings(): Promise<CustomerBooking[]> {
   return (
