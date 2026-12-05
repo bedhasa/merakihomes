@@ -58,7 +58,8 @@ const CHECKLIST_SQL = `(w.consent_recorded_at IS NOT NULL) AS consent,
   ${POLICE_STATE_SQL} AS "policeClearance",
   to_char(${POLICE_EXPIRES_SQL},'YYYY-MM-DD') AS "policeExpiresOn",
   (w.date_of_birth IS NOT NULL AND w.date_of_birth <= (CURRENT_DATE - INTERVAL '18 years')::date) AS adult,
-  EXISTS(SELECT 1 FROM worker_services ws WHERE ws.worker_id=w.id AND ws.qualification_status='verified') AS services`;
+  EXISTS(SELECT 1 FROM worker_services ws WHERE ws.worker_id=w.id AND ws.qualification_status='verified') AS services,
+  EXISTS(SELECT 1 FROM worker_availability wa WHERE wa.worker_id=w.id) AS "workingHours"`;
 
 // Warning codes for the staff list. Deliberately codes only: no Fayda data leaves the server in a list.
 export const WORKER_WARNINGS_SQL = `array_remove(ARRAY[
@@ -66,7 +67,8 @@ export const WORKER_WARNINGS_SQL = `array_remove(ARRAY[
   CASE WHEN w.fayda_number_hash IS NULL THEN 'fayda_missing' END,
   CASE WHEN w.fayda_number_hash IS NOT NULL AND w.fayda_verified_at IS NULL THEN 'fayda_unverified' END,
   CASE ${POLICE_STATE_SQL} WHEN 'missing' THEN 'police_missing' WHEN 'pending' THEN 'police_pending' WHEN 'expired' THEN 'police_expired' END,
-  CASE WHEN ${POLICE_STATE_SQL}='valid' AND ${POLICE_EXPIRES_SQL} <= CURRENT_DATE + 30 THEN 'police_expiring' END
+  CASE WHEN ${POLICE_STATE_SQL}='valid' AND ${POLICE_EXPIRES_SQL} <= CURRENT_DATE + 30 THEN 'police_expiring' END,
+  CASE WHEN NOT EXISTS(SELECT 1 FROM worker_availability wa WHERE wa.worker_id=w.id) THEN 'no_working_hours' END
 ]::text[], NULL) AS warnings`;
 export const WORKER_BOOKABLE_LIST_SQL = `(w.operational_status='active' AND w.eligibility_status='eligible' AND ${BOOKABLE_SQL}) AS bookable`;
 

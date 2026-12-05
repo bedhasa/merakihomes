@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
-import { migrate } from './index.mjs';
+import { createApp, migrate } from './index.mjs';
 import { assertFieldKeys, decryptField, encryptField, hashField, normalizeFayda } from './field-crypto.mjs';
 import { createPrivateStorage } from './private-storage.mjs';
 
@@ -61,6 +61,44 @@ test('refuses production without keys', () => {
   });
   withEnv({ NODE_ENV: 'production', FIELD_ENCRYPTION_KEY: 'a'.repeat(64), FIELD_HASH_KEY: 'b'.repeat(64) }, () => {
     assert.doesNotThrow(() => assertFieldKeys());
+  });
+});
+
+test('a truncated GCM tag fails to decrypt', () => {
+  const [version, iv, tag, ciphertext] = encryptField('123456789012').split(':');
+  assert.equal(Buffer.from(tag, 'base64').length, 16);
+  const short = Buffer.from(tag, 'base64').subarray(0, 4).toString('base64');
+  assert.throws(() => decryptField([version, iv, short, ciphertext].join(':')), /authentication tag/i);
+  const long = Buffer.concat([Buffer.from(tag, 'base64'), Buffer.from([0])]).toString('base64');
+  assert.throws(() => decryptField([version, iv, long, ciphertext].join(':')), /authentication tag/i);
+});
+
+test('malformed field keys are rejected at startup with a clear error', () => {
+  const good = { FIELD_ENCRYPTION_KEY: 'a'.repeat(64), FIELD_HASH_KEY: 'b'.repeat(64) };
+  withEnv(good, () => assert.doesNotThrow(() => assertFieldKeys()));
+  withEnv({ ...good, FIELD_ENCRYPTION_KEY: 'not-a-key' }, () => {
+    assert.throws(() => assertFieldKeys(), /FIELD_ENCRYPTION_KEY must be 32 bytes/);
+  });
+  withEnv({ ...good, FIELD_HASH_KEY: 'abcd' }, () => {
+    assert.throws(() => assertFieldKeys(), /FIELD_HASH_KEY must be 32 bytes/);
+  });
+  withEnv({ FIELD_ENCRYPTION_KEY: undefined, FIELD_HASH_KEY: undefined, NODE_ENV: 'test' }, () => {
+    assert.doesNotThrow(() => assertFieldKeys());
+  });
+});
+
+test('createApp refuses a private upload dir that is, or sits inside, the public upload dir', () => {
+  const pool = { query: async () => ({ rows: [] }), connect: async () => ({ query: async () => ({ rows: [] }), release() {} }) };
+  const publicDir = mkdtempSync(join(tmpdir(), 'public-uploads-'));
+  const keys = { FIELD_ENCRYPTION_KEY: 'a'.repeat(64), FIELD_HASH_KEY: 'b'.repeat(64) };
+  for (const privateDir of [publicDir, join(publicDir, 'private'), join(publicDir, '..', basename(publicDir))]) {
+    withEnv({ ...keys, UPLOAD_DIR: publicDir, PRIVATE_UPLOAD_DIR: privateDir }, () => {
+      assert.throws(() => createApp({ pool, translateCatalogue: async () => null }), /PRIVATE_UPLOAD_DIR must not be/);
+    });
+  }
+  const separate = mkdtempSync(join(tmpdir(), 'private-uploads-'));
+  withEnv({ ...keys, UPLOAD_DIR: publicDir, PRIVATE_UPLOAD_DIR: separate, SESSION_SECRET: 'test-session-secret-for-foundation-guard-32!' }, () => {
+    assert.doesNotThrow(() => createApp({ pool, translateCatalogue: async () => null }));
   });
 });
 

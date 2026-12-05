@@ -189,6 +189,23 @@ export function registerWorkerDocumentRoutes(app, { pool, staffAuth, apiError, a
           to: body.status,
           expiresOn,
         });
+        // The Fayda badge rests on the card scan: once no usable front scan is left, the verification is withdrawn.
+        if (current.document_type === 'fayda_front' && body.status === 'rejected') {
+          const remaining = (
+            await client.query(
+              "SELECT 1 FROM worker_documents WHERE worker_id=$1 AND document_type='fayda_front' AND review_status<>'rejected' LIMIT 1",
+              [id],
+            )
+          ).rows[0];
+          if (!remaining) {
+            const revoked = await client.query(
+              'UPDATE workers SET fayda_verified_at=NULL,fayda_verified_by=NULL,updated_at=now() WHERE id=$1 AND fayda_verified_at IS NOT NULL',
+              [id],
+            );
+            if (revoked.rowCount)
+              await audit(client, req, 'worker.fayda_unverified', id, 'fayda_front rejected', { documentId });
+          }
+        }
         return { ok: true };
       });
       if (result.notFound) return apiError(res, 404, DOCUMENT_NOT_FOUND);

@@ -3,7 +3,7 @@ import express from 'express';
 import pg from 'pg';
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual, createHmac, createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createGeminiTranslator } from './catalogue-translate.mjs';
 import { registerProfessionalRoutes } from './professionals.mjs';
@@ -571,6 +571,8 @@ function summarizeClientWorkers(itemIds, byItem) {
   return workers;
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 async function eligibleWorkers(
   pool,
   { serviceId, requestedStart, durationMinutes, latitude, longitude, excludeBookingId = null, locale = 'en' },
@@ -637,9 +639,12 @@ export function createApp({
 } = {}) {
   assertFieldKeys();
   const app = express();
-  const storage = createPrivateStorage({
-    dir: process.env.PRIVATE_UPLOAD_DIR || resolve(here, 'private-uploads'),
-  });
+  const uploadDir = resolve(process.env.UPLOAD_DIR || resolve(here, 'uploads'));
+  const privateDir = resolve(process.env.PRIVATE_UPLOAD_DIR || resolve(here, 'private-uploads'));
+  const privateRelative = relative(uploadDir, privateDir);
+  if (privateRelative === '' || (!privateRelative.startsWith('..') && !isAbsolute(privateRelative)))
+    throw new Error('PRIVATE_UPLOAD_DIR must not be the public UPLOAD_DIR or sit inside it');
+  const storage = createPrivateStorage({ dir: privateDir });
   const notify = notifications ?? createNotificationService({ pool });
   app.locals.notifications = notify;
   app.locals.translateCatalogue = translateCatalogue;
@@ -692,7 +697,6 @@ export function createApp({
     res.locals.explicitLocale = isUiLocale(explicit) ? explicit : null;
     next();
   });
-  const uploadDir = resolve(process.env.UPLOAD_DIR || resolve(here, 'uploads'));
   mkdirSync(uploadDir, { recursive: true });
   app.use((req, res, next) => {
     const path = String(req.originalUrl || req.url || '').split('?')[0];
@@ -2800,7 +2804,6 @@ ${JSON.stringify(serviceContext)}`;
           durationMinutes: bookingDuration,
           workerSelectionMode,
           preferredWorkerId,
-          suggestedWorkerId,
         },
       });
     }),
@@ -3688,6 +3691,26 @@ ${JSON.stringify(serviceContext)}`;
         (replaceWorkerId !== undefined && typeof replaceWorkerId !== 'string')
       )
         return apiError(res, 400, 'Choose a worker and provide a reason for the proposed change.');
+      if (!UUID_PATTERN.test(workerId) || (replaceWorkerId && !UUID_PATTERN.test(replaceWorkerId)))
+        return apiError(res, 400, 'Choose a worker and provide a reason for the proposed change.');
+      // The same rule as staff assign: only a verified, active and eligible worker with a verified service can be proposed.
+      const proposable = await pool.query(
+        `SELECT 1 FROM workers w JOIN booking_items i ON i.id=$2 AND i.booking_id=$3
+          JOIN worker_services ws ON ws.worker_id=w.id AND ws.service_id=i.service_id AND ws.qualification_status='verified'
+         WHERE w.id=$1
+           AND w.operational_status='active' AND w.eligibility_status='eligible' AND ${BOOKABLE_SQL}
+           AND NOT EXISTS(SELECT 1 FROM service_skill_requirements req WHERE req.service_id=i.service_id AND req.is_mandatory
+                 AND NOT EXISTS(SELECT 1 FROM worker_skills skill WHERE skill.worker_id=w.id AND skill.skill_id=req.skill_id AND skill.verification_status='verified' AND (skill.valid_until IS NULL OR skill.valid_until>=CURRENT_DATE)))`,
+        [workerId, req.params.itemId, req.params.id],
+      );
+      if (!proposable.rowCount) {
+        const itemExists = await pool.query('SELECT 1 FROM booking_items WHERE id=$1 AND booking_id=$2', [
+          req.params.itemId,
+          req.params.id,
+        ]);
+        if (!itemExists.rowCount) return apiError(res, 404, 'Booking service item or replacement worker not found.');
+        return apiError(res, 409, NOT_BOOKABLE_MESSAGE, null, 'WORKER_NOT_BOOKABLE');
+      }
       const result = await pool.query(
         `INSERT INTO booking_change_proposals(booking_item_id,proposal_type,old_values,proposed_values,reason,created_by)
       SELECT i.id,'worker',jsonb_build_object('workerId',a.worker_id),jsonb_build_object('workerId',$3::uuid,'replaceWorkerId',$4::uuid),$5,$6

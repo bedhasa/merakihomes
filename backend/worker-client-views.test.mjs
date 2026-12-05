@@ -8,9 +8,9 @@ import { randomBytes, scryptSync } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import { createApp, migrate } from './index.mjs';
 import { verifyWorkerForTests } from './test-support/workers.mjs';
+import { WORKER_PHONE, assertNoPrivateData } from './test-support/privacy.mjs';
 
 const SERVICE_ID = 'handyman_plumbing';
-const WORKER_PHONE = '251911998877';
 const CUSTOMER_PHONE = '+251 911 333 444';
 const STAFF_EMAIL = 'client-views-admin@example.test';
 const STAFF_PASSWORD = 'StaffPassword123!';
@@ -125,12 +125,6 @@ async function fixture(t, { verified = true } = {}) {
   return { base, db, worker, customer, customerAuth, staffHeaders, book, detail, list, lookup };
 }
 
-const assertNoPrivateData = (text, label) => {
-  for (const secret of [WORKER_PHONE, 'Bekele', 'Alemu Bekele', 'Guarantor Person', 'Emergency Person', '1990-04-05']) {
-    assert.equal(text.includes(secret), false, `${label} leaked ${secret}`);
-  }
-};
-
 test('customer sees their own pick as preferred, never Meraki\'s suggestion', async (t) => {
   const { db, worker, book, detail, list } = await fixture(t);
   const picked = await book({ workerSelectionMode: 'customer_selected', preferredWorkerId: worker.id });
@@ -145,6 +139,8 @@ test('customer sees their own pick as preferred, never Meraki\'s suggestion', as
   assert.equal(shown.trust.name, 'Tigist A.');
 
   const matched = await book({ workerSelectionMode: 'meraki_matched' }, 4);
+  assert.equal('suggestedWorkerId' in matched, false, 'the submission response does not reveal the suggested worker');
+  assert.equal(JSON.stringify(matched).includes(worker.id), false);
   const stored = (await db.query('SELECT suggested_worker_id FROM bookings WHERE reference=$1', [matched.reference]))
     .rows[0];
   assert.equal(stored.suggested_worker_id, worker.id, 'Meraki stored its suggestion');
@@ -287,4 +283,56 @@ test('customer proposals and approvals show the proposed worker by display name 
   const approvals = (await approvalsRes.json()).approvals;
   assert.equal(approvals.find((a) => a.kind === 'worker').workerName, 'Tigist A.');
   assertNoPrivateData(approvalsText, 'approvals');
+});
+
+test('worker-change proposals only accept a bookable worker with a verified service', async (t) => {
+  const { base, db, worker, staffHeaders, book } = await fixture(t);
+  const booking = await book({ workerSelectionMode: 'meraki_matched' });
+  const item = (await db.query('SELECT id FROM booking_items WHERE booking_id=$1', [booking.id])).rows[0];
+  const propose = (workerId) =>
+    post(
+      base,
+      `/api/management/bookings/${booking.id}/items/${item.id}/worker-proposals`,
+      { workerId, reason: 'A better fit for this job' },
+      staffHeaders,
+    );
+  const insertWorker = async (name, { serviceStatus = 'verified' } = {}) => {
+    const row = (
+      await db.query(
+        `INSERT INTO workers(full_name,first_name,fathers_name,operational_status,eligibility_status,service_area,base_rate)
+         VALUES($1,$2,'Girma','active','eligible','Bole',400) RETURNING id`,
+        [`${name} Girma`, name],
+      )
+    ).rows[0];
+    await db.query(
+      "INSERT INTO worker_services(worker_id,service_id,qualification_status,qualification_name) VALUES($1,$2,$3,'Plumbing')",
+      [row.id, SERVICE_ID, serviceStatus],
+    );
+    return row.id;
+  };
+
+  const unverified = await insertWorker('Hana');
+  const refused = await propose(unverified);
+  assert.equal(refused.status, 409);
+  const refusedBody = await refused.json();
+  assert.equal(refusedBody.error.code, 'WORKER_NOT_BOOKABLE');
+  assert.equal(refusedBody.error.message, 'Complete the checklist before making this worker bookable.');
+
+  const noService = await insertWorker('Meron', { serviceStatus: 'pending' });
+  await verifyWorkerForTests(db, noService);
+  assert.equal((await propose(noService)).status, 409);
+
+  const suspended = await insertWorker('Selam');
+  await verifyWorkerForTests(db, suspended);
+  await db.query("UPDATE workers SET operational_status='suspended' WHERE id=$1", [suspended]);
+  assert.equal((await propose(suspended)).status, 409);
+
+  assert.equal((await propose('not-a-uuid')).status, 400);
+  assert.equal(
+    (await db.query('SELECT 1 FROM booking_change_proposals WHERE booking_item_id=$1', [item.id])).rows.length,
+    0,
+    'no proposal was stored for a refused worker',
+  );
+  const accepted = await propose(worker.id);
+  assert.equal(accepted.status, 201, await accepted.clone().text());
 });

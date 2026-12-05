@@ -385,3 +385,87 @@ test('make-bookable does not lift a suspension', async (t) => {
   await db.query("UPDATE workers SET operational_status='unavailable',eligibility_status='pending_review' WHERE id=$1", [worker.id]);
   assert.equal((await call('POST', `/workers/${worker.id}/make-bookable`)).status, 200);
 });
+
+async function makeBookableWorker({ db, call, createWorker, profileBody }) {
+  const worker = await createWorker();
+  assert.equal((await call('PUT', `/workers/${worker.id}/profile`, profileBody())).status, 200);
+  assert.equal((await call('PUT', `/workers/${worker.id}/fayda`, { number: FAYDA })).status, 200);
+  const front = await addWorkerDocument(db, worker.id, 'fayda_front', { status: 'pending' });
+  assert.equal((await call('POST', `/workers/${worker.id}/fayda/verify`)).status, 200);
+  assert.equal((await call('POST', `/workers/${worker.id}/consent`, {})).status, 200);
+  await addWorkerDocument(db, worker.id, 'police_clearance', { expiresOn: isoDate(300) });
+  await db.query("UPDATE worker_services SET qualification_status='verified' WHERE worker_id=$1", [worker.id]);
+  assert.equal((await call('POST', `/workers/${worker.id}/make-bookable`)).status, 200);
+  return { worker, front };
+}
+
+test('rejecting the only Fayda card scan revokes the verification', async (t) => {
+  const f = await fixture(t);
+  const { base, db, call } = f;
+  const { worker, front } = await makeBookableWorker(f);
+  const before = await fetch(`${base}/api/workers/${worker.id}/profile`);
+  assert.equal(before.status, 200);
+  assert.equal((await before.json()).worker.badges.faydaVerified, true);
+
+  const rejected = await call('PATCH', `/workers/${worker.id}/documents/${front}`, { status: 'rejected', reason: 'Photo is blurry' });
+  assert.equal(rejected.status, 200);
+
+  const row = (await db.query('SELECT fayda_verified_at,fayda_verified_by FROM workers WHERE id=$1', [worker.id])).rows[0];
+  assert.equal(row.fayda_verified_at, null);
+  assert.equal(row.fayda_verified_by, null);
+  const profile = await call('GET', `/workers/${worker.id}/profile`);
+  assert.equal(profile.json.checklist.faydaVerified, false);
+  assert.equal(profile.json.bookable, false);
+  assert.equal((await fetch(`${base}/api/workers/${worker.id}/profile`)).status, 404);
+  const audit = (await db.query("SELECT reason,metadata FROM audit_logs WHERE action='worker.fayda_unverified' AND entity_id=$1", [worker.id])).rows;
+  assert.equal(audit.length, 1);
+  assert.match(JSON.stringify(audit[0]), /fayda_front rejected/);
+});
+
+test('rejecting one Fayda scan keeps the verification while another valid scan remains', async (t) => {
+  const f = await fixture(t);
+  const { db, call } = f;
+  const { worker, front } = await makeBookableWorker(f);
+  await addWorkerDocument(db, worker.id, 'fayda_front', { status: 'approved' });
+  assert.equal((await call('PATCH', `/workers/${worker.id}/documents/${front}`, { status: 'rejected', reason: 'Old scan' })).status, 200);
+  const row = (await db.query('SELECT fayda_verified_at FROM workers WHERE id=$1', [worker.id])).rows[0];
+  assert.ok(row.fayda_verified_at, 'still verified');
+  const profile = await call('GET', `/workers/${worker.id}/profile`);
+  assert.equal(profile.json.bookable, true);
+  assert.equal(
+    (await db.query("SELECT 1 FROM audit_logs WHERE action='worker.fayda_unverified' AND entity_id=$1", [worker.id])).rows.length,
+    0,
+  );
+});
+
+test('workers without working hours get an informational no_working_hours warning that does not block make-bookable', async (t) => {
+  const f = await fixture(t);
+  const { db, call, createWorker } = f;
+  const { worker } = await makeBookableWorker(f);
+  const list = await call('GET', '/workers');
+  const rowFor = (id) => list.json.workers.find((w) => w.id === id);
+  assert.equal(rowFor(worker.id).bookable, true);
+  assert.deepEqual(rowFor(worker.id).warnings, [], 'a worker with hours has no warning');
+
+  await db.query('DELETE FROM worker_availability WHERE worker_id=$1', [worker.id]);
+  const without = await call('GET', '/workers');
+  assert.deepEqual(without.json.workers.find((w) => w.id === worker.id).warnings, ['no_working_hours']);
+  assert.equal(without.json.workers.find((w) => w.id === worker.id).bookable, true, 'the bookability rule is unchanged');
+  const profile = await call('GET', `/workers/${worker.id}/profile`);
+  assert.equal(profile.json.checklist.workingHours, false);
+  assert.equal(profile.json.bookable, true);
+
+  // Making a worker bookable is still possible without hours.
+  const fresh = await createWorker();
+  await db.query('DELETE FROM worker_availability WHERE worker_id=$1', [fresh.id]);
+  assert.equal((await call('PUT', `/workers/${fresh.id}/profile`, f.profileBody())).status, 200);
+  assert.equal((await call('PUT', `/workers/${fresh.id}/fayda`, { number: '210987654321' })).status, 200);
+  await addWorkerDocument(db, fresh.id, 'fayda_front');
+  assert.equal((await call('POST', `/workers/${fresh.id}/fayda/verify`)).status, 200);
+  assert.equal((await call('POST', `/workers/${fresh.id}/consent`, {})).status, 200);
+  await addWorkerDocument(db, fresh.id, 'police_clearance', { expiresOn: isoDate(300) });
+  await db.query("UPDATE worker_services SET qualification_status='verified' WHERE worker_id=$1", [fresh.id]);
+  assert.equal((await call('POST', `/workers/${fresh.id}/make-bookable`)).status, 200);
+  const after = await call('GET', '/workers');
+  assert.deepEqual(after.json.workers.find((w) => w.id === fresh.id).warnings, ['no_working_hours']);
+});
