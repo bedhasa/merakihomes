@@ -1000,6 +1000,7 @@ export type ManagementCategory = {
   display_order: number;
   is_active: boolean;
   service_count?: number;
+  visible_service_count?: number;
 };
 export type ManagementCategoryInput = {
   id: string;
@@ -1025,6 +1026,7 @@ export type ManagementService = {
   is_active: boolean;
   image?: string;
   estimated_duration_minutes?: number;
+  package_count?: number;
 };
 export type ManagementServicePackage = {
   id: string;
@@ -1226,6 +1228,15 @@ export async function saveManagementService(service: ManagementService): Promise
     },
   );
   return saved;
+}
+export async function deleteManagementService(id: string): Promise<void> {
+  await request(`/api/management/services/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+export async function deleteManagementServicePackage(serviceId: string, packageId: string): Promise<void> {
+  await request(
+    `/api/management/services/${encodeURIComponent(serviceId)}/packages/${encodeURIComponent(packageId)}`,
+    { method: 'DELETE' },
+  );
 }
 export async function getManagementServicePackages(serviceId: string): Promise<ManagementServicePackage[]> {
   return (

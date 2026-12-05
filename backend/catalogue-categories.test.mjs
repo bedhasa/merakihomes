@@ -475,3 +475,132 @@ test('services are ordered by category then service display order', async (t) =>
     ['svc_z1', 'svc_z2', 'svc_a1', 'svc_a2'],
   );
 });
+
+async function bookPackage(base, serviceId, packageId) {
+  const r = await fetch(`${base}/api/bookings`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      serviceId,
+      packageId,
+      expectedPackagePrice: 900,
+      expectedPackageCurrency: 'ETB',
+      expectedPackageDuration: 120,
+      name: 'Guest Customer',
+      phone: '+251 911 222 333',
+      neighborhood: 'Bole',
+      address: 'House 2 near road',
+      requestedStart: new Date(Date.now() + 86400000).toISOString(),
+      details: '',
+    }),
+  });
+  assert.equal(r.status, 201);
+}
+
+const packagesOf = async (base, auth, serviceId) =>
+  (await (await fetch(`${base}/api/management/services/${serviceId}/packages`, { headers: auth })).json())
+    .packages;
+
+test('a never-booked service is deleted with its packages and booking questions', async (t) => {
+  const { base, db, auth } = await fixture(t);
+  await seedCategory(base, auth);
+  await seedService(base, auth);
+  await seedPackage(base, auth, 'deep_clean');
+  const questions = await send(base, auth, 'PUT', '/api/management/services/deep_clean/questions', {
+    questions: [
+      {
+        key: 'rooms',
+        label: 'How many rooms?',
+        answerType: 'select',
+        required: true,
+        displayOrder: 0,
+        options: [
+          { value: 'one', label: 'One' },
+          { value: 'two', label: 'Two' },
+        ],
+      },
+    ],
+  });
+  assert.equal(questions.status, 200);
+  const deleted = await send(base, auth, 'DELETE', '/api/management/services/deep_clean');
+  assert.equal(deleted.status, 204);
+  assert.equal((await db.query("SELECT 1 FROM services WHERE id='deep_clean'")).rows.length, 0);
+  assert.equal((await db.query("SELECT 1 FROM service_packages WHERE service_id='deep_clean'")).rows.length, 0);
+  assert.equal(
+    (await db.query("SELECT 1 FROM service_questionnaire_versions WHERE service_id='deep_clean'")).rows.length,
+    0,
+  );
+  const again = await send(base, auth, 'DELETE', '/api/management/services/deep_clean');
+  assert.equal(again.status, 404);
+  const audit = await db.query("SELECT action FROM audit_logs WHERE entity_type='service' AND entity_id='deep_clean'");
+  assert.ok(audit.rows.some((r) => r.action === 'service.deleted'));
+});
+
+test('a booked service cannot be deleted and stays intact', async (t) => {
+  const { base, db, auth } = await fixture(t);
+  await seedCategory(base, auth);
+  await seedService(base, auth);
+  await seedPackage(base, auth, 'deep_clean');
+  const [pkg] = await packagesOf(base, auth, 'deep_clean');
+  await bookPackage(base, 'deep_clean', pkg.id);
+  const blocked = await send(base, auth, 'DELETE', '/api/management/services/deep_clean');
+  assert.equal(blocked.status, 409);
+  const { error } = await blocked.json();
+  assert.equal(error.code, 'SERVICE_HAS_BOOKINGS');
+  assert.match(error.message, /booked/);
+  assert.equal((await db.query("SELECT 1 FROM services WHERE id='deep_clean'")).rows.length, 1);
+  assert.equal((await packagesOf(base, auth, 'deep_clean')).length, 1);
+});
+
+test('a never-booked package is deleted; a booked one is kept with 409', async (t) => {
+  const { base, auth } = await fixture(t);
+  await seedCategory(base, auth);
+  await seedService(base, auth);
+  await seedPackage(base, auth, 'deep_clean', { name: 'Booked Clean' });
+  await seedPackage(base, auth, 'deep_clean', { name: 'Spare Clean' });
+  const rows = await packagesOf(base, auth, 'deep_clean');
+  const booked = rows.find((p) => p.name === 'Booked Clean');
+  const spare = rows.find((p) => p.name === 'Spare Clean');
+  await bookPackage(base, 'deep_clean', booked.id);
+  const ok = await send(base, auth, 'DELETE', `/api/management/services/deep_clean/packages/${spare.id}`);
+  assert.equal(ok.status, 204);
+  const blocked = await send(base, auth, 'DELETE', `/api/management/services/deep_clean/packages/${booked.id}`);
+  assert.equal(blocked.status, 409);
+  assert.equal((await blocked.json()).error.code, 'PACKAGE_HAS_BOOKINGS');
+  const missing = await send(base, auth, 'DELETE', `/api/management/services/deep_clean/packages/${spare.id}`);
+  assert.equal(missing.status, 404);
+  assert.deepEqual(
+    (await packagesOf(base, auth, 'deep_clean')).map((p) => p.name),
+    ['Booked Clean'],
+  );
+});
+
+test('operations role cannot delete services or packages', async (t) => {
+  const { base, auth } = await fixture(t);
+  await seedCategory(base, auth);
+  await seedService(base, auth);
+  await seedPackage(base, auth, 'deep_clean');
+  const [pkg] = await packagesOf(base, auth, 'deep_clean');
+  const ops = await loginAs(base, 'ops@example.test');
+  assert.equal((await send(base, ops, 'DELETE', '/api/management/services/deep_clean')).status, 403);
+  assert.equal(
+    (await send(base, ops, 'DELETE', `/api/management/services/deep_clean/packages/${pkg.id}`)).status,
+    403,
+  );
+});
+
+test('management lists report visible packages per service and visible services per category', async (t) => {
+  const { base, auth } = await fixture(t);
+  await seedCategory(base, auth);
+  await seedService(base, auth);
+  await seedService(base, auth, { id: 'hidden_clean', active: false });
+  await seedPackage(base, auth, 'deep_clean');
+  await seedPackage(base, auth, 'deep_clean', { name: 'Off', active: false });
+  const services = (await (await fetch(`${base}/api/management/services`, { headers: auth })).json()).services;
+  assert.equal(services.find((s) => s.id === 'deep_clean').package_count, 1);
+  assert.equal(services.find((s) => s.id === 'hidden_clean').package_count, 0);
+  const [category] = (await (await fetch(`${base}/api/management/categories`, { headers: auth })).json())
+    .categories;
+  assert.equal(category.service_count, 2);
+  assert.equal(category.visible_service_count, 1);
+});

@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Plus } from 'lucide-react';
 import {
   ApiError,
   createManagementCategory,
@@ -10,404 +11,467 @@ import {
 import { slugify } from '@shared/utils/catalogue';
 import { ConfirmDialog } from './ConfirmDialog';
 import { ImageUploadField } from './ImageUploadField';
+import {
+  AmharicPreview,
+  dangerTextButton,
+  EmptyState,
+  errorText,
+  Field,
+  inputClass,
+  ListSkeleton,
+  LoadError,
+  PageHeader,
+  plural,
+  primaryButton,
+  ReorderButtons,
+  RowMenu,
+  secondaryButton,
+  SidePanel,
+  StatusBadge,
+  textareaClass,
+  Thumb,
+  toast,
+  useUnsavedChanges,
+  WebAddressField,
+} from './catalogue/kit';
 
-const errorText = (e: unknown) => (e instanceof ApiError ? e.message : 'The API could not be reached.');
+const SLUG_PATTERN = /^[a-z][a-z0-9-]{1,79}$/;
 
-const CATEGORY_ID_PATTERN = /^[a-z][a-z0-9-]{1,79}$/;
-const ID_MESSAGE = 'Enter an ID using lowercase letters, numbers and -';
+const payloadOf = (c: ManagementCategory, overrides: Partial<{ active: boolean; displayOrder: number }> = {}) => ({
+  name: c.name,
+  description: c.description,
+  image: c.image,
+  displayOrder: c.display_order,
+  active: c.is_active,
+  ...overrides,
+});
 
-const toOrder = (value: string) => {
-  const n = Math.trunc(Number(value));
-  return Number.isFinite(n) && n >= 0 ? n : 0;
-};
+type PanelState = { mode: 'create' } | { mode: 'edit'; category: ManagementCategory } | null;
+type Confirm = { kind: 'delete' | 'hide'; category: ManagementCategory } | null;
 
-export const CategoriesWorkspace: React.FC = () => {
+export const CategoriesWorkspace: React.FC<{ navigate: (to: string) => void }> = ({ navigate }) => {
   const [rows, setRows] = useState<ManagementCategory[]>([]);
-  // Last-loaded server state. The header Active toggle saves from this, never from unsaved panel edits.
-  const [savedRows, setSavedRows] = useState<ManagementCategory[]>([]);
-  const [busy, setBusy] = useState(true);
-  const [savingId, setSavingId] = useState('');
-  // Id of the category whose edit panel has an image upload in flight (only one panel is open at a time).
-  const [uploadingId, setUploadingId] = useState('');
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [toDelete, setToDelete] = useState<ManagementCategory | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState('');
-  const load = () => {
-    setBusy(true);
-    setError('');
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [loadError, setLoadError] = useState('');
+  const [panel, setPanel] = useState<PanelState>(null);
+  const [confirm, setConfirm] = useState<Confirm>(null);
+  const [working, setWorking] = useState(false);
+  const [reordering, setReordering] = useState(false);
+
+  const load = () =>
     getManagementCategories()
       .then((list) => {
         setRows(list);
-        setSavedRows(list);
+        setStatus('ready');
       })
-      .catch((e) => setError(errorText(e)))
-      .finally(() => setBusy(false));
-  };
-  useEffect(load, []);
-  const update = (id: string, patch: Partial<ManagementCategory>) =>
-    setRows((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)));
-  const persist = async (c: ManagementCategory, active: boolean): Promise<ManagementCategory | null> => {
-    if (!c.name.trim()) {
-      setError('Enter a category name.');
-      return null;
-    }
-    if (!c.image.trim()) {
-      setError('Add a category image.');
-      return null;
-    }
-    setSavingId(c.id);
-    setError('');
-    setNotice('');
-    try {
-      const saved = await saveManagementCategory(c.id, {
-        name: c.name.trim(),
-        description: c.description,
-        image: c.image.trim(),
-        displayOrder: Math.max(0, Math.trunc(Number(c.display_order)) || 0),
-        active,
+      .catch((e) => {
+        setLoadError(errorText(e));
+        setStatus('error');
       });
-      setNotice(`${c.name} saved. Website and mobile catalogue now use this category.`);
-      return saved;
-    } catch (e) {
-      setError(errorText(e));
-      return null;
-    } finally {
-      setSavingId('');
-    }
-  };
-  // Panel Save: saves the edited draft (the Active state always comes from the header toggle).
-  const save = async (c: ManagementCategory) => {
-    const saved = await persist(c, savedRows.find((r) => r.id === c.id)?.is_active ?? c.is_active);
-    if (saved) load();
-  };
-  // Header toggle: sends only the Active change on top of the last-loaded server row.
-  const toggleActive = async (id: string, active: boolean) => {
-    const base = savedRows.find((r) => r.id === id);
-    if (!base) return;
-    const saved = await persist(base, active);
-    if (!saved) return;
-    const patch = { is_active: saved.is_active ?? active };
-    setSavedRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
-    update(id, patch);
-  };
-  const confirmDelete = async () => {
-    if (!toDelete) return;
-    setDeleting(true);
-    setDeleteError('');
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const setVisible = async (c: ManagementCategory, visible: boolean) => {
+    setWorking(true);
     try {
-      await deleteManagementCategory(toDelete.id);
-      setNotice(`${toDelete.name} deleted.`);
-      setToDelete(null);
-      load();
+      await saveManagementCategory(c.id, payloadOf(c, { active: visible }));
+      toast(visible ? `${c.name} is now visible to customers` : `${c.name} is now hidden from customers`);
+      setConfirm(null);
+      await load();
     } catch (e) {
-      setDeleteError(errorText(e));
+      toast(errorText(e), 'error');
     } finally {
-      setDeleting(false);
+      setWorking(false);
     }
   };
+
+  const requestHide = (c: ManagementCategory) => {
+    if ((c.visible_service_count ?? 0) > 0) setConfirm({ kind: 'hide', category: c });
+    else void setVisible(c, false);
+  };
+
+  const remove = async (c: ManagementCategory) => {
+    setWorking(true);
+    try {
+      await deleteManagementCategory(c.id);
+      toast(`${c.name} deleted`);
+      setConfirm(null);
+      setPanel(null);
+      await load();
+    } catch (e) {
+      toast(errorText(e), 'error');
+      setConfirm(null);
+      await load();
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  const move = async (index: number, direction: -1 | 1) => {
+    const next = [...rows];
+    const [item] = next.splice(index, 1);
+    next.splice(index + direction, 0, item);
+    const renumbered = next.map((c, i) => ({ ...c, display_order: i + 1 }));
+    const changed = renumbered.filter((c) => rows.find((r) => r.id === c.id)?.display_order !== c.display_order);
+    setRows(renumbered);
+    setReordering(true);
+    try {
+      for (const c of changed) await saveManagementCategory(c.id, payloadOf(c));
+    } catch (e) {
+      toast(errorText(e), 'error');
+      await load();
+    } finally {
+      setReordering(false);
+    }
+  };
+
+  const nextOrder = rows.reduce((max, c) => Math.max(max, c.display_order), 0) + 1;
+  const newButton = (
+    <button type="button" onClick={() => setPanel({ mode: 'create' })} className={primaryButton}>
+      <Plus size={16} aria-hidden />
+      New category
+    </button>
+  );
+
   return (
     <>
-      <div className="mb-6">
-        <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#8C6A2F]">Catalogue</p>
-        <h1 className="mt-1 text-[26px] font-bold text-[#142B4A]">Categories</h1>
-        <p className="mt-1.5 text-sm text-slate-500">
-          Group services into categories. Customers browse categories first, then pick a service inside one.
-        </p>
-      </div>
-      {error && (
-        <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">
-          {error}
-        </p>
-      )}
-      {notice && (
-        <p role="status" className="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">
-          {notice}
-        </p>
-      )}
-      <CreateCategoryForm onCreated={load} />
-      <div className="space-y-4">
-        {rows.map((c) => (
-          <article key={c.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-              <div className="flex min-w-0 items-center gap-3">
-                {c.image ? (
-                  <img src={c.image} alt="" className="h-12 w-12 rounded-xl object-cover" />
-                ) : (
-                  <span className="grid h-12 w-12 place-items-center rounded-xl bg-[#E9EFF5] text-xs font-bold text-[#142B4A]">
-                    {c.name.slice(0, 1)}
-                  </span>
-                )}
-                <div className="min-w-0">
-                  <h2 className="truncate font-bold text-[#142B4A]">{c.name}</h2>
-                  <p className="text-xs text-slate-500">
-                    {c.name_am ? c.name_am : <span className="italic">Amharic pending</span>}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    {c.service_count ?? 0} {(c.service_count ?? 0) === 1 ? 'service' : 'services'} · Order{' '}
-                    {c.display_order}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <label className="flex items-center gap-2 text-xs font-medium">
-                  <input
-                    type="checkbox"
-                    checked={c.is_active}
-                    disabled={savingId === c.id}
-                    onChange={(e) => void toggleActive(c.id, e.target.checked)}
+      <PageHeader
+        title="Categories"
+        description="Customers browse categories first, then choose a service inside one. Use the arrows to set the order they appear in."
+        action={status === 'ready' && rows.length ? newButton : undefined}
+      />
+      {status === 'loading' ? (
+        <ListSkeleton />
+      ) : status === 'error' ? (
+        <LoadError message={loadError} onRetry={() => void load()} />
+      ) : !rows.length ? (
+        <EmptyState
+          title="No categories yet"
+          body="Create your first category, such as Cleaning or Childcare. Then add services to it."
+          action={newButton}
+        />
+      ) : (
+        <div className="rounded-xl border border-slate-200 bg-white">
+          <div className="hidden grid-cols-[28px_minmax(0,1fr)_120px_230px_36px] items-center gap-3 border-b border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-500 md:grid">
+            <span />
+            <span>Category</span>
+            <span>Services</span>
+            <span>Status</span>
+            <span />
+          </div>
+          <ul className="divide-y divide-slate-100">
+            {rows.map((c, index) => {
+              const total = c.service_count ?? 0;
+              const visibleServices = c.visible_service_count ?? 0;
+              return (
+                <li
+                  key={c.id}
+                  className="grid grid-cols-[28px_minmax(0,1fr)_36px] items-center gap-3 px-4 py-3 transition hover:bg-slate-50/70 md:grid-cols-[28px_minmax(0,1fr)_120px_230px_36px]"
+                >
+                  <ReorderButtons
+                    name={c.name}
+                    canUp={index > 0}
+                    canDown={index < rows.length - 1}
+                    disabled={reordering}
+                    onMove={(d) => void move(index, d)}
                   />
-                  Active
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setOpenId(openId === c.id ? null : c.id)}
-                  className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-[#8C6A2F]"
-                >
-                  {openId === c.id ? 'Hide' : 'Edit'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDeleteError('');
-                    setToDelete(c);
-                  }}
-                  className="min-h-10 rounded-lg border border-red-200 px-3 text-xs font-semibold text-[#B42318]"
-                >
-                  Delete
-                </button>
-              </div>
-            </div>
-            {openId === c.id ? (
-              <div className="border-t border-slate-100 p-5">
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="text-xs font-medium">
-                    Category name
-                    <input
-                      value={c.name}
-                      onChange={(e) => update(c.id, { name: e.target.value })}
-                      className="mt-1 h-10 w-full rounded-lg border px-3 text-sm"
-                    />
-                  </label>
-                  <label className="text-xs font-medium">
-                    Category ID
-                    <input
-                      readOnly
-                      value={c.id}
-                      className="mt-1 h-10 w-full rounded-lg border bg-slate-50 px-3 text-sm text-slate-500"
-                    />
-                  </label>
-                  <label className="text-xs font-medium sm:col-span-2">
-                    Description
-                    <textarea
-                      rows={2}
-                      value={c.description}
-                      onChange={(e) => update(c.id, { description: e.target.value })}
-                      className="mt-1 w-full rounded-lg border p-3 text-sm"
-                    />
-                  </label>
-                  <div className="text-xs font-medium text-slate-600">
-                    Amharic name
-                    <p className="mt-1 flex h-10 items-center rounded-lg border bg-slate-50 px-3 text-sm text-slate-500">
-                      {c.name_am || 'Amharic pending'}
-                    </p>
-                  </div>
-                  <label className="text-xs font-medium">
-                    Display order
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={c.display_order}
-                      onChange={(e) => update(c.id, { display_order: toOrder(e.target.value) })}
-                      className="mt-1 h-10 w-full rounded-lg border px-3 text-sm"
-                    />
-                  </label>
-                  <div className="sm:col-span-2">
-                    <ImageUploadField
-                      label="Category image"
-                      value={c.image || ''}
-                      onChange={(image) => update(c.id, { image })}
-                      onBusyChange={(uploading) => setUploadingId(uploading ? c.id : '')}
-                    />
-                  </div>
                   <button
                     type="button"
-                    disabled={savingId === c.id || uploadingId === c.id}
-                    onClick={() => void save(c)}
-                    className="min-h-11 rounded-lg bg-[#142B4A] px-4 text-sm font-semibold text-white disabled:opacity-50 sm:col-span-2"
+                    onClick={() => setPanel({ mode: 'edit', category: c })}
+                    className="flex min-w-0 items-center gap-3 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#142B4A]/30"
                   >
-                    {savingId === c.id ? 'Saving…' : 'Save category'}
+                    <Thumb src={c.image} name={c.name} />
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold text-[#142B4A]">{c.name}</span>
+                      <span className="block truncate text-xs text-slate-500">
+                        {c.name_am || 'Amharic translation pending'}
+                      </span>
+                      <span className="mt-1 flex flex-wrap items-center gap-2 md:hidden">
+                        <StatusBadge visible={c.is_active} />
+                        <span className="text-xs text-slate-500">{plural(total, 'service')}</span>
+                      </span>
+                    </span>
                   </button>
-                </div>
-              </div>
-            ) : null}
-          </article>
-        ))}
-        {!busy && !rows.length && (
-          <p className="rounded-xl border bg-white p-8 text-center text-sm text-slate-500">
-            No categories yet. Add one above, then create services inside it.
-          </p>
-        )}
-      </div>
-      <ConfirmDialog
-        open={toDelete !== null}
-        title="Delete category?"
-        body={
-          toDelete
-            ? `Delete ${toDelete.name}? This cannot be undone. A category that still has services cannot be deleted.`
-            : ''
-        }
-        confirmLabel="Delete category"
-        danger
-        busy={deleting}
-        onCancel={() => setToDelete(null)}
-        onConfirm={() => void confirmDelete()}
-      >
-        {deleteError && (
-          <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">
-            {deleteError}
-          </p>
-        )}
-      </ConfirmDialog>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/services?category=${encodeURIComponent(c.id)}`)}
+                    className="hidden justify-self-start rounded text-sm text-slate-700 underline-offset-4 hover:text-[#142B4A] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#142B4A]/30 md:block"
+                  >
+                    {plural(total, 'service')}
+                  </button>
+                  <div className="hidden md:block">
+                    <StatusBadge visible={c.is_active} />
+                    {c.is_active && visibleServices === 0 ? (
+                      <p className="mt-1 text-xs text-amber-700">Not on website: no visible services</p>
+                    ) : null}
+                  </div>
+                  <RowMenu
+                    label={`Actions for ${c.name}`}
+                    items={[
+                      { label: 'Edit', onSelect: () => setPanel({ mode: 'edit', category: c }) },
+                      { label: 'View services', onSelect: () => navigate(`/services?category=${encodeURIComponent(c.id)}`) },
+                      c.is_active
+                        ? { label: 'Hide from customers', onSelect: () => requestHide(c) }
+                        : { label: 'Show to customers', onSelect: () => void setVisible(c, true) },
+                      { label: 'Delete', danger: true, onSelect: () => setConfirm({ kind: 'delete', category: c }) },
+                    ]}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+
+      {panel ? (
+        <CategoryPanel
+          key={panel.mode === 'edit' ? panel.category.id : 'new'}
+          category={panel.mode === 'edit' ? panel.category : null}
+          nextOrder={nextOrder}
+          onClose={() => setPanel(null)}
+          onSaved={() => {
+            setPanel(null);
+            void load();
+          }}
+          onDelete={(c) => setConfirm({ kind: 'delete', category: c })}
+        />
+      ) : null}
+
+      <CategoryConfirm
+        confirm={confirm}
+        busy={working}
+        onCancel={() => setConfirm(null)}
+        onHide={(c) => void setVisible(c, false)}
+        onDelete={(c) => void remove(c)}
+      />
     </>
   );
 };
 
-const CreateCategoryForm: React.FC<{ onCreated: () => void }> = ({ onCreated }) => {
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [id, setId] = useState('');
-  const [idTouched, setIdTouched] = useState(false);
-  const [image, setImage] = useState('');
-  const [displayOrder, setDisplayOrder] = useState('0');
-  const [active, setActive] = useState(true);
-  const [error, setError] = useState('');
+const CategoryConfirm: React.FC<{
+  confirm: Confirm;
+  busy: boolean;
+  onCancel: () => void;
+  onHide: (c: ManagementCategory) => void;
+  onDelete: (c: ManagementCategory) => void;
+}> = ({ confirm, busy, onCancel, onHide, onDelete }) => {
+  if (!confirm) return null;
+  const c = confirm.category;
+  const total = c.service_count ?? 0;
+  const visibleServices = c.visible_service_count ?? 0;
+  if (confirm.kind === 'hide')
+    return (
+      <ConfirmDialog
+        open
+        title={`Hide ${c.name}?`}
+        body={`Its ${plural(visibleServices, 'visible service')} will also be hidden from customers on the website and mobile app. You can show the category again at any time.`}
+        confirmLabel="Hide category"
+        busy={busy}
+        busyLabel="Hiding…"
+        onCancel={onCancel}
+        onConfirm={() => onHide(c)}
+      />
+    );
+  if (total > 0)
+    return (
+      <ConfirmDialog
+        open
+        title={`${c.name} can't be deleted yet`}
+        body={
+          <>
+            <p>
+              It still has {plural(total, 'service')}. Move {total === 1 ? 'it' : 'them'} to another category or
+              delete {total === 1 ? 'it' : 'them'} first.
+            </p>
+            {c.is_active ? <p className="mt-2">To take the category off the website now, hide it instead.</p> : null}
+          </>
+        }
+        confirmLabel={c.is_active ? 'Hide category' : ''}
+        busy={busy}
+        busyLabel="Hiding…"
+        onCancel={onCancel}
+        onConfirm={() => onHide(c)}
+      />
+    );
+  return (
+    <ConfirmDialog
+      open
+      title={`Delete ${c.name}?`}
+      body="This permanently removes the category. This can't be undone."
+      confirmLabel="Delete category"
+      danger
+      busy={busy}
+      busyLabel="Deleting…"
+      onCancel={onCancel}
+      onConfirm={() => onDelete(c)}
+    />
+  );
+};
+
+const CategoryPanel: React.FC<{
+  category: ManagementCategory | null;
+  nextOrder: number;
+  onClose: () => void;
+  onSaved: () => void;
+  onDelete: (c: ManagementCategory) => void;
+}> = ({ category, nextOrder, onClose, onSaved, onDelete }) => {
+  const editing = category !== null;
+  const initial = useMemo(
+    () => ({
+      name: category?.name ?? '',
+      slug: category?.id ?? '',
+      description: category?.description ?? '',
+      image: category?.image ?? '',
+    }),
+    [category],
+  );
+  const [form, setForm] = useState(initial);
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const dirty = JSON.stringify(form) !== JSON.stringify(initial);
+  const release = useUnsavedChanges(dirty);
+
+  const set = (patch: Partial<typeof form>) => {
+    setForm((f) => ({ ...f, ...patch }));
+    setErrors((prev) => {
+      const next = { ...prev };
+      Object.keys(patch).forEach((k) => delete next[k]);
+      return next;
+    });
+  };
+  const close = () => {
+    if (dirty && !window.confirm('Discard your unsaved changes?')) return;
+    onClose();
+  };
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const found: Record<string, string> = {};
+    if (!form.name.trim()) found.name = 'Enter a category name.';
+    if (!editing && !SLUG_PATTERN.test(form.slug))
+      found.slug = 'Use 2–80 lowercase letters, numbers or hyphens, starting with a letter.';
+    if (!form.description.trim()) found.description = 'Enter a short description for the category card.';
+    if (!form.image.trim()) found.image = 'Add an image. It appears on the category card.';
+    setErrors(found);
+    setFormError('');
+    if (Object.keys(found).length) return;
+    setBusy(true);
+    try {
+      const body = {
+        name: form.name.trim(),
+        description: form.description.trim(),
+        image: form.image.trim(),
+      };
+      if (editing) {
+        await saveManagementCategory(category.id, {
+          ...body,
+          displayOrder: category.display_order,
+          active: category.is_active,
+        });
+        toast('Changes saved');
+      } else {
+        await createManagementCategory({ id: form.slug, ...body, displayOrder: nextOrder, active: true });
+        toast(`${body.name} created`);
+      }
+      release();
+      onSaved();
+    } catch (err) {
+      if (err instanceof ApiError && err.fields) {
+        const mapped: Record<string, string> = {};
+        for (const [k, v] of Object.entries(err.fields)) mapped[k === 'id' ? 'slug' : k] = v;
+        setErrors(mapped);
+      }
+      setFormError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <div className="mb-5 rounded-2xl border border-slate-200 bg-white">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between px-5 py-4 text-left"
-      >
-        <span className="font-bold text-[#142B4A]">Add a category</span>
-        <span className="text-xs font-semibold text-[#8C6A2F]">{open ? 'Hide' : 'Open'}</span>
-      </button>
-      {open ? (
-        <form
-          className="border-t border-slate-100 p-5"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setError('');
-            if (!CATEGORY_ID_PATTERN.test(id)) {
-              setError(ID_MESSAGE);
-              return;
-            }
-            if (!image.trim()) {
-              setError('Add a category image.');
-              return;
-            }
-            setBusy(true);
-            try {
-              await createManagementCategory({
-                id,
-                name: name.trim(),
-                description,
-                image: image.trim(),
-                displayOrder: toOrder(displayOrder),
-                active,
-              });
-              setName('');
-              setId('');
-              setIdTouched(false);
-              setDescription('');
-              setImage('');
-              setDisplayOrder('0');
-              setActive(true);
-              setOpen(false);
-              onCreated();
-            } catch (err) {
-              setError(errorText(err));
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          {error && (
-            <p role="alert" className="mb-3 text-xs text-red-800">
-              {error}
-            </p>
-          )}
-          <div className="grid gap-3 md:grid-cols-2">
-            <label className="text-xs font-medium">
-              Category name
-              <input
-                required
-                value={name}
-                onChange={(e) => {
-                  setName(e.target.value);
-                  if (!idTouched) setId(slugify(e.target.value, '-'));
-                }}
-                className="mt-1 h-10 w-full rounded-lg border px-3 text-sm"
-              />
-            </label>
-            <label className="text-xs font-medium">
-              Category ID
-              <input
-                value={id}
-                onChange={(e) => {
-                  setIdTouched(true);
-                  setId(e.target.value);
-                }}
-                className="mt-1 h-10 w-full rounded-lg border px-3 text-sm"
-              />
-            </label>
-            <label className="text-xs font-medium md:col-span-2">
-              Description
-              <textarea
-                required
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                className="mt-1 min-h-20 w-full rounded-lg border p-3 text-sm"
-              />
-            </label>
-            <div className="md:col-span-2">
-              <ImageUploadField
-                label="Category image"
-                value={image}
-                onChange={setImage}
-                onBusyChange={setUploading}
-              />
-            </div>
-            <label className="text-xs font-medium">
-              Display order
-              <input
-                type="number"
-                min="0"
-                step="1"
-                value={displayOrder}
-                onChange={(e) => setDisplayOrder(e.target.value)}
-                className="mt-1 h-10 w-full rounded-lg border px-3 text-sm"
-              />
-            </label>
-            <label className="flex items-center gap-2 text-sm md:mt-5">
-              <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
-              Shown on website and mobile
-            </label>
-            <button
-              disabled={busy || uploading}
-              className="min-h-11 rounded-lg bg-[#142B4A] text-sm font-semibold text-white disabled:opacity-50 md:col-span-2"
-            >
-              {busy ? 'Saving…' : 'Create category'}
+    <SidePanel
+      open
+      title={editing ? 'Edit category' : 'New category'}
+      description={editing ? category.name : 'Customers see the name, description and image on the home page.'}
+      onClose={close}
+      footer={
+        <>
+          {editing ? (
+            <button type="button" onClick={() => onDelete(category)} className={`${dangerTextButton} mr-auto`}>
+              Delete category
             </button>
-          </div>
-        </form>
-      ) : null}
-    </div>
+          ) : (
+            <span className="mr-auto" />
+          )}
+          <button type="button" onClick={close} className={secondaryButton}>
+            Cancel
+          </button>
+          <button type="submit" form="category-form" disabled={busy || uploading} className={primaryButton}>
+            {busy ? 'Saving…' : editing ? 'Save changes' : 'Create category'}
+          </button>
+        </>
+      }
+    >
+      <form id="category-form" noValidate onSubmit={(e) => void submit(e)} className="space-y-5">
+        {formError ? (
+          <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">
+            {formError}
+          </p>
+        ) : null}
+        <Field label="Name" htmlFor="category-name" error={errors.name}>
+          <input
+            id="category-name"
+            value={form.name}
+            aria-invalid={Boolean(errors.name)}
+            placeholder="e.g. Cleaning"
+            onChange={(e) =>
+              set({
+                name: e.target.value,
+                ...(!editing && !slugTouched ? { slug: slugify(e.target.value, '-') } : {}),
+              })
+            }
+            className={inputClass}
+          />
+        </Field>
+        <WebAddressField
+          id="category-slug"
+          prefix="/categories/"
+          value={form.slug}
+          locked={editing}
+          error={errors.slug}
+          hint="Filled in from the name. You can change it now, but not after the category is created."
+          onChange={(v) => {
+            setSlugTouched(true);
+            set({ slug: v.toLowerCase() });
+          }}
+        />
+        <Field
+          label="Description"
+          htmlFor="category-description"
+          error={errors.description}
+          hint="One or two sentences shown on the category card."
+        >
+          <textarea
+            id="category-description"
+            rows={3}
+            value={form.description}
+            aria-invalid={Boolean(errors.description)}
+            onChange={(e) => set({ description: e.target.value })}
+            className={textareaClass}
+          />
+        </Field>
+        <ImageUploadField
+          label="Image"
+          value={form.image}
+          onChange={(image) => set({ image })}
+          onBusyChange={setUploading}
+          error={errors.image}
+          hint="Landscape photo works best. JPEG, PNG or WebP."
+        />
+        {editing ? <AmharicPreview name={category.name_am} description={category.description_am} /> : null}
+      </form>
+    </SidePanel>
   );
 };

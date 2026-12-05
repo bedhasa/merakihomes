@@ -4693,7 +4693,8 @@ ${JSON.stringify(serviceContext)}`;
     asyncRoute(async (_req, res) => {
       const { rows } = await pool.query(
         `SELECT c.id,c.name,c.name_am,c.description,c.description_am,c.image,c.display_order,c.is_active,
-                (SELECT COUNT(*)::int FROM services s WHERE s.category_id=c.id) AS service_count
+                (SELECT COUNT(*)::int FROM services s WHERE s.category_id=c.id) AS service_count,
+                (SELECT COUNT(*)::int FROM services s WHERE s.category_id=c.id AND s.is_active) AS visible_service_count
          FROM service_categories c ORDER BY c.display_order,c.name`,
       );
       res.json({ categories: rows });
@@ -4915,7 +4916,8 @@ ${JSON.stringify(serviceContext)}`;
     staffAuth('services.read'),
     asyncRoute(async (_req, res) => {
       const { rows } = await pool.query(
-        `SELECT s.id,s.name,s.name_am,s.description,s.description_am,s.pricing_type,s.base_price,s.currency,s.unit,s.estimated_duration_minutes,s.image,s.is_active,s.category_id,c.name AS category_name,s.display_order
+        `SELECT s.id,s.name,s.name_am,s.description,s.description_am,s.pricing_type,s.base_price,s.currency,s.unit,s.estimated_duration_minutes,s.image,s.is_active,s.category_id,c.name AS category_name,s.display_order,
+                (SELECT COUNT(*)::int FROM service_packages p WHERE p.service_id=s.id AND p.is_active) AS package_count
          FROM services s JOIN service_categories c ON c.id=s.category_id
          ORDER BY c.display_order,s.display_order,s.name`,
       );
@@ -5068,6 +5070,131 @@ ${JSON.stringify(serviceContext)}`;
         [req.staff.email, req.params.id, `Package ${name.trim()} updated`],
       );
       res.json({ package: { ...rows[0], base_price: Number(rows[0].base_price) } });
+    }),
+  );
+  // Deleting is only for catalogue entries that were never booked; booked ones are hidden instead so
+  // booking history keeps its service and package rows.
+  app.delete(
+    '/api/management/services/:id/packages/:packageId',
+    staffAuth('services.manage'),
+    asyncRoute(async (req, res) => {
+      const { id, packageId } = req.params;
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(packageId))
+        return apiError(res, 404, 'Package not found.');
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const pkg = (
+          await client.query('SELECT id,name FROM service_packages WHERE id=$1 AND service_id=$2 FOR UPDATE', [
+            packageId,
+            id,
+          ])
+        ).rows[0];
+        if (!pkg) {
+          await client.query('ROLLBACK');
+          return apiError(res, 404, 'Package not found.');
+        }
+        const booked = await client.query(
+          'SELECT 1 FROM bookings WHERE package_id=$1 UNION ALL SELECT 1 FROM booking_items WHERE package_id=$1 LIMIT 1',
+          [packageId],
+        );
+        if (booked.rowCount) {
+          await client.query('ROLLBACK');
+          return apiError(
+            res,
+            409,
+            'This package has been booked, so it cannot be deleted. Hide it instead.',
+            undefined,
+            'PACKAGE_HAS_BOOKINGS',
+          );
+        }
+        await client.query('DELETE FROM service_packages WHERE id=$1', [packageId]);
+        await client.query(
+          "INSERT INTO audit_logs(actor,action,entity_type,entity_id,reason) VALUES($1,'package.deleted','service_package',$2,$3)",
+          [req.staff.email, packageId, `Package ${pkg.name} deleted from ${id}`],
+        );
+        await client.query('COMMIT');
+        res.status(204).end();
+      } catch (e) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw e;
+      } finally {
+        client.release();
+      }
+    }),
+  );
+  app.delete(
+    '/api/management/services/:id',
+    staffAuth('services.manage'),
+    asyncRoute(async (req, res) => {
+      const { id } = req.params;
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const service = (await client.query('SELECT id,name FROM services WHERE id=$1 FOR UPDATE', [id])).rows[0];
+        if (!service) {
+          await client.query('ROLLBACK');
+          return apiError(res, 404, 'Service not found.');
+        }
+        const booked = await client.query(
+          'SELECT 1 FROM bookings WHERE service_id=$1 UNION ALL SELECT 1 FROM booking_items WHERE service_id=$1 LIMIT 1',
+          [id],
+        );
+        if (booked.rowCount) {
+          await client.query('ROLLBACK');
+          return apiError(
+            res,
+            409,
+            'This service has been booked, so it cannot be deleted. Hide it instead.',
+            undefined,
+            'SERVICE_HAS_BOOKINGS',
+          );
+        }
+        // Children first: every reference to services is ON DELETE RESTRICT.
+        await client.query(
+          `DELETE FROM service_question_options WHERE question_id IN (
+             SELECT q.id FROM service_questions q JOIN service_questionnaire_versions v ON v.id=q.questionnaire_version_id
+             WHERE v.service_id=$1)`,
+          [id],
+        );
+        await client.query(
+          'DELETE FROM service_questions WHERE questionnaire_version_id IN (SELECT id FROM service_questionnaire_versions WHERE service_id=$1)',
+          [id],
+        );
+        for (const table of [
+          'service_questionnaire_versions',
+          'service_pricing_rules',
+          'service_coverage_areas',
+          'service_skill_requirements',
+          'worker_services',
+          'service_packages',
+        ])
+          await client.query(`DELETE FROM ${table} WHERE service_id=$1`, [id]);
+        try {
+          await client.query('DELETE FROM services WHERE id=$1', [id]);
+        } catch (e) {
+          if (e.code !== '23503' && e.code !== '23001') throw e;
+          await client.query('ROLLBACK');
+          return apiError(
+            res,
+            409,
+            'This service is still used by other records, so it cannot be deleted. Hide it instead.',
+            undefined,
+            'SERVICE_IN_USE',
+          );
+        }
+        await client.query(
+          "INSERT INTO audit_logs(actor,action,entity_type,entity_id,reason) VALUES($1,'service.deleted','service',$2,$3)",
+          [req.staff.email, id, `Service ${service.name} deleted`],
+        );
+        await client.query('COMMIT');
+        res.status(204).end();
+      } catch (e) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw e;
+      } finally {
+        client.release();
+      }
     }),
   );
   app.patch(
