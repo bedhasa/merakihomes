@@ -72,12 +72,20 @@ export async function seedDemo(pool) {
         }
       }
     }
-    for (const item of workers) {
+    for (const [index, item] of workers.entries()) {
+      // Placeholder profile: names split from the demo name, no real identity data anywhere.
+      const [firstName, fathersName = ''] = item.name.split(/\s+/);
+      const bio = `Demo profile for local testing. Friendly, reliable and experienced in ${item.skills
+        .map(([, qualification]) => qualification.toLowerCase())
+        .join(' and ')}.`;
       const worker = (
         await client.query(
-          `INSERT INTO workers(worker_code,full_name,photo_url,operational_status,eligibility_status,service_area,latitude,longitude,base_rate,rate_currency,is_demo,rating,review_count)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'ETB',TRUE,$10,$11)
-        ON CONFLICT(worker_code) DO UPDATE SET full_name=EXCLUDED.full_name,photo_url=EXCLUDED.photo_url,service_area=EXCLUDED.service_area,base_rate=EXCLUDED.base_rate,rating=EXCLUDED.rating,review_count=EXCLUDED.review_count
+          `INSERT INTO workers(worker_code,full_name,photo_url,operational_status,eligibility_status,service_area,latitude,longitude,base_rate,rate_currency,is_demo,rating,review_count,
+            first_name,fathers_name,languages,bio,years_experience,consent_recorded_at,fayda_verified_at,fayda_last4)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'ETB',TRUE,$10,$11,$12,$13,'{am,en}',$14,$15,now(),now(),'0000')
+        ON CONFLICT(worker_code) DO UPDATE SET full_name=EXCLUDED.full_name,photo_url=EXCLUDED.photo_url,service_area=EXCLUDED.service_area,base_rate=EXCLUDED.base_rate,rating=EXCLUDED.rating,review_count=EXCLUDED.review_count,
+          first_name=EXCLUDED.first_name,fathers_name=EXCLUDED.fathers_name,languages=EXCLUDED.languages,bio=EXCLUDED.bio,years_experience=EXCLUDED.years_experience,
+          consent_recorded_at=COALESCE(workers.consent_recorded_at,EXCLUDED.consent_recorded_at),fayda_verified_at=COALESCE(workers.fayda_verified_at,EXCLUDED.fayda_verified_at),fayda_last4=COALESCE(workers.fayda_last4,EXCLUDED.fayda_last4)
         RETURNING id`,
           [
             item.code,
@@ -91,9 +99,34 @@ export async function seedDemo(pool) {
             item.rate || null,
             item.rating ?? null,
             item.reviewCount || 0,
+            firstName,
+            fathersName,
+            bio,
+            2 + (index % 7),
           ],
         )
       ).rows[0];
+      // Synthetic police clearance so demo workers pass the bookability rule. The storage key has no file on disk,
+      // so it cannot be downloaded; the demo worker is the recorded uploader and reviewed_by stays NULL, so no staff user is invented.
+      const clearance = (
+        await client.query(
+          `INSERT INTO file_attachments(storage_key,original_filename,mime_type,size_bytes,uploaded_by_worker,visibility)
+          VALUES($1,'police-clearance-demo.pdf','application/pdf',1,$2,'private')
+          ON CONFLICT(storage_key) DO UPDATE SET storage_key=EXCLUDED.storage_key RETURNING id`,
+          [`demo-${item.code}.pdf`, worker.id],
+        )
+      ).rows[0];
+      await client.query(
+        `INSERT INTO worker_documents(worker_id,file_id,document_type,review_status,reviewed_at,issued_on,expires_at)
+        SELECT $1,$2,'police_clearance','approved',now(),CURRENT_DATE,CURRENT_DATE+365
+        WHERE NOT EXISTS(SELECT 1 FROM worker_documents WHERE worker_id=$1 AND document_type='police_clearance' AND file_id=$2)`,
+        [worker.id, clearance.id],
+      );
+      await client.query(
+        `UPDATE worker_documents SET review_status='approved',expires_at=GREATEST(expires_at,CURRENT_DATE+365)
+        WHERE worker_id=$1 AND file_id=$2 AND document_type='police_clearance'`,
+        [worker.id, clearance.id],
+      );
       for (const [serviceId, qualification] of item.skills) {
         const pending = item.reviewSkill === serviceId || item.pending;
         await client.query(
