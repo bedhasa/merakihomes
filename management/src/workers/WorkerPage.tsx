@@ -20,9 +20,12 @@ import {
   toast,
 } from '../catalogue/kit';
 import { BookingsTab } from './BookingsTab';
+import { DocumentsTab } from './DocumentsTab';
+import { GuarantorTab } from './GuarantorTab';
 import { IdentityTab } from './IdentityTab';
 import { ProfileTab } from './ProfileTab';
 import { WorkerStatusBadge } from './WorkerStatusBadge';
+import { WorkHistoryTab } from './WorkHistoryTab';
 import { daysUntil, formatDate, workerStateOf } from './workerLabels';
 
 type Tab = 'profile' | 'identity' | 'guarantor' | 'history' | 'documents' | 'bookings';
@@ -57,10 +60,6 @@ function checklistItems(c: WorkerChecklist): ChecklistItem[] {
     { key: 'services', label: 'Verified service', done: c.services, tab: 'profile' },
   ];
 }
-
-const ComingNext: React.FC<{ title: string }> = ({ title }) => (
-  <EmptyState title={title} body="Coming in the next step." />
-);
 
 export const WorkerPage: React.FC<{ workerId: string; navigate: (to: string) => void }> = ({ workerId, navigate }) => {
   const [detail, setDetail] = useState<WorkerProfileDetail | null>(null);
@@ -195,7 +194,7 @@ export const WorkerPage: React.FC<{ workerId: string; navigate: (to: string) => 
           onClick={() => void makeBookable()}
           className={primaryButton}
         >
-          {making ? 'Working…' : detail.bookable ? 'Bookable' : 'Make bookable'}
+          {making ? 'Workingâ€¦' : detail.bookable ? 'Bookable' : 'Make bookable'}
         </button>
       </div>
 
@@ -274,13 +273,18 @@ export const WorkerPage: React.FC<{ workerId: string; navigate: (to: string) => 
         <IdentityTab workerId={workerId} detail={detail} signInPhone={mgmt.worker.phone ?? null} onChanged={() => refresh()} />
       </div>
       <div role="tabpanel" id="worker-panel-guarantor" aria-labelledby="worker-tab-guarantor" hidden={tab !== 'guarantor'}>
-        <ComingNext title="Guarantor" />
+        <GuarantorTab
+          workerId={workerId}
+          detail={detail}
+          onOpenDocuments={() => selectTab('documents')}
+          onChanged={() => refresh()}
+        />
       </div>
       <div role="tabpanel" id="worker-panel-history" aria-labelledby="worker-tab-history" hidden={tab !== 'history'}>
-        <ComingNext title="Work history" />
+        <WorkHistoryTab workerId={workerId} detail={detail} onChanged={() => refresh()} />
       </div>
       <div role="tabpanel" id="worker-panel-documents" aria-labelledby="worker-tab-documents" hidden={tab !== 'documents'}>
-        <ComingNext title="Documents" />
+        <DocumentsTab workerId={workerId} detail={detail} onChanged={() => refresh()} />
       </div>
       <div role="tabpanel" id="worker-panel-bookings" aria-labelledby="worker-tab-bookings" hidden={tab !== 'bookings'}>
         <BookingsTab history={mgmt.history} worker={mgmt.worker} />

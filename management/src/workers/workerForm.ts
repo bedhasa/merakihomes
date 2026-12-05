@@ -239,3 +239,36 @@ export const profilePayload = (f: ProfileForm): Partial<WorkerProfileInput> => (
   photoUrl: f.photoUrl.trim(),
   serviceArea: f.serviceArea.trim(),
 });
+
+/* ---------- Guarantor ---------- */
+
+export type GuarantorForm = {
+  guarantorName: string;
+  guarantorRelationship: string;
+  guarantorPhone: string;
+  guarantorAddress: string;
+};
+
+export const guarantorFormOf = (p: WorkerProfile): GuarantorForm => ({
+  guarantorName: p.guarantorName,
+  guarantorRelationship: p.guarantorRelationship,
+  guarantorPhone: p.guarantorPhone,
+  guarantorAddress: p.guarantorAddress,
+});
+
+export const guarantorPayload = (f: GuarantorForm): Partial<WorkerProfileInput> => ({
+  guarantorName: f.guarantorName.trim(),
+  guarantorRelationship: f.guarantorRelationship.trim(),
+  guarantorPhone: f.guarantorPhone.trim(),
+  guarantorAddress: f.guarantorAddress.trim(),
+});
+
+export function validateGuarantor(f: GuarantorForm): Record<string, string> {
+  const errors: Record<string, string> = {};
+  if (f.guarantorName.trim().length > 120) errors.guarantorName = 'Use 120 characters or fewer.';
+  if (f.guarantorRelationship.trim().length > 60) errors.guarantorRelationship = 'Use 60 characters or fewer.';
+  if (f.guarantorAddress.trim().length > 200) errors.guarantorAddress = 'Use 200 characters or fewer.';
+  if (f.guarantorPhone.trim() && !PHONE_PATTERN.test(f.guarantorPhone.trim()))
+    errors.guarantorPhone = 'Enter a valid phone number.';
+  return errors;
+}

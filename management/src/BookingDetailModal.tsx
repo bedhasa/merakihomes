@@ -430,6 +430,13 @@ const AssignTab: React.FC<{
       .catch((e) => setError(errorText(e)));
   }, []);
   const item = items.find((i) => i.id === itemId);
+  // Only workers who are fully checked (bookable) can be assigned, and they must offer this service.
+  const candidates = workers.filter((w) => w.bookable && (!item || w.skills.includes(item.serviceName)));
+  // What the customer picked on the website. Meraki's own suggested_worker_id is never shown as their choice.
+  const chosenId = item?.workerSelectionMode === 'customer_selected' ? item.preferredWorkerId : null;
+  const chosenWorker = chosenId ? workers.find((w) => w.id === chosenId) : undefined;
+  const chosenSelectable = Boolean(chosenWorker && candidates.some((w) => w.id === chosenWorker.id));
+  const others = candidates.filter((w) => w.id !== chosenId);
   const approved = proposals.filter(
     (p) => p.itemId === itemId && p.status === 'accepted' && p.proposedValues.replaceWorkerId,
   );
@@ -449,6 +456,20 @@ const AssignTab: React.FC<{
         <p role="status" className="mt-2 text-xs text-emerald-800">
           {notice}
         </p>
+      ) : null}
+      {chosenId ? (
+        <div
+          data-testid="customer-choice"
+          className={`mt-3 rounded-lg p-3 text-xs ${chosenSelectable ? 'bg-emerald-50 text-emerald-900' : 'bg-amber-50 text-amber-900'}`}
+        >
+          <p className="font-semibold">Customer&apos;s choice</p>
+          <p className="mt-0.5">
+            {chosenWorker ? chosenWorker.name : 'The worker the customer picked'}
+            {chosenSelectable
+              ? ' is bookable. Choose them below to honour the request.'
+              : ' cannot be assigned right now: they are not bookable for this service. Pick another professional, and tell the customer.'}
+          </p>
+        </div>
       ) : null}
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <label className="text-xs font-medium">
@@ -477,13 +498,16 @@ const AssignTab: React.FC<{
             className="mt-1 h-10 w-full rounded-lg border px-2 text-sm"
           >
             <option value="">Choose</option>
-            {workers
-              .filter((w) => !item || w.skills.includes(item.serviceName))
-              .map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} · {w.serviceArea || 'area not set'}
-                </option>
-              ))}
+            {chosenWorker && chosenSelectable ? (
+              <option value={chosenWorker.id}>
+                Customer&apos;s choice: {chosenWorker.name} · {chosenWorker.serviceArea || 'area not set'}
+              </option>
+            ) : null}
+            {others.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.name} · {w.serviceArea || 'area not set'}
+              </option>
+            ))}
           </select>
         </label>
         <label className="text-xs font-medium sm:col-span-2">
