@@ -22,6 +22,7 @@ import {
   Layers,
 } from 'lucide-react';
 import { WorkersWorkspace } from './WorkersWorkspace';
+import { WorkerPage } from './workers/WorkerPage';
 import { CustomersWorkspace } from './CustomersWorkspace';
 import { PromotionsWorkspace } from './PromotionsWorkspace';
 import { CategoriesWorkspace } from './CategoriesWorkspace';
@@ -170,7 +171,7 @@ export const ManagementApp: React.FC = () => {
       </div>
     );
   if (!staff) return <StaffLogin error={loginError} onSubmit={onLogin} />;
-  const selected = path === '/' ? '/dashboard' : path.startsWith('/services/') ? '/services' : path;
+  const selected = path === '/' ? '/dashboard' : path.startsWith('/services/') ? '/services' : path.startsWith('/workers/') ? '/workers' : path;
   return (
     <div className="min-h-screen bg-[#F5F6F8] text-slate-700 md:flex">
       <aside
@@ -270,7 +271,13 @@ export const ManagementApp: React.FC = () => {
           ) : path === '/contact-submissions' ? (
             <ContactsPage />
           ) : path === '/workers' ? (
-            <WorkersWorkspace />
+            <WorkersWorkspace navigate={navigate} />
+          ) : path.startsWith('/workers/') ? (
+            <WorkerPage
+              key={path}
+              workerId={decodeURIComponent(path.slice('/workers/'.length))}
+              navigate={navigate}
+            />
           ) : path === '/payments' ? (
             <PaymentsPage />
           ) : path === '/admins' ? (

@@ -905,8 +905,13 @@ export async function createManagementWorker(input: {
   status: string;
   eligibility: string;
   serviceIds: string[];
-}): Promise<void> {
-  await request('/api/management/workers', { method: 'POST', body: JSON.stringify(input) });
+}): Promise<string> {
+  return (
+    await request<{ worker: { id: string } }>('/api/management/workers', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    })
+  ).worker.id;
 }
 export async function saveManagementWorker(
   id: string,
