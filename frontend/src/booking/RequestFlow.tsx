@@ -30,6 +30,7 @@ import { ServicePackageSelector } from './ServicePackageSelector';
 import { DemoPaymentStep, DemoReceipt } from './DemoPaymentStep';
 import { DemoPaymentReceipt } from '@shared/api';
 import { BookingProgressBar } from './BookingProgressBar';
+import { WorkerChoiceCard } from './WorkerChoiceCard';
 import { useApiErrorMessage } from './useApiErrorMessage';
 import { translateDynamic } from './translateDynamic';
 import { useFormatters } from '../i18n/useFormatters';
@@ -68,7 +69,7 @@ export const RequestFlow: React.FC<Props> = ({
   const t = useTranslations('booking'),
     errorMessage = useApiErrorMessage();
   const router = useRouter();
-  const { formatFromPrice, formatMoney, formatDate, formatDateTime, formatNumber } = useFormatters();
+  const { formatFromPrice, formatMoney, formatDate, formatDateTime } = useFormatters();
   const areaLabel = (area: string) => translateDynamic(t, `areas.${areaKeys[area]}`, area);
   const [step, setStep] = useState(1),
     [serviceId, setServiceId] = useState(presetServiceId ?? ''),
@@ -353,12 +354,6 @@ export const RequestFlow: React.FC<Props> = ({
   const answerLines = questions
     .filter((q) => isAnswerableQuestion(q) && answers[q.key]?.trim())
     .map((q) => `${q.label}: ${answerDisplay(q, answers[q.key])}`);
-  const workerAvailability = (availability: EligibleWorker['availability']) =>
-    availability === 'available'
-      ? t('worker.available')
-      : availability === 'busy'
-        ? t('worker.busy')
-        : t('worker.needsConfirmation');
   return (
     <div
       id="customer-request"
@@ -620,67 +615,18 @@ export const RequestFlow: React.FC<Props> = ({
                       <>
                         <div className="space-y-3">
                           {workers.map((worker) => (
-                            <div
+                            <WorkerChoiceCard
                               key={worker.id}
-                              className={`rounded-2xl border transition hover:shadow-sm ${workerSelectionMode === 'customer_selected' && preferredWorkerId === worker.id ? 'border-[#D4A853] bg-[#D4A853]/10' : 'border-slate-200 bg-white'}`}
-                            >
-                              <button
-                                type="button"
-                                disabled={worker.availability !== 'available'}
-                                aria-pressed={
-                                  workerSelectionMode === 'customer_selected' &&
-                                  preferredWorkerId === worker.id
-                                }
-                                onClick={() => {
-                                  setWorkerSelectionMode('customer_selected');
-                                  setPreferredWorkerId(worker.id);
-                                }}
-                                className="w-full rounded-2xl p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70"
-                              >
-                                <span className="flex flex-wrap items-center justify-between gap-2">
-                                  <strong className="text-sm text-[#102A43]">
-                                    {worker.name}
-                                    {worker.isDemo ? ` · ${t('worker.demo')}` : ''}
-                                  </strong>
-                                  <span
-                                    className={`text-xs font-semibold ${worker.availability === 'available' ? 'text-emerald-800' : worker.availability === 'busy' ? 'text-red-700' : 'text-amber-800'}`}
-                                  >
-                                    {workerAvailability(worker.availability)}
-                                  </span>
-                                </span>
-                              </button>
-                              <details className="px-4 pb-3 text-xs text-slate-500">
-                                <summary className="cursor-pointer font-medium text-[#8C6A2F]">
-                                  {t('worker.details')}
-                                </summary>
-                                <span className="mt-2 block leading-5">
-                                  {[
-                                    worker.skills.join(', '),
-                                    worker.serviceArea,
-                                    worker.distanceKm === null
-                                      ? t('worker.distanceUnavailable')
-                                      : t('worker.distanceKm', {
-                                          km: formatNumber(worker.distanceKm, { maximumFractionDigits: 1 }),
-                                        }),
-                                    worker.baseRate === null
-                                      ? t('worker.rateNotConfigured')
-                                      : t('worker.rate', {
-                                          amount: formatNumber(worker.baseRate),
-                                          currency: worker.rateCurrency,
-                                        }),
-                                    worker.rating === null
-                                      ? t('worker.noReviews')
-                                      : t('worker.rating', {
-                                          rating: worker.rating,
-                                          count: formatNumber(worker.reviewCount),
-                                        }),
-                                  ].join(' · ')}
-                                </span>
-                              </details>
-                            </div>
+                              worker={worker}
+                              selected={workerSelectionMode === 'customer_selected' && preferredWorkerId === worker.id}
+                              onSelect={() => {
+                                setWorkerSelectionMode('customer_selected');
+                                setPreferredWorkerId(worker.id);
+                              }}
+                            />
                           ))}
                           {workers.length === 0 && (
-                            <p className="text-sm text-slate-500">{t('worker.none')}</p>
+                            <p className="rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-600">{t('worker.noWorkersCopy')}</p>
                           )}
                         </div>
                       </>

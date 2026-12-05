@@ -84,6 +84,35 @@ Category, service and package names and descriptions are not in the locale catal
 | `auth.account.nameRequired` | Add your first and last name under Edit profile before paying. | ከመክፈልዎ በፊት በ«መገለጫ አስተካክል» ስምዎን እና የአባትዎን ስም ያስገቡ። |
 | `auth.account.checkoutUnknown` | We could not confirm whether checkout started. Refresh status before trying again. | ክፍያው መጀመሩን ማረጋገጥ አልቻልንም። እንደገና ከመሞከርዎ በፊት ሁኔታን ያድሱ። |
 | `auth.account.checkoutError` | Could not start checkout. Try again. | ክፍያ መጀመር አልተቻለም። እንደገና ይሞክሩ። |
+| `booking.worker.badgeFayda` | Fayda ID verified | የፋይዳ መታወቂያ ተረጋግጧል |
+| `booking.worker.badgePolice` | Police clearance checked | የፖሊስ ማረጋገጫ ተጣርቷል |
+| `booking.worker.badgeGuarantor` | Guarantor on file | ዋስ ተመዝግቧል |
+| `booking.worker.badgeMedical` | Medical certificate | የሕክምና ምስክር ወረቀት |
+| `booking.worker.years` | {count, plural, one {# year} other {# years}} experience | {count, plural, one {# ዓመት} other {# ዓመታት}} ልምድ |
+| `booking.worker.languages.am` | Amharic | አማርኛ |
+| `booking.worker.languages.om` | Afaan Oromo | ኦሮምኛ |
+| `booking.worker.languages.ti` | Tigrinya | ትግርኛ |
+| `booking.worker.languages.en` | English | እንግሊዝኛ |
+| `booking.worker.jobs` | {count, plural, one {# job} other {# jobs}} completed | {count, plural, one {# ሥራ} other {# ሥራዎች}} ተጠናቅቀዋል |
+| `booking.worker.memberSince` | Member since {date} | ከ{date} ጀምሮ አባል |
+| `booking.worker.viewProfile` | View profile | መገለጫ ይመልከቱ |
+| `booking.worker.choose` | Choose {name} | {name} ይምረጡ |
+| `booking.worker.chosen` | Chosen | ተመርጧል |
+| `booking.worker.reviewsTitle` | Recent reviews | የቅርብ ጊዜ ግምገማዎች |
+| `booking.worker.arrangement.live_in` | Live-in | ቤት ውስጥ የሚኖር |
+| `booking.worker.arrangement.live_out` | Live-out | ከቤት ውጭ የሚኖር |
+| `booking.worker.arrangement.either` | Live-in or live-out | ቤት ውስጥ ወይም ከቤት ውጭ |
+| `booking.worker.schedule.full_time` | Full-time | ሙሉ ጊዜ |
+| `booking.worker.schedule.part_time` | Part-time | ከፊል ጊዜ |
+| `booking.worker.schedule.either` | Full-time or part-time | ሙሉ ወይም ከፊል ጊዜ |
+| `booking.worker.requested` | Requested, not yet confirmed | ተጠይቋል፣ ገና አልተረጋገጠም |
+| `booking.worker.assignedSoon` | We'll show you who's coming once a professional is assigned. | ባለሙያ ሲመደብ የሚመጣው ማን እንደሆነ እናሳይዎታለን። |
+| `booking.worker.whoIsComing` | Who's coming | የሚመጣው ማን ነው |
+| `booking.worker.noWorkersCopy` | No professional is free at that time. You can still send the request — we'll assign someone and show you who's coming before the visit. | በዚያ ሰዓት ነፃ የሆነ ባለሙያ የለም። ጥያቄዎን አሁንም መላክ ይችላሉ፤ ሰው መድበን ከጉብኝቱ በፊት የሚመጣው ማን እንደሆነ እናሳይዎታለን። |
+| `booking.worker.profileLoading` | Loading profile… | መገለጫ በመጫን ላይ… |
+| `booking.worker.profileError` | This profile could not be loaded. Please try again. | ይህን መገለጫ መጫን አልተቻለም። እባክዎ እንደገና ይሞክሩ። |
+| `booking.worker.profileClose` | Close profile | መገለጫውን ዝጋ |
+| `booking.worker.profileServices` | Services | አገልግሎቶች |
 
 ## Batch 5 drafts (2026-11-27)
 

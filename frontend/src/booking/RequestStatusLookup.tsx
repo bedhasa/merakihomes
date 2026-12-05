@@ -4,6 +4,7 @@ import { ApiError, lookupBooking, PublicBookingStatus } from '@shared/api';
 import { useApiErrorMessage } from './useApiErrorMessage';
 import { translateDynamic } from './translateDynamic';
 import { useFormatters } from '../i18n/useFormatters';
+import { isActiveBooking, WhoIsComing } from './WhoIsComing';
 
 const LookupRow: React.FC<{ booking: PublicBookingStatus }> = ({ booking }) => {
   const t = useTranslations('booking');
@@ -34,6 +35,11 @@ const LookupRow: React.FC<{ booking: PublicBookingStatus }> = ({ booking }) => {
       )}
       {booking.status === 'pending' && (
         <p className="mt-3 text-sm text-slate-600">{t('track.pendingNote')}</p>
+      )}
+      {(isActiveBooking(booking.status) || (booking.workers?.length ?? 0) > 0) && (
+        <div className="mt-4 border-t border-slate-200 pt-4">
+          <WhoIsComing workers={booking.workers} status={booking.status} />
+        </div>
       )}
     </article>
   );

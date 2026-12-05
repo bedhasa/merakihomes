@@ -266,7 +266,42 @@
       "rate": "{amount} {currency}",
       "noReviews": "የተረጋገጡ ግምገማዎች የሉም",
       "rating": "{rating} ({count} ግምገማዎች)",
-      "none": "ብቁ የሆነ ሠራተኛ አይገኝም።"
+      "none": "ብቁ የሆነ ሠራተኛ አይገኝም።",
+      "badgeFayda": "የፋይዳ መታወቂያ ተረጋግጧል",
+      "badgePolice": "የፖሊስ ማረጋገጫ ተጣርቷል",
+      "badgeGuarantor": "ዋስ ተመዝግቧል",
+      "badgeMedical": "የሕክምና ምስክር ወረቀት",
+      "years": "{count, plural, one {# ዓመት} other {# ዓመታት}} ልምድ",
+      "languages": {
+        "am": "አማርኛ",
+        "om": "ኦሮምኛ",
+        "ti": "ትግርኛ",
+        "en": "እንግሊዝኛ"
+      },
+      "jobs": "{count, plural, one {# ሥራ} other {# ሥራዎች}} ተጠናቅቀዋል",
+      "memberSince": "ከ{date} ጀምሮ አባል",
+      "viewProfile": "መገለጫ ይመልከቱ",
+      "choose": "{name} ይምረጡ",
+      "chosen": "ተመርጧል",
+      "reviewsTitle": "የቅርብ ጊዜ ግምገማዎች",
+      "arrangement": {
+        "live_in": "ቤት ውስጥ የሚኖር",
+        "live_out": "ከቤት ውጭ የሚኖር",
+        "either": "ቤት ውስጥ ወይም ከቤት ውጭ"
+      },
+      "schedule": {
+        "full_time": "ሙሉ ጊዜ",
+        "part_time": "ከፊል ጊዜ",
+        "either": "ሙሉ ወይም ከፊል ጊዜ"
+      },
+      "requested": "ተጠይቋል፣ ገና አልተረጋገጠም",
+      "assignedSoon": "ባለሙያ ሲመደብ የሚመጣው ማን እንደሆነ እናሳይዎታለን።",
+      "whoIsComing": "የሚመጣው ማን ነው",
+      "noWorkersCopy": "በዚያ ሰዓት ነፃ የሆነ ባለሙያ የለም። ጥያቄዎን አሁንም መላክ ይችላሉ፤ ሰው መድበን ከጉብኝቱ በፊት የሚመጣው ማን እንደሆነ እናሳይዎታለን።",
+      "profileLoading": "መገለጫ በመጫን ላይ…",
+      "profileError": "ይህን መገለጫ መጫን አልተቻለም። እባክዎ እንደገና ይሞክሩ።",
+      "profileClose": "መገለጫውን ዝጋ",
+      "profileServices": "አገልግሎቶች"
     },
     "summary": {
       "ariaLabel": "የቦታ ማስያዝ ማጠቃለያ",

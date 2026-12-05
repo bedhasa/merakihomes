@@ -266,7 +266,42 @@
       "rate": "{amount} {currency}",
       "noReviews": "no verified reviews",
       "rating": "{rating} ({count} reviews)",
-      "none": "No eligible worker available."
+      "none": "No eligible worker available.",
+      "badgeFayda": "Fayda ID verified",
+      "badgePolice": "Police clearance checked",
+      "badgeGuarantor": "Guarantor on file",
+      "badgeMedical": "Medical certificate",
+      "years": "{count, plural, one {# year} other {# years}} experience",
+      "languages": {
+        "am": "Amharic",
+        "om": "Afaan Oromo",
+        "ti": "Tigrinya",
+        "en": "English"
+      },
+      "jobs": "{count, plural, one {# job} other {# jobs}} completed",
+      "memberSince": "Member since {date}",
+      "viewProfile": "View profile",
+      "choose": "Choose {name}",
+      "chosen": "Chosen",
+      "reviewsTitle": "Recent reviews",
+      "arrangement": {
+        "live_in": "Live-in",
+        "live_out": "Live-out",
+        "either": "Live-in or live-out"
+      },
+      "schedule": {
+        "full_time": "Full-time",
+        "part_time": "Part-time",
+        "either": "Full-time or part-time"
+      },
+      "requested": "Requested, not yet confirmed",
+      "assignedSoon": "We'll show you who's coming once a professional is assigned.",
+      "whoIsComing": "Who's coming",
+      "noWorkersCopy": "No professional is free at that time. You can still send the request — we'll assign someone and show you who's coming before the visit.",
+      "profileLoading": "Loading profile…",
+      "profileError": "This profile could not be loaded. Please try again.",
+      "profileClose": "Close profile",
+      "profileServices": "Services"
     },
     "summary": {
       "ariaLabel": "Booking summary",
