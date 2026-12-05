@@ -3927,12 +3927,17 @@ ${JSON.stringify(serviceContext)}`;
     asyncRoute(async (req, res) => {
       const proposals = (
         await pool.query(
-          `SELECT p.id,p.booking_item_id AS "itemId",b.reference AS "bookingReference",i.service_name_snapshot AS "serviceName",w.full_name AS "proposedWorkerName",p.proposal_type AS type,p.old_values AS "oldValues",p.proposed_values AS "proposedValues",p.reason,p.created_at AS "createdAt"
+          `SELECT p.id,p.booking_item_id AS "itemId",b.reference AS "bookingReference",i.service_name_snapshot AS "serviceName",w.first_name AS "workerFirstName",w.fathers_name AS "workerFathersName",w.full_name AS "workerFullName",p.proposal_type AS type,p.old_values AS "oldValues",p.proposed_values AS "proposedValues",p.reason,p.created_at AS "createdAt"
       FROM booking_change_proposals p JOIN booking_items i ON i.id=p.booking_item_id JOIN bookings b ON b.id=i.booking_id LEFT JOIN workers w ON w.id=(p.proposed_values->>'workerId')::uuid
       WHERE b.customer_id=$1 AND p.proposal_status='pending' ORDER BY p.created_at DESC`,
           [req.customer.id],
         )
-      ).rows;
+      ).rows.map(({ workerFirstName, workerFathersName, workerFullName, ...row }) => ({
+        ...row,
+        proposedWorkerName: workerFullName
+          ? displayName({ firstName: workerFirstName, fathersName: workerFathersName, fullName: workerFullName })
+          : null,
+      }));
       res.json({ proposals });
     }),
   );

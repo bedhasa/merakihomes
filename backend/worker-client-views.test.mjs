@@ -260,3 +260,31 @@ test('worker-assigned notification uses the display name', async (t) => {
     assert.equal(JSON.stringify(row).includes('Bekele'), false);
   }
 });
+
+test('customer proposals and approvals show the proposed worker by display name only', async (t) => {
+  const { base, db, worker, customerAuth, staffHeaders, book } = await fixture(t);
+  const booking = await book({ workerSelectionMode: 'meraki_matched' });
+  const item = (await db.query('SELECT id FROM booking_items WHERE booking_id=$1', [booking.id])).rows[0];
+  const proposed = await post(
+    base,
+    `/api/management/bookings/${booking.id}/items/${item.id}/worker-proposals`,
+    { workerId: worker.id, reason: 'A better fit for this job' },
+    staffHeaders,
+  );
+  assert.equal(proposed.status, 201, await proposed.clone().text());
+
+  const proposalsRes = await fetch(`${base}/api/customers/me/booking-proposals`, { headers: customerAuth });
+  assert.equal(proposalsRes.status, 200);
+  const proposalsText = await proposalsRes.clone().text();
+  const proposals = (await proposalsRes.json()).proposals;
+  assert.equal(proposals.length, 1);
+  assert.equal(proposals[0].proposedWorkerName, 'Tigist A.');
+  assertNoPrivateData(proposalsText, 'booking-proposals');
+
+  const approvalsRes = await fetch(`${base}/api/customers/me/approvals`, { headers: customerAuth });
+  assert.equal(approvalsRes.status, 200);
+  const approvalsText = await approvalsRes.clone().text();
+  const approvals = (await approvalsRes.json()).approvals;
+  assert.equal(approvals.find((a) => a.kind === 'worker').workerName, 'Tigist A.');
+  assertNoPrivateData(approvalsText, 'approvals');
+});
