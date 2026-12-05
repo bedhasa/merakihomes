@@ -1,6 +1,7 @@
 // Admin API for worker profiles: identity and CV, Fayda national ID, consent and bookability.
 // The Fayda number is stored encrypted and is only ever returned by the audited reveal route.
 import { decryptField, encryptField, hashField, normalizeFayda } from './field-crypto.mjs';
+import { registerWorkerDocumentRoutes, DOCUMENTS_SQL, parseIsoDate } from './worker-documents.mjs';
 import { BOOKABLE_SQL, TRUST_COLUMNS_SQL, toPublicTrust } from './worker-trust.mjs';
 
 const NOT_FOUND = 'Professional not found.';
@@ -94,12 +95,6 @@ export function missingChecklistFields(checklist) {
   return Object.fromEntries(missingChecklistItems(checklist).map((key) => [key, MISSING_MESSAGES[key]]));
 }
 
-function parseIsoDate(value) {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-  const date = new Date(`${value}T00:00:00Z`);
-  return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value ? null : value;
-}
-
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
 function adultCutoffIso() {
@@ -110,7 +105,7 @@ function adultCutoffIso() {
 
 const cleanText = (value) => String(value ?? '').trim().replace(/\s+/g, ' ');
 
-export function registerWorkerProfileRoutes(app, { pool, staffAuth, apiError, asyncRoute, phonePattern }) {
+export function registerWorkerProfileRoutes(app, { pool, staffAuth, apiError, asyncRoute, storage, phonePattern }) {
   const base = '/api/management/workers/:id';
 
   async function withTransaction(fn) {
@@ -133,6 +128,8 @@ export function registerWorkerProfileRoutes(app, { pool, staffAuth, apiError, as
       "INSERT INTO audit_logs(actor,action,entity_type,entity_id,reason,metadata) VALUES($1,$2,'worker',$3,$4,$5::jsonb)",
       [req.staff.email, action, workerId, reason, JSON.stringify(metadata)],
     );
+
+  registerWorkerDocumentRoutes(app, { pool, staffAuth, apiError, asyncRoute, storage, audit, withTransaction });
 
   const workerExists = async (id) =>
     Boolean((await pool.query('SELECT 1 FROM workers WHERE id=$1', [id])).rows[0]);
@@ -246,7 +243,7 @@ export function registerWorkerProfileRoutes(app, { pool, staffAuth, apiError, as
       const checklist = await loadChecklist(pool, req.params.id);
       const documents = (
         await pool.query(
-          `SELECT d.id,d.document_type AS type,d.review_status AS status,to_char(d.issued_on,'YYYY-MM-DD') AS "issuedOn",to_char(d.expires_at,'YYYY-MM-DD') AS "expiresOn",d.review_reason AS "reviewReason",d.reviewed_at AS "reviewedAt",d.created_at AS "createdAt",f.original_filename AS filename,f.mime_type AS "mimeType" FROM worker_documents d JOIN file_attachments f ON f.id=d.file_id WHERE d.worker_id=$1 ORDER BY d.created_at DESC`,
+          `SELECT ${DOCUMENTS_SQL} WHERE d.worker_id=$1 ORDER BY d.created_at DESC`,
           [req.params.id],
         )
       ).rows;

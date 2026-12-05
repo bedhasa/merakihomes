@@ -634,7 +634,10 @@ export function createApp({
   mkdirSync(uploadDir, { recursive: true });
   app.use((req, res, next) => {
     const path = String(req.originalUrl || req.url || '').split('?')[0];
-    if (req.method === 'POST' && /\/management\/uploads\/?$/.test(path)) {
+    if (
+      req.method === 'POST' &&
+      /\/management\/(?:uploads|workers\/[0-9a-fA-F-]{36}\/documents)\/?$/.test(path)
+    ) {
       // Only read large upload bodies for requests carrying a valid staff session; staffAuthAny then rejects the rest with 401.
       if (!verifyToken(cookieValue(req, 'meraki_staff_session'), 'staff')) return next();
       return express.raw({ type: '*/*', limit: '12mb' })(req, res, next);
