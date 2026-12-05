@@ -26,11 +26,64 @@ Category, service and package names and descriptions are not in the locale catal
 | `categories.empty` | Our services are being set up. Please check back soon. | አገልግሎቶቻችን በመዘጋጀት ላይ ናቸው። እባክዎ ከጥቂት ጊዜ በኋላ ይመለሱ። |
 | `servicesPage.emptyCatalogue` | Our services are being set up. Please check back soon. | አገልግሎቶቻችን በመዘጋጀት ላይ ናቸው። እባክዎ ከጥቂት ጊዜ በኋላ ይመለሱ። |
 | `booking.package.noServices` | No services are available to book right now. Please check back soon. | አሁን ለማስያዝ የሚገኙ አገልግሎቶች የሉም። እባክዎ ከጥቂት ጊዜ በኋላ ይመለሱ። |
-| `meta.categoryTitle` | {name} Services | የ{name} አገልግሎቶች |
+| `meta.categoryTitle` | {name} Services | {name} አገልግሎቶች |
 | `booking.form.yes` | Yes | አዎ |
 | `booking.form.no` | No | አይ |
 | `booking.form.chooseOption` | Choose an option | አንዱን ይምረጡ |
 | `booking.errors.questionsRequired` | Answer the required questions to continue. | ለመቀጠል አስፈላጊ የሆኑትን ጥያቄዎች ይመልሱ። |
+| `meta.serviceTitle` | {name} Service | {name} አገልግሎት |
+| `common.notFoundBody` | This page doesn’t exist or has moved. Browse our services or go back to the home page. | ይህ ገጽ የለም ወይም ተዛውሯል። አገልግሎቶቻችንን ይመልከቱ ወይም ወደ መነሻ ገጹ ይመለሱ። |
+| `common.browseServices` | Browse services | አገልግሎቶችን ይመልከቱ |
+| `booking.backToServices` | Back to services | ወደ አገልግሎቶች ተመለስ |
+| `meta.description` | Trusted home help in Addis Ababa, from cleaning and laundry to maids and childcare. | በአዲስ አበባ የታመነ የቤት እገዛ፤ ከጽዳትና ከልብስ እጥበት እስከ የቤት ሰራተኛና የልጅ እንክብካቤ። |
+| `home.heroSubtitle` | Book cleaning, laundry, a maid or childcare in Addis Ababa. We’ll review your request and confirm the details with you. | በአዲስ አበባ ጽዳት፣ የልብስ እጥበት፣ የቤት ሰራተኛ ወይም የልጅ እንክብካቤ ይያዙ። ጥያቄዎን እንገመግማለን እና ዝርዝሮቹን ከእርስዎ ጋር እናረጋግጣለን። |
+| `howItWorks.step1Body` | Browse our home services and choose the help your household needs. | የቤት አገልግሎቶቻችንን ይመልከቱ እና ቤተሰብዎ የሚፈልገውን እገዛ ይምረጡ። |
+| `stories.s1Service` | Home Cleaning | የቤት ጽዳት |
+| `stories.s5Service` | Child Care | የልጅ እንክብካቤ |
+| `auth.account.signedOutTitle` | Sign in to see your account | መለያዎን ለማየት ይግቡ |
+| `auth.account.signedOutBody` | Your account shows the bookings you made while signed in, price proposals and payment status. | መለያዎ ገብተው ያስያዟቸውን ቦታ ማስያዞች፣ የዋጋ ሀሳቦችን እና የክፍያ ሁኔታን ያሳያል። |
+| `auth.account.guestPrompt` | Booked without an account? | ያለ መለያ ነው ያስያዙት? |
+| `auth.account.trackBooking` | Track a booking | ቦታ ማስያዝ ይከታተሉ |
+| `auth.account.profile` | Profile | መገለጫ |
+| `auth.account.editProfile` | Edit profile | መገለጫ አስተካክል |
+| `auth.account.firstName` | First name | ስም |
+| `auth.account.lastName` | Last name | የአባት ስም |
+| `auth.account.saveProfile` | Save profile | መገለጫ አስቀምጥ |
+| `auth.account.saving` | Saving… | በማስቀመጥ ላይ… |
+| `auth.account.profileSaved` | Your name was updated. | ስምዎ ተዘምኗል። |
+| `auth.account.profileSaveError` | Could not save your profile. Try again. | መገለጫዎን ማስቀመጥ አልተቻለም። እንደገና ይሞክሩ። |
+| `auth.account.proposalsTitle` | Price proposals | የዋጋ ሀሳቦች |
+| `auth.account.proposalsBody` | Prices proposed by the Meraki Homes team for your bookings. | የMeraki Homes ቡድን ለቦታ ማስያዞችዎ ያቀረባቸው ዋጋዎች። |
+| `auth.account.noProposals` | You have no price proposals yet. | እስካሁን ምንም የዋጋ ሀሳብ የለዎትም። |
+| `auth.account.bookingReference` | Booking {reference} | ቦታ ማስያዝ {reference} |
+| `auth.account.proposalStatus` | Status: {status} | ሁኔታ፦ {status} |
+| `auth.account.proposalStatuses.draft` | Draft | ረቂቅ |
+| `auth.account.proposalStatuses.sent` | Waiting for your decision | ውሳኔዎን በመጠባበቅ ላይ |
+| `auth.account.proposalStatuses.accepted` | Accepted | ተቀብለዋል |
+| `auth.account.proposalStatuses.rejected` | Rejected | ውድቅ ተደርጓል |
+| `auth.account.proposalStatuses.withdrawn` | Withdrawn | ተሰርዟል |
+| `auth.account.proposalStatuses.expired` | Expired | ጊዜው አልፎበታል |
+| `auth.account.acceptPrice` | Accept price | ዋጋውን ተቀበል |
+| `auth.account.rejectPrice` | Reject price | ዋጋውን ውድቅ አድርግ |
+| `auth.account.priceAccepted` | Price accepted. Your booking amount has been updated. | ዋጋው ተቀባይነት አግኝቷል። የቦታ ማስያዝዎ መጠን ተዘምኗል። |
+| `auth.account.priceRejected` | Price rejected. The proposed amount was not approved. | ዋጋው ውድቅ ተደርጓል። የቀረበው መጠን አልጸደቀም። |
+| `auth.account.decisionRefreshError` | Your decision was saved, but the page could not refresh. Use Refresh status to reload it. | ውሳኔዎ ተቀምጧል፣ ነገር ግን ገጹን ማደስ አልተቻለም። ለማደስ «ሁኔታን አድስ» ይጠቀሙ። |
+| `auth.account.decisionError` | Could not save your decision. Refresh and try again. | ውሳኔዎን ማስቀመጥ አልተቻለም። ያድሱና እንደገና ይሞክሩ። |
+| `auth.account.checkoutNote` | You can pay online once a booking has an approved price. | ቦታ ማስያዙ የጸደቀ ዋጋ ካገኘ በኋላ በመስመር ላይ መክፈል ይችላሉ። |
+| `auth.account.refresh` | Refresh status | ሁኔታን አድስ |
+| `auth.account.refreshError` | Could not refresh your booking and payment status. | የቦታ ማስያዝዎን እና የክፍያ ሁኔታዎን ማደስ አልተቻለም። |
+| `auth.account.approvedAmount` | Approved amount | የጸደቀ መጠን |
+| `auth.account.awaitingPrice` | Awaiting approved price | የጸደቀ ዋጋ በመጠባበቅ ላይ |
+| `auth.account.paid` | Paid | የተከፈለ |
+| `auth.account.remaining` | Remaining | ቀሪ |
+| `auth.account.notPayable` | Not payable yet | ገና ሊከፈል አይችልም |
+| `auth.account.bookingStatus` | Booking: {status} | ቦታ ማስያዝ፦ {status} |
+| `auth.account.paymentStatus` | Payment: {status} | ክፍያ፦ {status} |
+| `auth.account.payNow` | Pay now | አሁን ይክፈሉ |
+| `auth.account.startingCheckout` | Starting checkout… | ክፍያ በመጀመር ላይ… |
+| `auth.account.nameRequired` | Add your first and last name under Edit profile before paying. | ከመክፈልዎ በፊት በ«መገለጫ አስተካክል» ስምዎን እና የአባትዎን ስም ያስገቡ። |
+| `auth.account.checkoutUnknown` | We could not confirm whether checkout started. Refresh status before trying again. | ክፍያው መጀመሩን ማረጋገጥ አልቻልንም። እንደገና ከመሞከርዎ በፊት ሁኔታን ያድሱ። |
+| `auth.account.checkoutError` | Could not start checkout. Try again. | ክፍያ መጀመር አልተቻለም። እንደገና ይሞክሩ። |
 
 ## Batch 5 drafts (2026-11-27)
 

@@ -19,8 +19,6 @@ const staffPortalUrl =
 const companyLinks = [
   { id: 'about', labelKey: 'about' as const },
   { id: 'trust', labelKey: 'trust' as const },
-  { id: 'team', footerKey: 'team' as const },
-  { id: 'blog', footerKey: 'blog' as const },
   { id: 'faq', footerKey: 'faq' as const },
   { id: 'contact', labelKey: 'contact' as const },
 ];

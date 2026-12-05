@@ -67,7 +67,7 @@ export const DemoPaymentStep: React.FC<Props> = ({ booking, total, currency, pho
     }
   };
   return (
-    <main className="min-h-[calc(100vh-5rem)] bg-[#F7F8FA] px-4 py-10">
+    <div className="min-h-[calc(100vh-5rem)] bg-[#F7F8FA] px-4 py-10">
       <section className="mx-auto max-w-2xl rounded-lg border border-slate-200 bg-white p-6 sm:p-8">
         <p className="text-xs font-semibold uppercase tracking-[.18em] text-[#8C6A2F]">
           {t('payment.eyebrow')}
@@ -189,7 +189,7 @@ export const DemoPaymentStep: React.FC<Props> = ({ booking, total, currency, pho
           </button>
         </div>
       </section>
-    </main>
+    </div>
   );
 };
 
@@ -205,7 +205,7 @@ export const DemoReceipt: React.FC<{
     translateDynamic(t, `payStatus.${status}`, status.replaceAll('_', ' '));
   const money = (amount: number) => formatMoney(amount, receipt.currency);
   return (
-    <main className="min-h-[calc(100vh-5rem)] bg-[#F7F8FA] px-4 py-12">
+    <div className="min-h-[calc(100vh-5rem)] bg-[#F7F8FA] px-4 py-12">
       <article className="mx-auto max-w-2xl rounded-lg border border-slate-200 bg-white p-6 sm:p-9">
         <p className="text-center text-sm font-bold tracking-[.15em] text-[#102A43]">
           {tCommon('brand').toUpperCase()}
@@ -262,6 +262,6 @@ export const DemoReceipt: React.FC<{
           </button>
         </div>
       </article>
-    </main>
+    </div>
   );
 };

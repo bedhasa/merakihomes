@@ -130,13 +130,17 @@ export default function App({
 
   const Header = nonMarketing ? (
     <header id="app-nav" className="sticky top-0 z-30 border-b border-white/10 bg-[#102A43] text-white">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-5 py-2">
-        <button onClick={() => navigate('/')} className="flex items-center gap-2 text-left">
-          <ArrowLeft size={16} />
-          <BrandMark onNavy />
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-5">
+        <button
+          onClick={() => navigate('/')}
+          aria-label={tNav('home')}
+          className="flex min-w-0 items-center gap-1.5 text-left sm:gap-2"
+        >
+          <ArrowLeft size={16} className="shrink-0" />
+          <BrandMark onNavy compact />
           <small className="hidden text-[10px] text-white/65 sm:block">{tNav('customerPortal')}</small>
         </button>
-        <nav className="flex items-center gap-2">
+        <nav className="flex shrink-0 items-center gap-0.5 sm:gap-2">
           <Link
             href="/services"
             className="hidden px-3 py-2 text-sm text-white/80 hover:text-white sm:inline"
@@ -150,7 +154,7 @@ export default function App({
             {tNav('trackRequest')}
           </Link>
           <LanguageSwitcher
-            className="hidden sm:inline-flex [&_button]:text-white [&_button[aria-pressed=true]]:bg-white [&_button[aria-pressed=true]]:text-[#102A43]"
+            className="[&_button]:text-white [&_button[aria-pressed=true]]:bg-white [&_button[aria-pressed=true]]:text-[#102A43]"
             compact
           />
           <NotificationBell
@@ -214,6 +218,7 @@ export default function App({
         presetPackageId={bookingSelection.packageId}
         onSubmit={submitBooking}
         onViewBookings={() => navigate('/track-booking')}
+        onBack={() => navigate('/services')}
       />
     );
   } else if (path === '/track-booking' || bookingRoute) {
@@ -235,12 +240,22 @@ export default function App({
     content = <ChapaPaymentReturnPage />;
   } else {
     content = (
-      <main className="mx-auto max-w-2xl px-5 py-16">
-        <h1 className="text-2xl font-semibold text-[#102A43]">{tCommon('notFound')}</h1>
-        <Link className="mt-4 inline-block underline" href="/">
-          {tCommon('returnHome')}
-        </Link>
-      </main>
+      <div className="mx-auto max-w-xl px-5 py-20 sm:py-28">
+        <p className="text-sm font-semibold text-[#8C6A2F]">404</p>
+        <h1 className="mt-2 text-3xl font-semibold text-[#102A43]">{tCommon('notFound')}</h1>
+        <p className="mt-3 text-base leading-7 text-slate-600">{tCommon('notFoundBody')}</p>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Link className="meraki-button" href="/services">
+            {tCommon('browseServices')}
+          </Link>
+          <Link
+            className="inline-flex min-h-11 items-center rounded-md border border-slate-300 bg-white px-4 text-sm font-semibold text-[#102A43] hover:bg-slate-50"
+            href="/"
+          >
+            {tCommon('returnHome')}
+          </Link>
+        </div>
+      </div>
     );
   }
 

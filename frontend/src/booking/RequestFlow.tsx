@@ -42,6 +42,7 @@ type Props = {
   presetPackageId?: string | null;
   onSubmit: (payload: BookingRequestPayload, key: string) => Promise<Booking>;
   onViewBookings: () => void;
+  onBack: () => void;
 };
 // Area names are submitted in English; this maps them to translated labels under booking.areas.
 const areaKeys: Record<string, string> = {
@@ -62,6 +63,7 @@ export const RequestFlow: React.FC<Props> = ({
   presetPackageId,
   onSubmit,
   onViewBookings,
+  onBack,
 }) => {
   const t = useTranslations('booking'),
     errorMessage = useApiErrorMessage();
@@ -358,17 +360,17 @@ export const RequestFlow: React.FC<Props> = ({
         ? t('worker.busy')
         : t('worker.needsConfirmation');
   return (
-    <main
+    <div
       id="customer-request"
       className="min-h-[calc(100vh-5rem)] bg-[#F7F8FA] px-4 pb-14 pt-6 sm:px-6 lg:pt-8"
     >
       <div className="mx-auto max-w-7xl">
         <button
-          onClick={onViewBookings}
+          onClick={onBack}
           className="mb-4 inline-flex min-h-10 items-center gap-2 rounded-lg text-sm font-medium text-slate-500 transition-colors hover:text-[#102A43] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853]"
         >
           <ArrowLeft size={16} aria-hidden="true" />
-          {t('backToStatus')}
+          {t('backToServices')}
         </button>
 
         <section
@@ -946,6 +948,6 @@ export const RequestFlow: React.FC<Props> = ({
           </li>
         </ul>
       </div>
-    </main>
+    </div>
   );
 };

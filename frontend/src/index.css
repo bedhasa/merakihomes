@@ -21,15 +21,6 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-.testimonials-scroll-track {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-
-.testimonials-scroll-track::-webkit-scrollbar {
-  display: none;
-}
-
 @layer components {
   .meraki-button {
     @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-[#102A43] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#173A58] focus:outline-none focus:ring-2 focus:ring-[#D4A853] focus:ring-offset-2;

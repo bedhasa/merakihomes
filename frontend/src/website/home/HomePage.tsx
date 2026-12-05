@@ -5,7 +5,6 @@ import { HeroSection } from './HeroSection';
 import { CategoryGrid } from './CategoryGrid';
 import { WhyChooseUs } from './WhyChooseUs';
 import { WhoWeAre } from './WhoWeAre';
-import { OurValues } from './OurValues';
 import { HowItWorks } from './HowItWorks';
 import { Testimonials } from './Testimonials';
 import { FaqSection } from './FaqSection';
@@ -46,9 +45,6 @@ export const HomePage: React.FC<HomePageProps> = ({
         image={groupByCategory(services)[0]?.category.image || undefined}
         onAboutClick={onAboutClick}
       />
-
-      {/* 4. Our values */}
-      <OurValues />
 
       {/* Existing booking guidance */}
       <HowItWorks onBookNow={() => onBookNow()} />

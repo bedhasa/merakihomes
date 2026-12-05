@@ -133,12 +133,21 @@ export const ServicePackageSelector: React.FC<Props> = ({
                           className="group relative w-full p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#D4A853]"
                         >
                           <span className="flex items-start gap-3">
-                            <span
-                              className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl transition-colors duration-200 ${selected ? 'bg-[#102A43] text-[#D4A853]' : 'bg-[#D4A853]/15 text-[#102A43] group-hover:bg-[#D4A853]/25'}`}
-                              aria-hidden="true"
-                            >
-                              <Icon size={23} strokeWidth={1.8} />
-                            </span>
+                            {item.image ? (
+                              <img
+                                src={item.image}
+                                alt=""
+                                loading="lazy"
+                                className={`h-14 w-14 shrink-0 rounded-xl object-cover ring-2 transition ${selected ? 'ring-[#102A43]' : 'ring-transparent'}`}
+                              />
+                            ) : (
+                              <span
+                                className={`grid h-14 w-14 shrink-0 place-items-center rounded-xl transition-colors duration-200 ${selected ? 'bg-[#102A43] text-[#D4A853]' : 'bg-[#D4A853]/15 text-[#102A43] group-hover:bg-[#D4A853]/25'}`}
+                                aria-hidden="true"
+                              >
+                                <Icon size={23} strokeWidth={1.8} />
+                              </span>
+                            )}
                             <span className="min-w-0 flex-1 pr-7">
                               <span className="block text-sm font-semibold text-[#102A43]">{item.name}</span>
                               <span className="mt-1 block truncate text-xs leading-5 text-slate-500">

@@ -12,11 +12,15 @@ interface HeroSectionProps {
 export const HeroSection: React.FC<HeroSectionProps> = ({ onBookNow, onExploreServices }) => {
   const t = useTranslations('home');
   const reduceMotion = useReducedMotion();
-  const [goldLine, setGoldLine] = useState(0);
-  const [visibleLetters, setVisibleLetters] = useState(0);
-  const [isDeleting, setIsDeleting] = useState(false);
-
   const goldHeadlineLines = useMemo(() => [t('heroLine1'), t('heroLine2'), t('heroLine3')], [t]);
+  // The headline starts complete (also when server-rendered), rotates through the lines once, then rests on the first.
+  const [goldLine, setGoldLine] = useState(0);
+  const [visibleLetters, setVisibleLetters] = useState(() => goldHeadlineLines[0]?.length || 0);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [cycled, setCycled] = useState(false);
+  const resting =
+    Boolean(reduceMotion) ||
+    (cycled && goldLine === 0 && !isDeleting && visibleLetters >= (goldHeadlineLines[0]?.length || 0));
 
   const enter = (delay = 0) =>
     reduceMotion
@@ -29,8 +33,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onBookNow, onExploreSe
 
   useEffect(() => {
     setGoldLine(0);
-    setVisibleLetters(0);
+    setVisibleLetters(goldHeadlineLines[0]?.length || 0);
     setIsDeleting(false);
+    setCycled(false);
   }, [goldHeadlineLines]);
 
   useEffect(() => {
@@ -40,6 +45,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onBookNow, onExploreSe
       setIsDeleting(false);
       return;
     }
+    if (resting) return;
 
     const phrase = goldHeadlineLines[goldLine] || '';
     let timer: number;
@@ -48,16 +54,17 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onBookNow, onExploreSe
     } else if (isDeleting) {
       timer = window.setTimeout(() => {
         setIsDeleting(false);
+        if (goldLine === goldHeadlineLines.length - 1) setCycled(true);
         setGoldLine((current) => (current + 1) % goldHeadlineLines.length);
       }, 300);
     } else if (visibleLetters < phrase.length) {
       timer = window.setTimeout(() => setVisibleLetters((current) => current + 1), 125);
     } else {
-      timer = window.setTimeout(() => setIsDeleting(true), 1600);
+      timer = window.setTimeout(() => setIsDeleting(true), 2400);
     }
 
     return () => window.clearTimeout(timer);
-  }, [goldLine, goldHeadlineLines, isDeleting, reduceMotion, visibleLetters]);
+  }, [goldLine, goldHeadlineLines, isDeleting, reduceMotion, resting, visibleLetters]);
 
   return (
     <section
@@ -76,7 +83,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onBookNow, onExploreSe
               {t('heroTitleBefore')} <br className="hidden lg:block" />
               {t('heroTitleMid')}{' '}
               <span className="inline-block min-w-[11ch] max-w-full text-[#D4A853]">
-                <span aria-hidden="true" className="border-r-2 border-current pr-1">
+                <span aria-hidden="true" className={resting ? '' : 'border-r-2 border-current pr-1'}>
                   {(goldHeadlineLines[goldLine] || '').slice(0, visibleLetters)}
                 </span>
                 <span className="sr-only">{goldHeadlineLines[0]}</span>
