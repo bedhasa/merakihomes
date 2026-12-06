@@ -215,6 +215,31 @@ html.dark #root footer {
   background-color: #102a43 !important;
   border-color: #456078 !important;
 }
+/* Error messages: the light pink box and dark red text read badly on navy, so use a red tint instead.
+   `~=` matches the exact class, so bg-red-50 does not also catch bg-red-500. */
+html.dark #public-site [class~='bg-red-50'],
+html.dark #customer-portal [class~='bg-red-50'],
+html.dark #customer-request [class~='bg-red-50'],
+html.dark #root [class~='bg-red-50'] {
+  background-color: rgb(248 113 113 / 0.12) !important;
+  box-shadow: inset 0 0 0 1px rgb(248 113 113 / 0.35);
+}
+html.dark #public-site [class~='text-red-700'],
+html.dark #customer-portal [class~='text-red-700'],
+html.dark #customer-request [class~='text-red-700'],
+html.dark #root [class~='text-red-700'],
+html.dark #public-site [class~='text-red-800'],
+html.dark #customer-portal [class~='text-red-800'],
+html.dark #customer-request [class~='text-red-800'],
+html.dark #root [class~='text-red-800'] {
+  color: #fecaca !important;
+}
+html.dark #public-site [class~='border-red-200'],
+html.dark #customer-portal [class~='border-red-200'],
+html.dark #customer-request [class~='border-red-200'],
+html.dark #root [class~='border-red-200'] {
+  border-color: rgb(248 113 113 / 0.35) !important;
+}
 html.dark #app-nav {
   background: #102a43;
   border-color: #456078;

@@ -275,7 +275,8 @@
       "pickBody": "See who’s free at your time and choose.",
       "noneFree": "No one is free at that time. Choose for me, and we’ll find someone and show you before the visit.",
       "listUnavailable": "We couldn’t load the list just now. Choose for me, and we’ll find someone and show you before the visit.",
-      "listLabel": "Professionals free at your time"
+      "listLabel": "Professionals free at your time",
+      "tryAnotherTime": "Try another time"
     },
     "summary": {
       "ariaLabel": "Booking summary",
@@ -307,6 +308,7 @@
       "background": "Background checked",
       "guarantee": "Satisfaction guarantee"
     },
+    "askMerk": "Questions? Chat with Merk",
     "received": {
       "paymentByTeam": "No payment is taken online. Our team will confirm the final price and payment with you."
     },
@@ -517,7 +519,7 @@
     "NOT_FOUND": "Not found.",
     "UPSTREAM_TIMEOUT": "Meraki Homes took too long to respond. Please try again.",
     "LOOKUP_DETAILS_REQUIRED": "Enter your booking reference and the phone number used for the request.",
-    "LOOKUP_NOT_FOUND": "No request matches that reference and phone number.",
+    "LOOKUP_NOT_FOUND": "No request found with these details. Check the reference (it starts with MRK-) and use the phone number you booked with.",
     "DEMO_PAYMENTS_DISABLED": "Online payment is not available yet. Our team will confirm payment with you.",
     "SERVICE_UNAVAILABLE": "This service is unavailable.",
     "WORKERS_DETAILS_REQUIRED": "Choose a service and future preferred time to check workers.",
@@ -878,15 +880,14 @@
   "assistant": {
     "subtitle": "Meraki Homes AI Assistant",
     "online": "Online now",
-    "prompt": "Ask about services, pricing, or booking",
     "closeChat": "Close chat",
     "openAssistant": "Open Merk assistant",
     "closeAssistant": "Close Merk assistant",
-    "chatWithMeraki": "Chat with Meraki",
+    "chatWithMeraki": "Chat with Merk",
     "replyLanguage": "Reply language",
     "languageAuto": "Auto",
-    "inputLabel": "Message Agaz AI, the Meraki Homes assistant",
-    "placeholder": "Ask Agaz AI about Meraki Homes...",
+    "inputLabel": "Message Merk, the Meraki Homes assistant",
+    "placeholder": "Ask Merk about services, prices or booking…",
     "send": "Send message",
     "waitForReply": "Please wait for the reply",
     "enterMessage": "Enter a message to send",
@@ -900,7 +901,7 @@
     "actionPricing": "Pricing",
     "actionSupport": "Contact Support",
     "typing": "Merk is replying",
-    "welcome": "👋 Hello and welcome to Meraki Homes! I’m Agaz AI, Meraki Homes’ assistant. I can help with services, pricing, and booking requests.",
+    "welcome": "👋 Hello and welcome to Meraki Homes! I’m Merk, the Meraki Homes assistant. I can help with services, pricing, and booking requests.",
     "helpTopics": "Choose a service question to start. Operations confirms availability, final scope, and price after reviewing a booking request.",
     "errorReply": "The assistant could not reply. Please try again.",
     "errorUnexpected": "The assistant returned an unexpected response. Please try again.",
