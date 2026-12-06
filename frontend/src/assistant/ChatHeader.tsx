@@ -26,20 +26,17 @@ export const ChatHeader: React.FC<ChatHeaderProps> = ({ onClose, closeButtonRef 
             Merk
           </h2>
           <p className="mt-0.5 text-xs text-white/75">{t('subtitle')}</p>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <p
-              role="status"
-              aria-live="polite"
-              className="flex items-center gap-1.5 text-[11px] font-medium text-white/85"
-            >
-              <span
-                aria-hidden="true"
-                className="h-1.5 w-1.5 rounded-full bg-emerald-400 ring-2 ring-emerald-400/20"
-              />
-              {t('online')}
-            </p>
-            <p className="text-[11px] text-white/60">{t('prompt')}</p>
-          </div>
+          <p
+            role="status"
+            aria-live="polite"
+            className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-white/85"
+          >
+            <span
+              aria-hidden="true"
+              className="h-1.5 w-1.5 rounded-full bg-emerald-400 ring-2 ring-emerald-400/20"
+            />
+            {t('online')}
+          </p>
         </div>
       </div>
       <button

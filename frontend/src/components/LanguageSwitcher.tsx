@@ -31,7 +31,10 @@ export function LanguageSwitcher({ className = '', compact = false }: Props) {
             aria-pressed={active}
             onClick={() => {
               if (active) return;
-              router.replace(pathname, { locale: code });
+              // Keep the query and hash (the booking flow's ?step=, a service preselection), so switching
+              // language never moves the customer to another page or step.
+              const { search, hash } = window.location;
+              router.replace(`${pathname}${search}${hash}`, { locale: code });
             }}
             className={`min-h-9 rounded-md px-2.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] ${
               active

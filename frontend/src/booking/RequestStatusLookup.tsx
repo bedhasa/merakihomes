@@ -5,6 +5,8 @@ import { useApiErrorMessage } from './useApiErrorMessage';
 import { translateDynamic } from './translateDynamic';
 import { useFormatters } from '../i18n/useFormatters';
 import { isActiveBooking, visibleWorkers, WhoIsComing } from './WhoIsComing';
+import { CircleAlert } from 'lucide-react';
+import { PrimaryButton } from '../components/PrimaryButton';
 
 const LookupRow: React.FC<{ booking: PublicBookingStatus }> = ({ booking }) => {
   const t = useTranslations('booking');
@@ -102,13 +104,22 @@ export const RequestStatusLookup: React.FC<{ initialReference?: string }> = ({ i
             className="mt-2 h-12 w-full rounded-md border border-slate-300 px-3"
           />
         </label>
-        <button disabled={busy} className="meraki-button sm:col-span-2 sm:justify-self-start">
-          {busy ? t('track.checking') : t('track.find')}
-        </button>
+        <PrimaryButton
+          type="submit"
+          loading={busy}
+          loadingLabel={t('track.checking')}
+          className="sm:col-span-2 sm:justify-self-start"
+        >
+          {t('track.find')}
+        </PrimaryButton>
       </form>
       {error && (
-        <p role="alert" className="mt-4 rounded-md bg-red-50 p-3 text-sm text-red-800">
-          {error}
+        <p
+          role="alert"
+          className="mt-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm leading-6 text-red-800"
+        >
+          <CircleAlert size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
         </p>
       )}
       {result && (

@@ -296,7 +296,8 @@ export default function App({
           </Link>
         </footer>
       </div>
-      <ChatWidget />
+      {/* The booking flow has its own chat link: a floating button there covered prices and choices. */}
+      <ChatWidget showLauncher={path !== '/booking'} />
     </>
   );
 }

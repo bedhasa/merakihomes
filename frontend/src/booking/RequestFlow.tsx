@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MotionConfig, motion, useReducedMotion } from 'motion/react';
-import { BadgeCheck, Check, ShieldCheck } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { BadgeCheck, Check, MessageCircle, ShieldCheck } from 'lucide-react';
+import { openAssistant } from '../assistant/openAssistant';
+import { useLocale, useTranslations } from 'next-intl';
+import { usePathname } from 'next/navigation';
 import { Booking, CatalogueService, ServicePackage, ServiceQuestion } from '@shared/types';
 import {
   ApiError,
@@ -32,6 +34,8 @@ import { useApiErrorMessage } from './useApiErrorMessage';
 import { translateDynamic } from './translateDynamic';
 import { useFormatters } from '../i18n/useFormatters';
 import { useRouter } from '../i18n/navigation';
+import { localizeHref } from '../i18n/path';
+import type { UiLocale } from '../../../shared/locales/config';
 
 type Props = {
   services: CatalogueService[];
@@ -64,10 +68,24 @@ const readStoredDraft = () => {
   }
 };
 
-/** Writes `?step=` into the address bar: a new history entry per step, so the browser's Back moves between steps. */
-function writeStep(step: BookingStep, mode: 'push' | 'replace', from?: BookingStep) {
-  const url = new URL(window.location.href);
+const isBookingPath = (pathname: string) => /\/booking\/?$/.test(pathname);
+
+/**
+ * The booking page's address for a step. The path comes from the locale, not from `window.location`:
+ * after an in-app link the address bar can still show the previous page for a moment, and building on it
+ * would put `?step=` on the home page's address (a reload or a language switch then lands on the home page).
+ */
+function stepUrl(step: BookingStep, locale: UiLocale): URL {
+  const here = new URL(window.location.href);
+  const url = new URL(localizeHref('/booking', locale), here.origin);
+  if (isBookingPath(here.pathname)) url.search = here.search;
   url.searchParams.set('step', String(step));
+  return url;
+}
+
+/** Writes `?step=` into the address bar: a new history entry per step, so the browser's Back moves between steps. */
+function writeStep(step: BookingStep, locale: UiLocale, mode: 'push' | 'replace', from?: BookingStep) {
+  const url = stepUrl(step, locale);
   // Plain data without Next.js's own keys: Next copies its router state in and keeps its URL in sync.
   const data = { bookingStep: step, bookingFrom: from ?? null };
   if (mode === 'push') window.history.pushState(data, '', url);
@@ -87,6 +105,9 @@ export const RequestFlow: React.FC<Props> = ({
   const t = useTranslations('booking'),
     errorMessage = useApiErrorMessage();
   const router = useRouter();
+  const locale = useLocale() as UiLocale;
+  // The address the router has committed to. Changes once an in-app move to /booking has finished.
+  const committedPath = usePathname();
   const reduceMotion = useReducedMotion();
   const { formatFromPrice, formatMoney } = useFormatters();
   const visitLabel = useVisitLabel();
@@ -341,6 +362,19 @@ export const RequestFlow: React.FC<Props> = ({
 
   // Start on the stored step, but never past the first one that still needs something.
   const started = useRef(false);
+  const stepRef = useRef(step);
+  stepRef.current = step;
+  const submittedRef = useRef(submitted);
+  submittedRef.current = submitted;
+  const addressReady = useRef(false);
+  /** The first ?step= of this visit, replacing the entry the router made for /booking. */
+  const writeFirstAddress = (first: BookingStep) => {
+    addressReady.current = true;
+    const url = stepUrl(first, locale);
+    // The link's ?service= and ?package= now live in the draft; dropping them keeps a reload from resetting the choice.
+    for (const key of ['service', 'package', 'category']) url.searchParams.delete(key);
+    window.history.replaceState({ bookingStep: first, bookingFrom: null }, '', url);
+  };
   // Set once the customer moves between steps; the first render neither scrolls nor fades.
   const navigated = useRef(false);
   useEffect(() => {
@@ -348,18 +382,20 @@ export const RequestFlow: React.FC<Props> = ({
     started.current = true;
     const first = Math.min(initial.requestedStep, reachable) as BookingStep;
     setStep(first);
-    // The link's ?service= and ?package= now live in the draft; dropping them keeps a reload from resetting the choice.
-    const url = new URL(window.location.href);
-    for (const key of ['service', 'package', 'category']) url.searchParams.delete(key);
-    url.searchParams.set('step', String(first));
-    window.history.replaceState({ bookingStep: first, bookingFrom: null }, '', url);
+    if (isBookingPath(window.location.pathname)) writeFirstAddress(first);
   }, []);
+  // After an in-app link the router may still be moving here. Writing history before it lands cancels
+  // that move and strands the address bar on the previous page, so wait for the committed path.
+  useEffect(() => {
+    if (addressReady.current || submittedRef.current || !isBookingPath(window.location.pathname)) return;
+    writeFirstAddress(stepRef.current);
+  }, [committedPath]);
   // If something earlier stops being valid (the catalogue changed, a time passed), go back to it.
   useEffect(() => {
     if (!started.current || submitted || step <= reachable) return;
     setStep(reachable);
-    writeStep(reachable, 'replace');
-  }, [reachable, step, submitted]);
+    writeStep(reachable, locale, 'replace');
+  }, [reachable, step, submitted, locale]);
 
   // Save the draft on every change, for as long as this tab is open.
   useEffect(() => {
@@ -401,7 +437,7 @@ export const RequestFlow: React.FC<Props> = ({
       setSendError('');
       setWaitShown(false);
       setStep(target);
-      if (target !== wanted) writeStep(target, 'replace');
+      if (target !== wanted) writeStep(target, locale, 'replace');
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -418,7 +454,11 @@ export const RequestFlow: React.FC<Props> = ({
     navigated.current = true;
     setSendError('');
     setWaitShown(false);
-    writeStep(target, 'push', step);
+    // From here on the address bar shows /booking, even if the router was still finishing the move here.
+    // In that case there is no history entry for this step, so our Back must not use the browser's.
+    const from = addressReady.current ? step : undefined;
+    addressReady.current = true;
+    writeStep(target, locale, 'push', from);
     setStep(target);
   };
 
@@ -744,6 +784,7 @@ export const RequestFlow: React.FC<Props> = ({
                       setChoice('customer_selected');
                       setPreferredWorkerId(workerId);
                     }}
+                    onTryAnotherTime={() => goTo(2)}
                     error={errorText('worker')}
                   />
                 )}
@@ -785,6 +826,15 @@ export const RequestFlow: React.FC<Props> = ({
                   {t('assurances.guarantee')}
                 </li>
               </ul>
+              {/* In place of the floating chat button, which covered prices and choices on this page. */}
+              <button
+                type="button"
+                onClick={openAssistant}
+                className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-semibold text-[#102A43] underline decoration-[#D4A853] decoration-2 underline-offset-4 hover:decoration-[#102A43] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853]"
+              >
+                <MessageCircle size={16} className="text-[#8C6A2F]" aria-hidden="true" />
+                {t('askMerk')}
+              </button>
             </div>
 
             <aside className="sticky top-24 hidden lg:block">

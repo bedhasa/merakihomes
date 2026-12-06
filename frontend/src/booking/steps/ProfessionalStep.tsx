@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslations } from 'next-intl';
-import { Check, LoaderCircle } from 'lucide-react';
+import { CalendarClock, Check, LoaderCircle, UserX } from 'lucide-react';
 import type { EligibleWorker } from '@shared/api';
 import { WorkerChoiceCard } from '../WorkerChoiceCard';
 import { FieldError, StepHeading, errorId } from './StepHeading';
@@ -16,6 +16,8 @@ type Props = {
   preferredWorkerId: string;
   onChoice: (choice: ProfessionalChoice) => void;
   onChooseWorker: (workerId: string) => void;
+  /** Back to the date and time, when nobody is free at the chosen one. */
+  onTryAnotherTime: () => void;
   error?: string;
 };
 
@@ -31,24 +33,24 @@ export const ProfessionalStep: React.FC<Props> = ({
   preferredWorkerId,
   onChoice,
   onChooseWorker,
+  onTryAnotherTime,
   error,
 }) => {
   const t = useTranslations('booking');
   const free = workers.filter((worker) => worker.availability === 'available');
   const noneFree = !workerLoading && (workerError || free.length === 0);
 
-  const card = (value: ProfessionalChoice, title: string, body: React.ReactNode, disabled = false) => {
+  const card = (value: ProfessionalChoice, title: string, body: React.ReactNode) => {
     const selected = choice === value;
     return (
       <label
-        className={`relative flex gap-3 rounded-xl border bg-white p-4 transition-colors has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-[#D4A853] has-[input:focus-visible]:ring-offset-2 motion-reduce:transition-none sm:p-5 ${disabled ? 'cursor-not-allowed border-slate-200' : 'cursor-pointer'} ${selected ? 'booking-selected border-[#102A43] ring-1 ring-[#102A43]' : disabled ? '' : 'border-slate-200 hover:border-[#102A43]/40'}`}
+        className={`relative flex cursor-pointer gap-3 rounded-xl border bg-white p-4 transition-colors has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-[#D4A853] has-[input:focus-visible]:ring-offset-2 motion-reduce:transition-none sm:p-5 ${selected ? 'booking-selected border-[#102A43] ring-1 ring-[#102A43]' : 'border-slate-200 hover:border-[#102A43]/40'}`}
       >
         <input
           type="radio"
           name="booking-professional"
           value={value}
           checked={selected}
-          disabled={disabled}
           onChange={() => onChoice(value)}
           className="sr-only"
         />
@@ -59,12 +61,50 @@ export const ProfessionalStep: React.FC<Props> = ({
           <Check size={12} />
         </span>
         <span className="min-w-0">
-          <span className={`block text-base font-semibold ${disabled ? 'text-slate-500' : 'text-[#102A43]'}`}>{title}</span>
+          <span className="block text-base font-semibold text-[#102A43]">{title}</span>
           <span className="mt-1 block text-sm leading-6 text-slate-700">{body}</span>
         </span>
       </label>
     );
   };
+
+  /**
+   * "I'll pick a professional" when there is nobody to pick: plainly unavailable (no fill, dashed edge, no
+   * check circle, nothing that reacts to a hover), with a way to go back and choose another time.
+   */
+  const unavailablePick = (
+    <div className="flex gap-3 rounded-xl border border-dashed border-slate-300 p-4 sm:p-5">
+      <input
+        id="booking-pro-pick"
+        type="radio"
+        name="booking-professional"
+        value="customer_selected"
+        checked={false}
+        disabled
+        aria-describedby="booking-pro-pick-why"
+        className="sr-only"
+      />
+      <UserX size={20} aria-hidden="true" className="mt-0.5 shrink-0 text-slate-500" />
+      <div className="min-w-0">
+        <label htmlFor="booking-pro-pick" className="block text-base font-semibold text-slate-500">
+          {t('worker.pickTitle')}
+        </label>
+        <p id="booking-pro-pick-why" className="mt-1 text-sm leading-6 text-slate-600">
+          {workerError ? t('worker.listUnavailable') : t('worker.noneFree')}
+        </p>
+        {!workerError && (
+          <button
+            type="button"
+            onClick={onTryAnotherTime}
+            className="mt-1 inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-semibold text-[#102A43] underline decoration-[#D4A853] decoration-2 underline-offset-4 hover:decoration-[#102A43] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853]"
+          >
+            <CalendarClock size={16} aria-hidden="true" />
+            {t('worker.tryAnotherTime')}
+          </button>
+        )}
+      </div>
+    </div>
+  );
 
   return (
     <div>
@@ -73,12 +113,7 @@ export const ProfessionalStep: React.FC<Props> = ({
         <legend className="sr-only">{t('worker.legend')}</legend>
         <div className="grid gap-3 sm:grid-cols-2">
           {card('meraki_matched', t('worker.matchTitle'), t('worker.matchBody'))}
-          {card(
-            'customer_selected',
-            t('worker.pickTitle'),
-            noneFree ? (workerError ? t('worker.listUnavailable') : t('worker.noneFree')) : t('worker.pickBody'),
-            noneFree,
-          )}
+          {noneFree ? unavailablePick : card('customer_selected', t('worker.pickTitle'), t('worker.pickBody'))}
         </div>
       </fieldset>
 
