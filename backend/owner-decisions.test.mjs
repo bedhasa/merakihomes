@@ -100,6 +100,19 @@ test('TD-011: booking lookup requires both the reference and the phone used for 
   assert.equal(wrongPhone.status, 404);
   assert.equal((await wrongPhone.json()).error.code, 'LOOKUP_NOT_FOUND');
 
+  // Both fields filled in, but with a reference or phone that can't exist: "not found", not "fill in both".
+  for (const details of [
+    { reference: 'ABC-12345', phone: '+251 911 222 333' },
+    { reference: booking.reference, phone: '123' },
+  ]) {
+    const madeUp = await post(base, '/api/bookings/lookup', { mode: 'reference', ...details });
+    assert.equal(madeUp.status, 404, JSON.stringify(details));
+    assert.equal((await madeUp.json()).error.code, 'LOOKUP_NOT_FOUND');
+  }
+  const blank = await post(base, '/api/bookings/lookup', { mode: 'reference', reference: '  ', phone: '+251911222333' });
+  assert.equal(blank.status, 400);
+  assert.equal((await blank.json()).error.code, 'LOOKUP_DETAILS_REQUIRED');
+
   const found = await post(base, '/api/bookings/lookup', {
     mode: 'reference',
     reference: booking.reference.toLowerCase(),

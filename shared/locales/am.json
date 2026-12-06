@@ -275,7 +275,8 @@
       "pickBody": "በመረጡት ሰዓት ማን ነፃ እንደሆነ ይመልከቱ እና ይምረጡ።",
       "noneFree": "በዚያ ሰዓት ነፃ የሆነ ባለሙያ የለም። «እርስዎ ይምረጡልኝ»ን ይምረጡ፤ ሰው አፈላልገን ከጉብኝቱ በፊት እናሳይዎታለን።",
       "listUnavailable": "ዝርዝሩን አሁን መጫን አልቻልንም። «እርስዎ ይምረጡልኝ»ን ይምረጡ፤ ሰው አፈላልገን ከጉብኝቱ በፊት እናሳይዎታለን።",
-      "listLabel": "በመረጡት ሰዓት ነፃ የሆኑ ባለሙያዎች"
+      "listLabel": "በመረጡት ሰዓት ነፃ የሆኑ ባለሙያዎች",
+      "tryAnotherTime": "ሌላ ሰዓት ይምረጡ"
     },
     "summary": {
       "ariaLabel": "የቦታ ማስያዝ ማጠቃለያ",
@@ -307,6 +308,7 @@
       "background": "ዳራ የተረጋገጠ",
       "guarantee": "የእርካታ ዋስትና"
     },
+    "askMerk": "ጥያቄ አለዎት? ከMerk ጋር ይወያዩ",
     "received": {
       "paymentByTeam": "በመስመር ላይ ምንም ክፍያ አይወሰድም። ቡድናችን የመጨረሻውን ዋጋ እና ክፍያ ከእርስዎ ጋር ያረጋግጣል።"
     },
@@ -517,7 +519,7 @@
     "NOT_FOUND": "አልተገኘም።",
     "UPSTREAM_TIMEOUT": "Meraki Homes ምላሽ ለመስጠት ረጅም ጊዜ ወስዷል። እባክዎ እንደገና ይሞክሩ።",
     "LOOKUP_DETAILS_REQUIRED": "የቦታ ማስያዝ ማጣቀሻዎን እና ለጥያቄው የተጠቀሙበትን ስልክ ቁጥር ያስገቡ።",
-    "LOOKUP_NOT_FOUND": "ከዚህ ማጣቀሻ እና ስልክ ቁጥር ጋር የሚዛመድ ጥያቄ አልተገኘም።",
+    "LOOKUP_NOT_FOUND": "በዚህ መረጃ የተገኘ ጥያቄ የለም። ማጣቀሻውን (በMRK- ይጀምራል) እና ሲያስይዙ የተጠቀሙበትን ስልክ ቁጥር ያረጋግጡ።",
     "DEMO_PAYMENTS_DISABLED": "የመስመር ላይ ክፍያ ገና አይገኝም። ቡድናችን ክፍያውን ከእርስዎ ጋር ያረጋግጣል።",
     "SERVICE_UNAVAILABLE": "ይህ አገልግሎት አይገኝም።",
     "WORKERS_DETAILS_REQUIRED": "ባለሙያዎችን ለማየት አገልግሎት እና ወደፊት ያለ ተመራጭ ሰዓት ይምረጡ።",
@@ -878,15 +880,14 @@
   "assistant": {
     "subtitle": "የMeraki Homes AI ረዳት",
     "online": "አሁን በመስመር ላይ",
-    "prompt": "ስለ አገልግሎቶች፣ ዋጋ ወይም ቦታ ማስያዝ ይጠይቁ",
     "closeChat": "ውይይቱን ዝጋ",
     "openAssistant": "የMerk ረዳትን ክፈት",
     "closeAssistant": "የMerk ረዳትን ዝጋ",
-    "chatWithMeraki": "ከMeraki ጋር ይወያዩ",
+    "chatWithMeraki": "ከMerk ጋር ይወያዩ",
     "replyLanguage": "የምላሽ ቋንቋ",
     "languageAuto": "ራስ-ሰር",
-    "inputLabel": "ለMeraki Homes ረዳት ለAgaz AI መልዕክት ይጻፉ",
-    "placeholder": "Agaz AIን ስለ Meraki Homes ይጠይቁ...",
+    "inputLabel": "ለMeraki Homes ረዳት ለMerk መልዕክት ይጻፉ",
+    "placeholder": "Merkን ስለ አገልግሎቶች፣ ዋጋ ወይም ቦታ ማስያዝ ይጠይቁ…",
     "send": "መልዕክት ላክ",
     "waitForReply": "እባክዎ ምላሹን ይጠብቁ",
     "enterMessage": "ለመላክ መልዕክት ያስገቡ",
@@ -900,7 +901,7 @@
     "actionPricing": "ዋጋ",
     "actionSupport": "ድጋፍ ያግኙ",
     "typing": "Merk እየመለሰ ነው",
-    "welcome": "👋 ሰላም፣ እንኳን ወደ Meraki Homes በደህና መጡ! እኔ Agaz AI ነኝ፣ የMeraki Homes ረዳት። በአገልግሎቶች፣ በዋጋ እና በቦታ ማስያዝ ጥያቄዎች ልረዳዎ እችላለሁ።",
+    "welcome": "👋 ሰላም፣ እንኳን ወደ Meraki Homes በደህና መጡ! እኔ Merk ነኝ፣ የMeraki Homes ረዳት። በአገልግሎቶች፣ በዋጋ እና በቦታ ማስያዝ ጥያቄዎች ልረዳዎ እችላለሁ።",
     "helpTopics": "ለመጀመር የአገልግሎት ጥያቄ ይምረጡ። የኦፕሬሽንስ ቡድኑ የቦታ ማስያዝ ጥያቄውን ከገመገመ በኋላ ተገኝነትን፣ የመጨረሻ የሥራ ወሰንን እና ዋጋን ያረጋግጣል።",
     "errorReply": "ረዳቱ መልስ መስጠት አልቻለም። እባክዎ እንደገና ይሞክሩ።",
     "errorUnexpected": "ረዳቱ ያልተጠበቀ ምላሽ መልሷል። እባክዎ እንደገና ይሞክሩ።",

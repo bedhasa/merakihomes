@@ -13,6 +13,12 @@ const notoSansEthiopic = Noto_Sans_Ethiopic({
   display: 'swap',
 });
 
+/**
+ * Without this the page painted light and only turned dark once React had loaded, and a click on the theme
+ * button in that moment did nothing. Same preference order as ThemeProvider: cookie, saved choice, system.
+ */
+const themeScript = `(function(){try{var m=document.cookie.match(/(?:^|; )meraki-theme=(dark|light)/);var s=(m&&m[1])||localStorage.getItem('theme');var d=s?s==='dark':matchMedia('(prefers-color-scheme: dark)').matches;var r=document.documentElement;r.classList.toggle('dark',d);r.style.colorScheme=d?'dark':'light';}catch(e){}})();`;
+
 type Props = {
   children: React.ReactNode;
   params: Promise<{ locale: string }>;
@@ -49,6 +55,10 @@ export default async function LocaleLayout({ children, params }: Props) {
 
   return (
     <html lang={locale} suppressHydrationWarning>
+      <head>
+        {/* Applies the saved theme before the first paint (ThemeProvider takes over once React loads). */}
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body className={`${notoSansEthiopic.variable} font-sans antialiased`}>
         <NextIntlClientProvider locale={locale} messages={messages}>
           <ThemeProvider>{children}</ThemeProvider>
