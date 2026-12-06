@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -79,7 +79,11 @@ try {
     (SELECT count(*)::int FROM payments) AS payments,
     (SELECT count(*)::int FROM booking_items) AS booking_items`);
   const counts = result.rows[0];
-  if (counts.migrations !== 14 || counts.services < 1) throw new Error('Schema verification failed.');
+  const expectedMigrations = readdirSync(resolve(root, 'backend/migrations')).filter((file) =>
+    file.endsWith('.sql'),
+  ).length;
+  if (counts.migrations !== expectedMigrations || counts.services < 1)
+    throw new Error('Schema verification failed.');
   console.log(
     JSON.stringify(
       {
