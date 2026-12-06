@@ -46,20 +46,46 @@ const metaTitleKeys: Record<
   'my-account': 'accountTitle',
 };
 
+// Catalogue page titles use the real, localized name from the API. A short timeout keeps a slow or
+// unreachable API from delaying the page; a readable version of the slug is the fallback.
+type CatalogueRow = { id: string; name: string; category?: { id: string; name: string } };
+async function catalogueName(locale: string, kind: 'services' | 'categories', id: string): Promise<string | null> {
+  const backend = process.env.API_BASE_URL || `http://127.0.0.1:${process.env.API_PORT || '5000'}`;
+  try {
+    const path = kind === 'services' ? `/api/services/${encodeURIComponent(id)}` : '/api/services';
+    const response = await fetch(new URL(path, backend), {
+      headers: { 'X-Locale': locale },
+      signal: AbortSignal.timeout(1500),
+      cache: 'no-store',
+    });
+    if (!response.ok) return null;
+    const body = (await response.json()) as { service?: CatalogueRow; services?: CatalogueRow[] };
+    if (kind === 'services') return body.service?.name || null;
+    return body.services?.find((s) => s.category?.id === id)?.category?.name || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function generateMetadata({ params }: Pick<PageProps, 'params'>): Promise<Metadata> {
   const { locale, slug = [] } = await params;
   if (!hasLocale(routing.locales, locale)) return {};
 
   const t = await getTranslations({ locale, namespace: 'meta' });
   const pageKey = slug[0] || 'home';
-  const title =
-    pageKey === 'home'
-      ? t('homeTitle')
-      : pageKey === 'services' && slug[1]
-        ? t('serviceTitle', { name: slug[1].replaceAll('_', ' ') })
-        : metaTitleKeys[pageKey]
-          ? t(metaTitleKeys[pageKey])
-          : t('titleDefault');
+  const readable = (value: string) => value.replaceAll(/[-_]+/g, ' ').replace(/^./, (c) => c.toUpperCase());
+  let title: string;
+  if (pageKey === 'home') title = t('homeTitle');
+  else if (pageKey === 'services' && slug[1])
+    title = t('serviceTitle', { name: (await catalogueName(locale, 'services', slug[1])) || readable(slug[1]) });
+  else if (pageKey === 'categories' && slug[1]) {
+    const name = (await catalogueName(locale, 'categories', slug[1])) || readable(slug[1]);
+    // A category already named "… Service" would otherwise read "Cleaning Service Services".
+    title = /services?$|አገልግሎቶ?ች?$|አገልግሎት$/iu.test(name.trim()) ? name : t('categoryTitle', { name });
+  }
+  else if (metaTitleKeys[pageKey]) title = t(metaTitleKeys[pageKey]);
+  // Unknown paths render the not-found view; the layout's title template adds "| Meraki Homes".
+  else title = (await getTranslations({ locale, namespace: 'common' }))('notFound');
 
   return {
     title,

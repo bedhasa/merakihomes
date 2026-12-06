@@ -1,6 +1,9 @@
-import { Booking, ServiceCategory, ServicePackage } from './types';
+import { Booking, CatalogueCategory, CatalogueService, ServicePackage, ServiceQuestion } from './types';
 import { defaultLocale, isUiLocale, type UiLocale } from './locales/config';
 import { formatDate } from './utils/formatters';
+import type { PublicTrust, WorkerLanguage } from './workers/trust';
+
+export type { PublicTrust, TrustBadges, WorkerLanguage } from './workers/trust';
 
 let apiLocale: UiLocale = defaultLocale;
 
@@ -79,7 +82,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
-export async function getServices(): Promise<ServiceCategory[]> {
+export async function getServices(): Promise<CatalogueService[]> {
   const data = await request<{
     services: Array<
       Record<string, unknown> & {
@@ -91,6 +94,8 @@ export async function getServices(): Promise<ServiceCategory[]> {
         durationMinutes: number;
         image: string;
         pricing_type?: 'fixed' | 'quotation';
+        displayOrder: number;
+        category: CatalogueCategory;
       }
     >;
   }>('/api/services');
@@ -101,12 +106,12 @@ export async function getServices(): Promise<ServiceCategory[]> {
     rating: 0,
     reviewsCount: 0,
     addons: [],
-  })) as ServiceCategory[];
+  })) as CatalogueService[];
 }
 
 export async function getServiceDetails(
   serviceId: string,
-): Promise<{ service: ServiceCategory; packages: ServicePackage[] }> {
+): Promise<{ service: CatalogueService; packages: ServicePackage[]; questions: ServiceQuestion[] }> {
   const data = await request<{
     service: Record<string, unknown> & {
       id: string;
@@ -126,6 +131,7 @@ export async function getServiceDetails(
       currency: 'ETB' | 'USD';
       durationMinutes: number;
     }>;
+    questions?: ServiceQuestion[];
   }>(`/api/services/${encodeURIComponent(serviceId)}`);
   return {
     service: {
@@ -135,8 +141,9 @@ export async function getServiceDetails(
       rating: 0,
       reviewsCount: 0,
       addons: [],
-    } as ServiceCategory,
+    } as CatalogueService,
     packages: data.packages,
+    questions: data.questions ?? [],
   };
 }
 
@@ -155,7 +162,18 @@ export type EligibleWorker = {
   isDemo: boolean;
   distanceKm: number | null;
   availability: 'available' | 'busy' | 'needs_confirmation';
-};
+} & Omit<PublicTrust, 'name'>;
+/** The public profile route omits the booking-time fields (rate, distance, availability, demo flag). */
+export type PublicWorkerProfile = Omit<
+  EligibleWorker,
+  'baseRate' | 'rateCurrency' | 'isDemo' | 'distanceKm' | 'availability'
+>;
+export type PublicWorkerReview = { rating: number; comment: string; submittedAt: string };
+export async function getWorkerPublicProfile(
+  id: string,
+): Promise<{ worker: PublicWorkerProfile; reviews: PublicWorkerReview[] }> {
+  return request(`/api/workers/${encodeURIComponent(id)}/profile`);
+}
 export async function getEligibleWorkers(input: {
   serviceId: string;
   requestedStart: string;
@@ -541,6 +559,17 @@ export async function postContact(payload: {
 }): Promise<void> {
   await request('/api/contact', { method: 'POST', body: JSON.stringify(payload) });
 }
+/** What a client sees of a worker on their booking: display name and trust badges only. */
+export type BookingWorker = {
+  workerId: string;
+  name: string;
+  photoUrl: string;
+  rating: number | null;
+  reviewCount: number;
+  /** 'preferred' before assignment; otherwise the assignment status ('assigned', 'confirmed', ...). */
+  status: string;
+  trust: PublicTrust;
+};
 export type PublicBookingStatus = {
   reference: string;
   status: string;
@@ -550,6 +579,7 @@ export type PublicBookingStatus = {
   paymentStatus?: string;
   amountPaid?: number;
   remainingBalance?: number;
+  workers?: BookingWorker[];
 };
 export type PublicBookingLookup = { mode: 'reference'; booking: PublicBookingStatus };
 /** Guest lookup needs both the booking reference and the phone number used for the request. */
@@ -650,16 +680,223 @@ export type ManagementWorker = {
   phone?: string | null;
   activeAssignments?: number;
   skills: string[];
+  /** Active, eligible and fully verified: the only workers clients can be matched with. */
+  bookable: boolean;
+  /** Warning codes such as 'no_consent', 'fayda_missing', 'police_expiring', 'no_working_hours'. Never Fayda data. */
+  warnings: string[];
 };
 export async function getManagementWorkers(): Promise<ManagementWorker[]> {
   return (await request<{ workers: ManagementWorker[] }>('/api/management/workers')).workers;
 }
+/** The detail route returns the base row only: no skills, bookable, warnings or hasProfessionalAccount. */
+export type ManagementWorkerDetail = Omit<
+  ManagementWorker,
+  'skills' | 'bookable' | 'warnings' | 'hasProfessionalAccount'
+>;
 export async function getManagementWorker(id: string): Promise<{
-  worker: ManagementWorker;
+  worker: ManagementWorkerDetail;
   services: Array<{ id: string; name: string; status: string }>;
   history: Array<{ reference: string; serviceName: string; status: string; startsAt: string | null }>;
 }> {
   return request(`/api/management/workers/${encodeURIComponent(id)}`);
+}
+// ---- Worker profiles (staff) ----
+export type WorkerDocumentType =
+  | 'fayda_front'
+  | 'fayda_back'
+  | 'police_clearance'
+  | 'medical_certificate'
+  | 'guarantee_letter'
+  | 'broker_agreement'
+  | 'training_certificate';
+export type WorkerDocumentStatus = 'pending' | 'approved' | 'rejected' | 'expired';
+export type WorkerDocument = {
+  id: string;
+  type: WorkerDocumentType;
+  status: WorkerDocumentStatus;
+  issuedOn: string | null;
+  expiresOn: string | null;
+  reviewReason: string;
+  reviewedAt: string | null;
+  reviewedBy: string | null;
+  originalFilename: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+};
+export type WorkHistoryEntry = {
+  id?: string;
+  role: string;
+  employer: string;
+  startedOn: string | null;
+  endedOn: string | null;
+  refereeName: string;
+  refereePhone: string;
+};
+export type Training = {
+  id?: string;
+  name: string;
+  issuer: string;
+  year: number | null;
+  /** A training_certificate document uploaded for this worker. */
+  documentId: string | null;
+};
+export type WorkerChecklist = {
+  consent: boolean;
+  faydaNumber: boolean;
+  faydaVerified: boolean;
+  policeClearance: 'valid' | 'pending' | 'expired' | 'missing';
+  policeExpiresOn: string | null;
+  adult: boolean;
+  services: boolean;
+  /** Informational only: false when no working hours are set, so the worker cannot be assigned yet. */
+  workingHours: boolean;
+};
+/** The editable identity and CV fields. Free-text fields are always strings ('' when empty). */
+export type WorkerProfileInput = {
+  firstName: string;
+  fathersName: string;
+  grandfathersName: string;
+  phone: string;
+  addressSubcity: string;
+  addressWoreda: string;
+  addressKebele: string;
+  addressHouseNumber: string;
+  educationLevel: string;
+  languagesOther: string;
+  emergencyName: string;
+  emergencyRelationship: string;
+  emergencyPhone: string;
+  guarantorName: string;
+  guarantorRelationship: string;
+  guarantorPhone: string;
+  guarantorAddress: string;
+  bio: string;
+  bioAm: string;
+  photoUrl: string;
+  serviceArea: string;
+  gender: 'female' | 'male' | null;
+  /** YYYY-MM-DD. Must show the worker is 18 or older. */
+  dateOfBirth: string | null;
+  yearsExperience: number | null;
+  languages: WorkerLanguage[];
+  liveArrangement: 'live_in' | 'live_out' | 'either' | null;
+  workSchedule: 'full_time' | 'part_time' | 'either' | null;
+};
+export type WorkerProfile = WorkerProfileInput & {
+  id: string;
+  workerCode: string | null;
+  fullName: string;
+  /** Only the last four digits ever leave the server, except through revealWorkerFayda. */
+  faydaLast4: string | null;
+  faydaVerifiedAt: string | null;
+  faydaVerifiedBy: string | null;
+  consentRecordedAt: string | null;
+  consentRecordedBy: string | null;
+  agreementSignedOn: string | null;
+  status: string;
+  eligibility: string;
+};
+export type WorkerProfileDetail = {
+  profile: WorkerProfile;
+  workHistory: WorkHistoryEntry[];
+  trainings: Training[];
+  documents: WorkerDocument[];
+  checklist: WorkerChecklist;
+  bookable: boolean;
+  /** Exactly what clients see for this worker. */
+  trust: PublicTrust;
+};
+const workerPath = (id: string) => `/api/management/workers/${encodeURIComponent(id)}`;
+export async function getWorkerProfile(id: string): Promise<WorkerProfileDetail> {
+  return request(`${workerPath(id)}/profile`, { cache: 'no-store' });
+}
+/** Fields left out keep their current value. */
+export async function saveWorkerProfile(id: string, input: Partial<WorkerProfileInput>): Promise<void> {
+  await request(`${workerPath(id)}/profile`, { method: 'PUT', body: JSON.stringify(input) });
+}
+export async function saveWorkerHistory(id: string, entries: WorkHistoryEntry[]): Promise<WorkHistoryEntry[]> {
+  return (
+    await request<{ workHistory: WorkHistoryEntry[] }>(`${workerPath(id)}/work-history`, {
+      method: 'PUT',
+      body: JSON.stringify({ entries }),
+    })
+  ).workHistory;
+}
+export async function saveWorkerTrainings(id: string, entries: Training[]): Promise<Training[]> {
+  return (
+    await request<{ trainings: Training[] }>(`${workerPath(id)}/trainings`, {
+      method: 'PUT',
+      body: JSON.stringify({ entries }),
+    })
+  ).trainings;
+}
+/** Takes the 12-digit FIN or 16-digit FAN. Clears any earlier verification. Returns the last four digits. */
+export async function setWorkerFayda(id: string, number: string): Promise<string> {
+  return (
+    await request<{ faydaLast4: string }>(`${workerPath(id)}/fayda`, {
+      method: 'PUT',
+      body: JSON.stringify({ number }),
+    })
+  ).faydaLast4;
+}
+export async function verifyWorkerFayda(id: string): Promise<void> {
+  await request(`${workerPath(id)}/fayda/verify`, { method: 'POST' });
+}
+/** Audited: every call is logged against the staff member. */
+export async function revealWorkerFayda(id: string): Promise<string> {
+  return (
+    await request<{ number: string }>(`${workerPath(id)}/fayda/reveal`, {
+      method: 'POST',
+      cache: 'no-store',
+    })
+  ).number;
+}
+export async function recordWorkerConsent(id: string, agreementSignedOn?: string): Promise<void> {
+  await request(`${workerPath(id)}/consent`, {
+    method: 'POST',
+    body: JSON.stringify(agreementSignedOn ? { agreementSignedOn } : {}),
+  });
+}
+export async function markWorkerBookable(id: string): Promise<void> {
+  await request(`${workerPath(id)}/make-bookable`, { method: 'POST' });
+}
+/** Sends the raw file, unmodified: documents are evidence, so they are never recompressed. */
+export async function uploadWorkerDocument(
+  id: string,
+  file: File,
+  meta: { type: WorkerDocumentType; issuedOn?: string; expiresOn?: string },
+): Promise<WorkerDocument> {
+  const headers: Record<string, string> = {
+    'Content-Type': file.type,
+    'X-Document-Type': meta.type,
+    'X-Filename': encodeURIComponent(file.name || 'document'),
+  };
+  if (meta.issuedOn) headers['X-Issued-On'] = meta.issuedOn;
+  if (meta.expiresOn) headers['X-Expires-On'] = meta.expiresOn;
+  return (
+    await request<{ document: WorkerDocument }>(`${workerPath(id)}/documents`, {
+      method: 'POST',
+      headers,
+      body: file,
+    })
+  ).document;
+}
+export async function reviewWorkerDocument(
+  id: string,
+  documentId: string,
+  input: { status: 'approved' | 'rejected'; reason?: string; issuedOn?: string | null; expiresOn?: string | null },
+): Promise<WorkerDocument> {
+  return (
+    await request<{ document: WorkerDocument }>(
+      `${workerPath(id)}/documents/${encodeURIComponent(documentId)}`,
+      { method: 'PATCH', body: JSON.stringify(input) },
+    )
+  ).document;
+}
+/** Staff sign in with a cookie session, so the plain URL opens the file in a new tab. Each view is audited. */
+export function workerDocumentFileUrl(id: string, documentId: string): string {
+  return `${workerPath(id)}/documents/${encodeURIComponent(documentId)}/file`;
 }
 export async function createManagementWorker(input: {
   name: string;
@@ -670,8 +907,13 @@ export async function createManagementWorker(input: {
   status: string;
   eligibility: string;
   serviceIds: string[];
-}): Promise<void> {
-  await request('/api/management/workers', { method: 'POST', body: JSON.stringify(input) });
+}): Promise<string> {
+  return (
+    await request<{ worker: { id: string } }>('/api/management/workers', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    })
+  ).worker.id;
 }
 export async function saveManagementWorker(
   id: string,
@@ -800,10 +1042,9 @@ export type CustomerBooking = {
   remainingBalance: number | string;
   paymentStatus?: CustomerPaymentStatus;
   items: CustomerBookingItem[];
+  workers?: BookingWorker[];
 };
-export async function getCustomerBookings(): Promise<
-  CustomerBooking[]
-> {
+export async function getCustomerBookings(): Promise<CustomerBooking[]> {
   return (
     await request<{
       bookings: CustomerBooking[];
@@ -823,7 +1064,8 @@ export type CustomerPriceProposal = {
   decidedAt: string | null;
 };
 export async function getCustomerPriceProposals(): Promise<CustomerPriceProposal[]> {
-  return (await request<{ proposals: CustomerPriceProposal[] }>('/api/customers/me/price-proposals')).proposals;
+  return (await request<{ proposals: CustomerPriceProposal[] }>('/api/customers/me/price-proposals'))
+    .proposals;
 }
 export type ChapaInitializationInput = {
   bookingReference: string;
@@ -987,10 +1229,35 @@ export async function saveManagementCustomer(
     body: JSON.stringify(input),
   });
 }
-export type ManagementService = {
+export type ManagementCategory = {
+  id: string;
+  name: string;
+  name_am: string | null;
+  description: string;
+  description_am: string | null;
+  image: string;
+  display_order: number;
+  is_active: boolean;
+  service_count?: number;
+  visible_service_count?: number;
+};
+export type ManagementCategoryInput = {
   id: string;
   name: string;
   description: string;
+  image: string;
+  displayOrder: number;
+  active: boolean;
+};
+export type ManagementService = {
+  id: string;
+  name: string;
+  name_am?: string | null;
+  description: string;
+  description_am?: string | null;
+  category_id: string;
+  category_name?: string;
+  display_order: number;
   pricing_type: 'fixed' | 'quotation';
   base_price: string | number;
   currency: string;
@@ -998,11 +1265,14 @@ export type ManagementService = {
   is_active: boolean;
   image?: string;
   estimated_duration_minutes?: number;
+  package_count?: number;
 };
 export type ManagementServicePackage = {
   id: string;
   name: string;
+  name_am?: string | null;
   description: string;
+  description_am?: string | null;
   base_price: string | number;
   currency: 'ETB' | 'USD';
   estimated_duration_minutes: number;
@@ -1135,8 +1405,35 @@ export async function saveManagementServiceQuestions(
 export async function getManagementServices(): Promise<ManagementService[]> {
   return (await request<{ services: ManagementService[] }>('/api/management/services')).services;
 }
+export async function getManagementCategories(): Promise<ManagementCategory[]> {
+  return (await request<{ categories: ManagementCategory[] }>('/api/management/categories')).categories;
+}
+export async function createManagementCategory(input: ManagementCategoryInput): Promise<ManagementCategory> {
+  return (
+    await request<{ category: ManagementCategory }>('/api/management/categories', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    })
+  ).category;
+}
+export async function saveManagementCategory(
+  id: string,
+  input: Omit<ManagementCategoryInput, 'id'>,
+): Promise<ManagementCategory> {
+  return (
+    await request<{ category: ManagementCategory }>(`/api/management/categories/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    })
+  ).category;
+}
+export async function deleteManagementCategory(id: string): Promise<void> {
+  await request(`/api/management/categories/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
 export async function createManagementService(input: {
   id: string;
+  categoryId: string;
+  displayOrder?: number;
   name: string;
   description: string;
   pricingType: 'fixed' | 'quotation';
@@ -1149,21 +1446,36 @@ export async function createManagementService(input: {
 }): Promise<void> {
   await request('/api/management/services', { method: 'POST', body: JSON.stringify(input) });
 }
-export async function saveManagementService(service: ManagementService): Promise<void> {
-  await request(`/api/management/services/${encodeURIComponent(service.id)}`, {
-    method: 'PATCH',
-    body: JSON.stringify({
-      name: service.name,
-      description: service.description,
-      pricingType: service.pricing_type,
-      basePrice: Number(service.base_price),
-      currency: service.currency,
-      unit: service.unit,
-      durationMinutes: service.estimated_duration_minutes,
-      image: service.image || '',
-      active: service.is_active,
-    }),
-  });
+export async function saveManagementService(service: ManagementService): Promise<ManagementService> {
+  const { service: saved } = await request<{ service: ManagementService }>(
+    `/api/management/services/${encodeURIComponent(service.id)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({
+        name: service.name,
+        description: service.description,
+        categoryId: service.category_id,
+        displayOrder: service.display_order,
+        pricingType: service.pricing_type,
+        basePrice: Number(service.base_price),
+        currency: service.currency,
+        unit: service.unit,
+        durationMinutes: service.estimated_duration_minutes,
+        image: service.image || '',
+        active: service.is_active,
+      }),
+    },
+  );
+  return saved;
+}
+export async function deleteManagementService(id: string): Promise<void> {
+  await request(`/api/management/services/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+export async function deleteManagementServicePackage(serviceId: string, packageId: string): Promise<void> {
+  await request(
+    `/api/management/services/${encodeURIComponent(serviceId)}/packages/${encodeURIComponent(packageId)}`,
+    { method: 'DELETE' },
+  );
 }
 export async function getManagementServicePackages(serviceId: string): Promise<ManagementServicePackage[]> {
   return (

@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { randomBytes, scryptSync } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import { createApp, demoPaymentsEnabled, migrate } from './index.mjs';
+import { verifyWorkerForTests } from './test-support/workers.mjs';
 import { haversineMeters } from './geo.mjs';
 
 const hashPassword = (password) => {
@@ -32,7 +33,7 @@ async function fixture(t) {
     query: (...args) => db.query(...args),
     connect: async () => ({ query: (...args) => db.query(...args), release() {} }),
   };
-  await migrate(pool, { skipBtreeGist: true });
+  await migrate(pool, { skipBtreeGist: true, skipMigrations: ['023'] });
   const password = 'StaffPassword123!';
   await db.query('INSERT INTO staff_users(full_name,email,password_hash,role_id) VALUES($1,$2,$3,$4)', [
     'Decision Admin',
@@ -40,7 +41,7 @@ async function fixture(t) {
     hashPassword(password),
     'admin',
   ]);
-  const server = createServer(createApp({ pool }));
+  const server = createServer(createApp({ pool, translateCatalogue: async () => null }));
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(async () => {
     server.close();
@@ -98,6 +99,19 @@ test('TD-011: booking lookup requires both the reference and the phone used for 
   });
   assert.equal(wrongPhone.status, 404);
   assert.equal((await wrongPhone.json()).error.code, 'LOOKUP_NOT_FOUND');
+
+  // Both fields filled in, but with a reference or phone that can't exist: "not found", not "fill in both".
+  for (const details of [
+    { reference: 'ABC-12345', phone: '+251 911 222 333' },
+    { reference: booking.reference, phone: '123' },
+  ]) {
+    const madeUp = await post(base, '/api/bookings/lookup', { mode: 'reference', ...details });
+    assert.equal(madeUp.status, 404, JSON.stringify(details));
+    assert.equal((await madeUp.json()).error.code, 'LOOKUP_NOT_FOUND');
+  }
+  const blank = await post(base, '/api/bookings/lookup', { mode: 'reference', reference: '  ', phone: '+251911222333' });
+  assert.equal(blank.status, 400);
+  assert.equal((await blank.json()).error.code, 'LOOKUP_DETAILS_REQUIRED');
 
   const found = await post(base, '/api/bookings/lookup', {
     mode: 'reference',
@@ -203,6 +217,7 @@ test('TD-002: cancelling a service item frees its assigned worker', async (t) =>
       "INSERT INTO workers(full_name,operational_status,eligibility_status) VALUES('Freed Worker','active','eligible') RETURNING id",
     )
   ).rows[0];
+  await verifyWorkerForTests(db, worker.id);
   const assignment = (
     await db.query(
       "INSERT INTO booking_assignments(booking_id,booking_item_id,worker_id,assignment_status,assigned_by,assignment_start,assignment_end) VALUES($1,$2,$3,'assigned','test',now()+interval '1 day',now()+interval '1 day 2 hours') RETURNING id",
@@ -287,6 +302,7 @@ test('TD-012: public professional endpoints round coordinates; the professional 
     await db.query(`INSERT INTO workers(full_name,operational_status,eligibility_status,service_area,base_rate,rate_currency,rating,review_count)
     VALUES('Precise Worker','active','eligible','Bole',450,'ETB',4.8,10) RETURNING id`)
   ).rows[0];
+  await verifyWorkerForTests(db, worker.id);
   await db.query('INSERT INTO worker_auth(worker_id,phone,password_hash) VALUES($1,$2,$3)', [
     worker.id,
     '251911555666',
@@ -366,6 +382,7 @@ test('TD-006: two workers on one booking can each open a location-sharing sessio
       ).rows[0].id,
     );
   for (const workerId of workers) {
+    await verifyWorkerForTests(db, workerId);
     await db.query(
       "INSERT INTO booking_location_sharing(booking_id,worker_id,status,expires_at) VALUES($1,$2,'pending_customer_consent',now()+interval '1 hour')",
       [booking.id, workerId],

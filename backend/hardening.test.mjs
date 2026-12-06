@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { randomBytes, scryptSync } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import { createApp, migrate } from './index.mjs';
+import { verifyWorkerForTests } from './test-support/workers.mjs';
 
 const hashPassword = (password) => {
   const salt = randomBytes(16);
@@ -19,7 +20,7 @@ async function fixture(t) {
     query: (...args) => db.query(...args),
     connect: async () => ({ query: (...args) => db.query(...args), release() {} }),
   };
-  await migrate(pool, { skipBtreeGist: true });
+  await migrate(pool, { skipBtreeGist: true, skipMigrations: ['023'] });
   const password = 'StaffPassword123!';
   await db.query('INSERT INTO staff_users(full_name,email,password_hash,role_id) VALUES($1,$2,$3,$4)', [
     'Hardening Admin',
@@ -27,7 +28,7 @@ async function fixture(t) {
     hashPassword(password),
     'admin',
   ]);
-  const server = createServer(createApp({ pool }));
+  const server = createServer(createApp({ pool, translateCatalogue: async () => null }));
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(async () => {
     server.close();
@@ -148,6 +149,7 @@ test('TD-007: an availability window ending before midnight does not cover a job
       "INSERT INTO workers(full_name,operational_status,eligibility_status) VALUES('Late Shift Worker','active','eligible') RETURNING id",
     )
   ).rows[0];
+  await verifyWorkerForTests(db, worker.id);
   await db.query(
     "INSERT INTO worker_services(worker_id,service_id,qualification_status,qualification_name) VALUES($1,$2,'verified','Plumbing')",
     [worker.id, serviceId],
@@ -212,6 +214,7 @@ test('TD-023: a deactivated professional credential cannot sign in', async (t) =
       "INSERT INTO workers(full_name,operational_status,eligibility_status) VALUES('Inactive Credential','active','eligible') RETURNING id",
     )
   ).rows[0];
+  await verifyWorkerForTests(db, worker.id);
   await db.query('INSERT INTO worker_auth(worker_id,phone,password_hash) VALUES($1,$2,$3)', [
     worker.id,
     '251911000999',

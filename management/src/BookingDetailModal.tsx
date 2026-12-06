@@ -430,6 +430,18 @@ const AssignTab: React.FC<{
       .catch((e) => setError(errorText(e)));
   }, []);
   const item = items.find((i) => i.id === itemId);
+  // Only workers who are fully checked (bookable) can be assigned, and they must offer this service.
+  const candidates = workers.filter((w) => w.bookable && (!item || w.skills.includes(item.serviceName)));
+  // What the customer picked on the website. Meraki's own suggested_worker_id is never shown as their choice.
+  const chosenId = item?.workerSelectionMode === 'customer_selected' ? item.preferredWorkerId : null;
+  const chosenWorker = chosenId ? workers.find((w) => w.id === chosenId) : undefined;
+  const chosenSelectable = Boolean(chosenWorker && candidates.some((w) => w.id === chosenWorker.id));
+  const others = candidates.filter((w) => w.id !== chosenId);
+  // A worker with no working hours stays bookable, but the assignment check cannot place them on any day.
+  const noHours = (w: ManagementWorker | undefined) => Boolean(w?.warnings.includes('no_working_hours'));
+  const noHoursReason = (w: ManagementWorker) =>
+    `${w.name} cannot be assigned yet: working hours not set. Add their working hours, or pick another professional.`;
+  const selectedWorker = workers.find((w) => w.id === workerId);
   const approved = proposals.filter(
     (p) => p.itemId === itemId && p.status === 'accepted' && p.proposedValues.replaceWorkerId,
   );
@@ -449,6 +461,20 @@ const AssignTab: React.FC<{
         <p role="status" className="mt-2 text-xs text-emerald-800">
           {notice}
         </p>
+      ) : null}
+      {chosenId ? (
+        <div
+          data-testid="customer-choice"
+          className={`mt-3 rounded-lg p-3 text-xs ${chosenSelectable ? 'bg-emerald-50 text-emerald-900' : 'bg-amber-50 text-amber-900'}`}
+        >
+          <p className="font-semibold">Customer&apos;s choice</p>
+          <p className="mt-0.5">
+            {chosenWorker ? chosenWorker.name : 'The worker the customer picked'}
+            {chosenSelectable
+              ? ` is bookable${noHours(chosenWorker) ? ', but their working hours are not set, so they cannot be assigned yet' : '. Choose them below to honour the request'}.`
+              : ' cannot be assigned right now: they are not bookable for this service. Pick another professional, and tell the customer.'}
+          </p>
+        </div>
       ) : null}
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <label className="text-xs font-medium">
@@ -477,15 +503,26 @@ const AssignTab: React.FC<{
             className="mt-1 h-10 w-full rounded-lg border px-2 text-sm"
           >
             <option value="">Choose</option>
-            {workers
-              .filter((w) => !item || w.skills.includes(item.serviceName))
-              .map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} · {w.serviceArea || 'area not set'}
-                </option>
-              ))}
+            {chosenWorker && chosenSelectable ? (
+              <option value={chosenWorker.id}>
+                Customer&apos;s choice: {chosenWorker.name} · {chosenWorker.serviceArea || 'area not set'}
+                {noHours(chosenWorker) ? ' · working hours not set' : ''}
+              </option>
+            ) : null}
+            {others.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.name} · {w.serviceArea || 'area not set'}
+                {noHours(w) ? ' · working hours not set' : ''}
+              </option>
+            ))}
           </select>
         </label>
+        {selectedWorker && noHours(selectedWorker) ? (
+          <p role="status" data-testid="no-working-hours" className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900 sm:col-span-2">
+            Working hours not set for {selectedWorker.name}. They are bookable, but cannot be assigned until their working hours
+            are added.
+          </p>
+        ) : null}
         <label className="text-xs font-medium sm:col-span-2">
           Reason
           <input
@@ -577,7 +614,7 @@ const AssignTab: React.FC<{
             setReason('');
             await onUpdated();
           } catch (e) {
-            setError(errorText(e));
+            setError(selectedWorker && noHours(selectedWorker) ? noHoursReason(selectedWorker) : errorText(e));
           } finally {
             setBusy(false);
           }

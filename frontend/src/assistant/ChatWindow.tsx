@@ -43,7 +43,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     animate={{ opacity: 1, y: 0, scale: 1 }}
     exit={{ opacity: 0, y: 10, scale: 0.98 }}
     transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-    className="fixed inset-x-4 bottom-[92px] z-[80] flex max-h-[calc(100dvh-7.5rem)] min-h-[min(420px,calc(100dvh-7.5rem))] origin-bottom-right flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-[#102A43]/20 dark:border-slate-700 dark:bg-slate-900 sm:inset-x-auto sm:bottom-28 sm:right-8 sm:w-[min(24rem,calc(100vw-3rem))]"
+    className="fixed inset-x-4 bottom-[calc(92px+var(--meraki-bottom-bar,0px))] z-[80] flex max-h-[calc(100dvh-7.5rem-var(--meraki-bottom-bar,0px))] min-h-[min(420px,calc(100dvh-7.5rem-var(--meraki-bottom-bar,0px)))] origin-bottom-right flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-[#102A43]/20 dark:border-slate-700 dark:bg-slate-900 sm:inset-x-auto sm:bottom-[calc(7rem+var(--meraki-bottom-bar,0px))] sm:right-8 sm:w-[min(24rem,calc(100vw-3rem))]"
   >
     <ChatHeader onClose={onClose} closeButtonRef={closeButtonRef} />
     <ChatBody messages={messages} isTyping={isTyping} />

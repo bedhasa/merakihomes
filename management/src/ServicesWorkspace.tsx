@@ -1,374 +1,411 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Plus, Search } from 'lucide-react';
 import {
   ApiError,
   createManagementService,
+  getManagementCategories,
   getManagementServices,
+  ManagementCategory,
   ManagementService,
   saveManagementService,
 } from '@shared/api';
-import { ImageUploadField } from './ImageUploadField';
-import { ServicePackageEditor } from './ServicePackageEditor';
-import { ServiceQuestionsEditor } from './ServiceQuestionsEditor';
+import {
+  EmptyState,
+  errorText,
+  formatMoney,
+  controlClass,
+  ListSkeleton,
+  LoadError,
+  PageHeader,
+  plural,
+  primaryButton,
+  ReorderButtons,
+  RowMenu,
+  secondaryButton,
+  SidePanel,
+  StatusBadge,
+  Thumb,
+  toast,
+  useUnsavedChanges,
+} from './catalogue/kit';
+import { emptyServiceForm, ServiceFields, ServiceForm, validateService } from './catalogue/ServiceFields';
+import { useServiceActions } from './catalogue/useServiceActions';
 
-const errorText = (e: unknown) => (e instanceof ApiError ? e.message : 'The API could not be reached.');
+export const priceLabel = (s: Pick<ManagementService, 'pricing_type' | 'base_price' | 'currency' | 'unit'>) =>
+  s.pricing_type === 'fixed' ? `From ${formatMoney(s.base_price, s.currency)} / ${s.unit}` : 'Quote after review';
 
-export const ServicesWorkspace: React.FC = () => {
-  const [rows, setRows] = useState<ManagementService[]>([]);
-  const [busy, setBusy] = useState(true);
-  const [savingId, setSavingId] = useState('');
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+export const ServicesWorkspace: React.FC<{ navigate: (to: string) => void }> = ({ navigate }) => {
+  const [services, setServices] = useState<ManagementService[]>([]);
+  const [categories, setCategories] = useState<ManagementCategory[]>([]);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [loadError, setLoadError] = useState('');
   const [query, setQuery] = useState('');
-  const [openId, setOpenId] = useState<string | null>(null);
-  const load = () => {
-    setBusy(true);
-    setError('');
-    getManagementServices()
-      .then(setRows)
-      .catch((e) => setError(errorText(e)))
-      .finally(() => setBusy(false));
+  const [categoryFilter, setCategoryFilter] = useState(
+    () => new URLSearchParams(location.search).get('category') || '',
+  );
+  const [creating, setCreating] = useState(false);
+  const [reordering, setReordering] = useState(false);
+
+  const load = () =>
+    Promise.all([getManagementServices(), getManagementCategories()])
+      .then(([list, cats]) => {
+        setServices(list);
+        setCategories(cats);
+        setStatus('ready');
+      })
+      .catch((e) => {
+        setLoadError(errorText(e));
+        setStatus('error');
+      });
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const changeFilter = (value: string) => {
+    setCategoryFilter(value);
+    history.replaceState({}, '', value ? `/services?category=${encodeURIComponent(value)}` : '/services');
   };
-  useEffect(load, []);
-  const update = (id: string, patch: Partial<ManagementService>) =>
-    setRows((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)));
-  const save = async (s: ManagementService) => {
-    setSavingId(s.id);
-    setError('');
+
+  const open = (s: ManagementService, tab?: string) =>
+    navigate(`/services/${encodeURIComponent(s.id)}${tab ? `?tab=${tab}` : ''}`);
+  const actions = useServiceActions({
+    onChanged: () => void load(),
+    onAddPackage: (s) => open(s, 'packages'),
+  });
+
+  const needle = query.trim().toLowerCase();
+  const groups = useMemo(
+    () =>
+      categories
+        .filter((c) => !categoryFilter || c.id === categoryFilter)
+        .map((c) => ({
+          category: c,
+          items: services.filter(
+            (s) =>
+              s.category_id === c.id &&
+              (!needle || `${s.name} ${s.name_am || ''} ${s.description} ${s.id}`.toLowerCase().includes(needle)),
+          ),
+        }))
+        .filter((g) => g.items.length > 0 || (!needle && categoryFilter === g.category.id)),
+    [categories, services, categoryFilter, needle],
+  );
+
+  const move = async (items: ManagementService[], index: number, direction: -1 | 1) => {
+    const next = [...items];
+    const [item] = next.splice(index, 1);
+    next.splice(index + direction, 0, item);
+    const renumbered = next.map((s, i) => ({ ...s, display_order: i + 1 }));
+    const changed = renumbered.filter((s) => items.find((r) => r.id === s.id)?.display_order !== s.display_order);
+    setServices((prev) => prev.map((s) => renumbered.find((r) => r.id === s.id) || s));
+    setReordering(true);
     try {
-      await saveManagementService(s);
-      setNotice(`${s.name} saved. Website and mobile catalogue now use this price and copy.`);
+      for (const s of changed) await saveManagementService(s);
     } catch (e) {
-      setError(errorText(e));
+      toast(errorText(e), 'error');
+      await load();
     } finally {
-      setSavingId('');
+      setReordering(false);
     }
   };
-  const shown = rows.filter((s) =>
-    `${s.name} ${s.description} ${s.id}`.toLowerCase().includes(query.toLowerCase()),
+
+  const newButton = (
+    <button type="button" onClick={() => setCreating(true)} className={primaryButton}>
+      <Plus size={16} aria-hidden />
+      New service
+    </button>
   );
+
+  let body: React.ReactNode;
+  if (status === 'loading') body = <ListSkeleton rows={4} />;
+  else if (status === 'error') body = <LoadError message={loadError} onRetry={() => void load()} />;
+  else if (!categories.length)
+    body = (
+      <EmptyState
+        title="Create a category first"
+        body="Every service belongs to a category, such as Cleaning or Childcare. Create one, then come back to add services."
+        action={
+          <button type="button" onClick={() => navigate('/categories')} className={primaryButton}>
+            Go to categories
+          </button>
+        }
+      />
+    );
+  else if (!services.length)
+    body = (
+      <EmptyState
+        title="No services yet"
+        body="Add the first service customers can book. You'll add its packages and prices next."
+        action={newButton}
+      />
+    );
+  else
+    body = (
+      <>
+        <div className="mb-5 flex flex-wrap gap-3">
+          <div className="relative w-full max-w-sm">
+            <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden />
+            <label htmlFor="service-search" className="sr-only">
+              Search services
+            </label>
+            <input
+              id="service-search"
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search services"
+              className={`${controlClass} w-full pl-9`}
+            />
+          </div>
+          <label htmlFor="service-category-filter" className="sr-only">
+            Filter by category
+          </label>
+          <select
+            id="service-category-filter"
+            value={categoryFilter}
+            onChange={(e) => changeFilter(e.target.value)}
+            className={`${controlClass} min-w-[200px]`}
+          >
+            <option value="">All categories</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        {!groups.length ? (
+          <EmptyState
+            title={needle ? `No services match “${query.trim()}”` : 'No services in this category'}
+            body={needle ? 'Check the spelling or search in all categories.' : 'Add a service to this category.'}
+            action={
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('');
+                  changeFilter('');
+                }}
+                className={secondaryButton}
+              >
+                Show all services
+              </button>
+            }
+          />
+        ) : (
+          <div className="space-y-8">
+            {groups.map(({ category, items }) => (
+              <section key={category.id} aria-labelledby={`group-${category.id}`}>
+                <div className="mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <h2 id={`group-${category.id}`} className="text-base font-bold text-[#142B4A]">
+                    {category.name}
+                  </h2>
+                  <span className="text-sm text-slate-500">{plural(items.length, 'service')}</span>
+                  {!category.is_active ? (
+                    <span className="text-xs text-amber-700">
+                      Category is hidden, so none of these services are shown to customers.
+                    </span>
+                  ) : null}
+                </div>
+                {items.length ? (
+                  <div className="rounded-xl border border-slate-200 bg-white">
+                    <ul className="divide-y divide-slate-100">
+                      {items.map((s, index) => {
+                        const packages = s.package_count ?? 0;
+                        return (
+                          <li
+                            key={s.id}
+                            className="grid grid-cols-[28px_minmax(0,1fr)_36px] items-center gap-3 px-4 py-3 transition hover:bg-slate-50/70 lg:grid-cols-[28px_minmax(0,1fr)_200px_190px_96px_36px]"
+                          >
+                            <ReorderButtons
+                              name={s.name}
+                              canUp={index > 0 && !needle}
+                              canDown={index < items.length - 1 && !needle}
+                              disabled={reordering}
+                              onMove={(d) => void move(items, index, d)}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => open(s)}
+                              className="flex min-w-0 items-center gap-3 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#142B4A]/30"
+                            >
+                              <Thumb src={s.image} name={s.name} />
+                              <span className="min-w-0">
+                                <span className="block truncate font-semibold text-[#142B4A]">{s.name}</span>
+                                <span className="block truncate text-xs text-slate-500">
+                                  {s.name_am || 'Amharic translation pending'}
+                                </span>
+                                <span className="mt-1 flex flex-wrap items-center gap-2 lg:hidden">
+                                  <StatusBadge visible={s.is_active} />
+                                  <span className="text-xs text-slate-500">{priceLabel(s)}</span>
+                                </span>
+                              </span>
+                            </button>
+                            <span className="hidden text-sm text-slate-700 lg:block">{priceLabel(s)}</span>
+                            <span className="hidden text-sm lg:block">
+                              {packages ? (
+                                <span className="text-slate-700">{plural(packages, 'package')}</span>
+                              ) : (
+                                <span className="text-amber-700">No packages: can&apos;t be booked</span>
+                              )}
+                            </span>
+                            <span className="hidden lg:block">
+                              <StatusBadge visible={s.is_active} />
+                            </span>
+                            <RowMenu
+                              label={`Actions for ${s.name}`}
+                              items={[
+                                { label: 'Edit', onSelect: () => open(s) },
+                                { label: 'Manage packages', onSelect: () => open(s, 'packages') },
+                                s.is_active
+                                  ? { label: 'Hide from customers', onSelect: () => actions.setVisible(s, false) }
+                                  : { label: 'Show to customers', onSelect: () => actions.setVisible(s, true) },
+                                { label: 'Delete', danger: true, onSelect: () => actions.requestDelete(s) },
+                              ]}
+                            />
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ) : (
+                  <p className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-6 text-center text-sm text-slate-500">
+                    No services in {category.name} yet.
+                  </p>
+                )}
+              </section>
+            ))}
+          </div>
+        )}
+      </>
+    );
+
   return (
     <>
-      <div className="mb-6">
-        <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#8C6A2F]">Catalogue</p>
-        <h1 className="mt-1 text-[26px] font-bold text-[#142B4A]">Services & packages</h1>
-        <p className="mt-1.5 text-sm text-slate-500">
-          Change service copy, prices, images, and packages here. Saved values are what customers see on the
-          website and mobile booking screens.
-        </p>
-      </div>
-      {error && (
-        <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">
-          {error}
-        </p>
-      )}
-      {notice && (
-        <p role="status" className="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">
-          {notice}
-        </p>
-      )}
-      <CreateServiceForm onCreated={load} />
-      <input
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search services"
-        className="mb-4 h-11 w-full max-w-md rounded-lg border border-slate-300 bg-white px-3 text-sm"
+      <PageHeader
+        title="Services"
+        description="Each service belongs to a category and has packages that customers choose when they book."
+        action={status === 'ready' && categories.length && services.length ? newButton : undefined}
       />
-      <div className="space-y-4">
-        {shown.map((s) => (
-          <article key={s.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-            <button
-              type="button"
-              onClick={() => setOpenId(openId === s.id ? null : s.id)}
-              className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left"
-            >
-              <div className="flex min-w-0 items-center gap-3">
-                {s.image ? (
-                  <img src={s.image} alt="" className="h-12 w-12 rounded-xl object-cover" />
-                ) : (
-                  <span className="grid h-12 w-12 place-items-center rounded-xl bg-[#E9EFF5] text-xs font-bold text-[#142B4A]">
-                    {s.name.slice(0, 1)}
-                  </span>
-                )}
-                <div className="min-w-0">
-                  <h2 className="truncate font-bold text-[#142B4A]">{s.name}</h2>
-                  <p className="text-xs text-slate-500">
-                    {s.pricing_type === 'fixed' ? `${s.base_price} ${s.currency}` : 'Quoted after review'} ·{' '}
-                    {s.is_active ? 'Published' : 'Hidden'}
-                  </p>
-                </div>
-              </div>
-              <span className="text-xs font-semibold text-[#8C6A2F]">
-                {openId === s.id ? 'Hide' : 'Edit'}
-              </span>
-            </button>
-            {openId === s.id ? (
-              <div className="border-t border-slate-100 p-5">
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="text-xs font-medium">
-                    Service name
-                    <input
-                      value={s.name}
-                      onChange={(e) => update(s.id, { name: e.target.value })}
-                      className="mt-1 h-10 w-full rounded-lg border px-3 text-sm"
-                    />
-                  </label>
-                  <label className="text-xs font-medium">
-                    Pricing type
-                    <select
-                      value={s.pricing_type}
-                      onChange={(e) =>
-                        update(s.id, { pricing_type: e.target.value as ManagementService['pricing_type'] })
-                      }
-                      className="mt-1 h-10 w-full rounded-lg border px-3 text-sm"
-                    >
-                      <option value="quotation">Quote after review</option>
-                      <option value="fixed">Fixed starting price</option>
-                    </select>
-                  </label>
-                  <label className="text-xs font-medium sm:col-span-2">
-                    Description
-                    <textarea
-                      rows={2}
-                      value={s.description}
-                      onChange={(e) => update(s.id, { description: e.target.value })}
-                      className="mt-1 w-full rounded-lg border p-3 text-sm"
-                    />
-                  </label>
-                  <label className="text-xs font-medium">
-                    Starting price
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={s.base_price}
-                      onChange={(e) => update(s.id, { base_price: e.target.value })}
-                      className="mt-1 h-10 w-full rounded-lg border px-3 text-sm"
-                    />
-                  </label>
-                  <label className="text-xs font-medium">
-                    Currency
-                    <select
-                      value={s.currency}
-                      onChange={(e) => update(s.id, { currency: e.target.value })}
-                      className="mt-1 h-10 w-full rounded-lg border px-3 text-sm"
-                    >
-                      <option>ETB</option>
-                      <option>USD</option>
-                    </select>
-                  </label>
-                  <label className="text-xs font-medium">
-                    Unit
-                    <input
-                      value={s.unit}
-                      onChange={(e) => update(s.id, { unit: e.target.value })}
-                      className="mt-1 h-10 w-full rounded-lg border px-3 text-sm"
-                    />
-                  </label>
-                  <label className="text-xs font-medium">
-                    Duration (minutes)
-                    <input
-                      type="number"
-                      min="1"
-                      max="1440"
-                      value={s.estimated_duration_minutes || 60}
-                      onChange={(e) => update(s.id, { estimated_duration_minutes: Number(e.target.value) })}
-                      className="mt-1 h-10 w-full rounded-lg border px-3 text-sm"
-                    />
-                  </label>
-                  <div className="sm:col-span-2">
-                    <ImageUploadField
-                      label="Service image"
-                      value={s.image || ''}
-                      onChange={(image) => update(s.id, { image })}
-                    />
-                  </div>
-                  <label className="flex items-center gap-2 text-sm sm:col-span-2">
-                    <input
-                      type="checkbox"
-                      checked={s.is_active}
-                      onChange={(e) => update(s.id, { is_active: e.target.checked })}
-                    />
-                    Published on website and mobile
-                  </label>
-                  <button
-                    type="button"
-                    disabled={savingId === s.id}
-                    onClick={() => void save(s)}
-                    className="min-h-11 rounded-lg bg-[#142B4A] px-4 text-sm font-semibold text-white disabled:opacity-50 sm:col-span-2"
-                  >
-                    {savingId === s.id ? 'Saving…' : 'Save service'}
-                  </button>
-                </div>
-                <ServicePackageEditor serviceId={s.id} serviceName={s.name} />
-                <ServiceQuestionsEditor serviceId={s.id} />
-              </div>
-            ) : null}
-          </article>
-        ))}
-        {!busy && !shown.length && (
-          <p className="rounded-xl border bg-white p-8 text-center text-sm text-slate-500">
-            No services match.
-          </p>
-        )}
-      </div>
+      {body}
+      {creating ? (
+        <NewServicePanel
+          categories={categories}
+          defaultCategoryId={categoryFilter}
+          nextOrderFor={(categoryId) =>
+            services.filter((s) => s.category_id === categoryId).reduce((m, s) => Math.max(m, s.display_order), 0) + 1
+          }
+          onClose={() => setCreating(false)}
+          onCreated={(id) => {
+            setCreating(false);
+            navigate(`/services/${encodeURIComponent(id)}?tab=packages`);
+          }}
+        />
+      ) : null}
+      {actions.dialog}
     </>
   );
 };
 
-const CreateServiceForm: React.FC<{ onCreated: () => void }> = ({ onCreated }) => {
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [id, setId] = useState('');
-  const [image, setImage] = useState('');
-  const [price, setPrice] = useState('0');
-  const [duration, setDuration] = useState('60');
-  const [unit, setUnit] = useState('visit');
-  const [pricingType, setPricingType] = useState<'fixed' | 'quotation'>('quotation');
-  const [error, setError] = useState('');
+const NewServicePanel: React.FC<{
+  categories: ManagementCategory[];
+  defaultCategoryId: string;
+  nextOrderFor: (categoryId: string) => number;
+  onClose: () => void;
+  onCreated: (id: string) => void;
+}> = ({ categories, defaultCategoryId, nextOrderFor, onClose, onCreated }) => {
+  const initial = useMemo(() => emptyServiceForm(defaultCategoryId), [defaultCategoryId]);
+  const [form, setForm] = useState<ServiceForm>(initial);
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const dirty = JSON.stringify(form) !== JSON.stringify(initial);
+  const release = useUnsavedChanges(dirty);
+
+  const change = (patch: Partial<ServiceForm>) => {
+    setForm((f) => ({ ...f, ...patch }));
+    setErrors((prev) => {
+      const next = { ...prev };
+      Object.keys(patch).forEach((k) => delete next[k]);
+      return next;
+    });
+  };
+  const close = () => {
+    if (dirty && !window.confirm('Discard this new service?')) return;
+    onClose();
+  };
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const found = validateService(form, true);
+    setErrors(found);
+    setFormError('');
+    if (Object.keys(found).length) return;
+    setBusy(true);
+    try {
+      await createManagementService({
+        id: form.slug,
+        categoryId: form.categoryId,
+        displayOrder: nextOrderFor(form.categoryId),
+        name: form.name.trim(),
+        description: form.description.trim(),
+        pricingType: form.pricingType,
+        basePrice: form.pricingType === 'fixed' ? Number(form.price) : 0,
+        currency: 'ETB',
+        unit: form.unit.trim(),
+        durationMinutes: Number(form.duration),
+        image: form.image.trim(),
+        // New services start hidden; the service page guides adding a package before showing it.
+        active: false,
+      });
+      toast(`${form.name.trim()} created. Add a package so customers can book it.`);
+      release();
+      onCreated(form.slug);
+    } catch (err) {
+      if (err instanceof ApiError && err.fields) {
+        const mapped: Record<string, string> = {};
+        for (const [k, v] of Object.entries(err.fields)) mapped[k === 'id' ? 'slug' : k] = v;
+        setErrors(mapped);
+      }
+      setFormError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
-    <div className="mb-5 rounded-2xl border border-slate-200 bg-white">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between px-5 py-4 text-left"
-      >
-        <span className="font-bold text-[#142B4A]">Add a service</span>
-        <span className="text-xs font-semibold text-[#8C6A2F]">{open ? 'Hide' : 'Open'}</span>
-      </button>
-      {open ? (
-        <form
-          className="border-t border-slate-100 p-5"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setBusy(true);
-            setError('');
-            try {
-              await createManagementService({
-                id,
-                name,
-                description,
-                pricingType,
-                basePrice: Number(price),
-                currency: 'ETB',
-                unit,
-                durationMinutes: Number(duration),
-                image,
-                active: true,
-              });
-              setName('');
-              setId('');
-              setDescription('');
-              setImage('');
-              setPrice('0');
-              setOpen(false);
-              onCreated();
-            } catch (err) {
-              setError(errorText(err));
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          {error && (
-            <p role="alert" className="mb-3 text-xs text-red-800">
-              {error}
-            </p>
-          )}
-          <div className="grid gap-3 md:grid-cols-2">
-            <label className="text-xs font-medium">
-              Service name
-              <input
-                required
-                value={name}
-                onChange={(e) => {
-                  setName(e.target.value);
-                  setId(
-                    e.target.value
-                      .toLowerCase()
-                      .replace(/[^a-z0-9]+/g, '_')
-                      .replace(/^_|_$/g, ''),
-                  );
-                }}
-                className="mt-1 h-10 w-full rounded-lg border px-3 text-sm"
-              />
-            </label>
-            <label className="text-xs font-medium">
-              Service ID
-              <input
-                required
-                pattern="[a-z][a-z0-9_]{2,79}"
-                value={id}
-                onChange={(e) => setId(e.target.value)}
-                className="mt-1 h-10 w-full rounded-lg border px-3 text-sm"
-              />
-            </label>
-            <label className="text-xs font-medium md:col-span-2">
-              Description
-              <textarea
-                required
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                className="mt-1 min-h-20 w-full rounded-lg border p-3 text-sm"
-              />
-            </label>
-            <div className="md:col-span-2">
-              <ImageUploadField label="Service image" value={image} onChange={setImage} />
-            </div>
-            <label className="text-xs font-medium">
-              Pricing model
-              <select
-                value={pricingType}
-                onChange={(e) => setPricingType(e.target.value as 'fixed' | 'quotation')}
-                className="mt-1 h-10 w-full rounded-lg border px-3 text-sm"
-              >
-                <option value="quotation">Quote after review</option>
-                <option value="fixed">Fixed starting price</option>
-              </select>
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              <label className="text-xs font-medium">
-                Starting ETB
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={price}
-                  onChange={(e) => setPrice(e.target.value)}
-                  className="mt-1 h-10 w-full rounded-lg border px-2 text-sm"
-                />
-              </label>
-              <label className="text-xs font-medium">
-                Minutes
-                <input
-                  type="number"
-                  min="1"
-                  max="1440"
-                  value={duration}
-                  onChange={(e) => setDuration(e.target.value)}
-                  className="mt-1 h-10 w-full rounded-lg border px-2 text-sm"
-                />
-              </label>
-              <label className="text-xs font-medium">
-                Unit
-                <input
-                  required
-                  value={unit}
-                  onChange={(e) => setUnit(e.target.value)}
-                  className="mt-1 h-10 w-full rounded-lg border px-2 text-sm"
-                />
-              </label>
-            </div>
-            <button
-              disabled={busy}
-              className="min-h-11 rounded-lg bg-[#142B4A] text-sm font-semibold text-white md:col-span-2"
-            >
-              {busy ? 'Saving…' : 'Create service'}
-            </button>
-          </div>
-        </form>
-      ) : null}
-    </div>
+    <SidePanel
+      open
+      title="New service"
+      description="Start with the basics. You'll add packages and booking questions on the next screen."
+      onClose={close}
+      footer={
+        <>
+          <span className="mr-auto text-xs text-slate-500">Created as hidden until it has a package.</span>
+          <button type="button" onClick={close} className={secondaryButton}>
+            Cancel
+          </button>
+          <button type="submit" form="new-service-form" disabled={busy || uploading} className={primaryButton}>
+            {busy ? 'Creating…' : 'Create service'}
+          </button>
+        </>
+      }
+    >
+      <form id="new-service-form" noValidate onSubmit={(e) => void submit(e)}>
+        {formError ? (
+          <p role="alert" className="mb-5 rounded-lg bg-red-50 p-3 text-sm text-red-800">
+            {formError}
+          </p>
+        ) : null}
+        <ServiceFields
+          form={form}
+          errors={errors}
+          categories={categories}
+          creating
+          slugTouched={slugTouched}
+          onSlugTouched={() => setSlugTouched(true)}
+          onChange={change}
+          onUploading={setUploading}
+        />
+      </form>
+    </SidePanel>
   );
 };

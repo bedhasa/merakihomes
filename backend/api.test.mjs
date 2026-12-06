@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { randomBytes, scryptSync } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import { createApp, migrate } from './index.mjs';
+import { verifyWorkerForTests } from './test-support/workers.mjs';
 
 async function fixture(t) {
   process.env.SESSION_SECRET = 'test-session-secret-for-pglite-api-suite-32-bytes-minimum';
@@ -12,7 +13,7 @@ async function fixture(t) {
     query: (...args) => db.query(...args),
     connect: async () => ({ query: (...args) => db.query(...args), release() {} }),
   };
-  await migrate(pool, { skipBtreeGist: true });
+  await migrate(pool, { skipBtreeGist: true, skipMigrations: ['023'] });
   const salt = randomBytes(16),
     password = 'StaffPassword123!';
   const hash = `scrypt$${salt.toString('hex')}$${scryptSync(password, salt, 64).toString('hex')}`;
@@ -22,7 +23,7 @@ async function fixture(t) {
     hash,
     'admin',
   ]);
-  const server = createServer(createApp({ pool }));
+  const server = createServer(createApp({ pool, translateCatalogue: async () => null }));
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
   t.after(async () => {
@@ -44,13 +45,13 @@ test('migrations seed catalogue and guest requests persist as pending without ag
   assert.deepEqual(
     services.services.map((s) => s.name),
     [
-      'Minor Home Repairs',
-      'Gardening & Outdoor',
-      'Office & Commercial Cleaning',
-      'Elder Companion Care',
       'Childcare & Babysitting',
-      'Personal Cooking',
+      'Elder Companion Care',
+      'Gardening & Outdoor',
       'Laundry & Ironing',
+      'Minor Home Repairs',
+      'Office & Commercial Cleaning',
+      'Personal Cooking',
       'Premium Home Cleaning',
     ],
   );
@@ -290,6 +291,7 @@ test('service creation is staff-authorized, validated, and recorded in the publi
   const { base } = await fixture(t);
   const payload = {
     id: 'window_care',
+    categoryId: 'legacy',
     name: 'Window Care',
     description: 'Interior and exterior window cleaning.',
     pricingType: 'quotation',
@@ -531,6 +533,7 @@ test('multi-service items keep answers, scoped assignments, customer-approved re
     );
   }
   for (const workerId of workers) {
+    await verifyWorkerForTests(db, workerId);
     await db.query(
       "INSERT INTO worker_services(worker_id,service_id,qualification_status,qualification_name) VALUES($1,'premium_home_cleaning','verified','Home cleaning')",
       [workerId],

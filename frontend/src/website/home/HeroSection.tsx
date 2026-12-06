@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import { HeroVideoBackground } from '../../components/HeroVideoBackground';
+import { PrimaryButton } from '../../components/PrimaryButton';
 
 interface HeroSectionProps {
   onBookNow: () => void;
@@ -11,12 +11,17 @@ interface HeroSectionProps {
 
 export const HeroSection: React.FC<HeroSectionProps> = ({ onBookNow, onExploreServices }) => {
   const t = useTranslations('home');
+  const tCommon = useTranslations('common');
   const reduceMotion = useReducedMotion();
-  const [goldLine, setGoldLine] = useState(0);
-  const [visibleLetters, setVisibleLetters] = useState(0);
-  const [isDeleting, setIsDeleting] = useState(false);
-
   const goldHeadlineLines = useMemo(() => [t('heroLine1'), t('heroLine2'), t('heroLine3')], [t]);
+  // The headline starts complete (also when server-rendered), rotates through the lines once, then rests on the first.
+  const [goldLine, setGoldLine] = useState(0);
+  const [visibleLetters, setVisibleLetters] = useState(() => goldHeadlineLines[0]?.length || 0);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [cycled, setCycled] = useState(false);
+  const resting =
+    Boolean(reduceMotion) ||
+    (cycled && goldLine === 0 && !isDeleting && visibleLetters >= (goldHeadlineLines[0]?.length || 0));
 
   const enter = (delay = 0) =>
     reduceMotion
@@ -29,8 +34,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onBookNow, onExploreSe
 
   useEffect(() => {
     setGoldLine(0);
-    setVisibleLetters(0);
+    setVisibleLetters(goldHeadlineLines[0]?.length || 0);
     setIsDeleting(false);
+    setCycled(false);
   }, [goldHeadlineLines]);
 
   useEffect(() => {
@@ -40,6 +46,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onBookNow, onExploreSe
       setIsDeleting(false);
       return;
     }
+    if (resting) return;
 
     const phrase = goldHeadlineLines[goldLine] || '';
     let timer: number;
@@ -48,16 +55,17 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onBookNow, onExploreSe
     } else if (isDeleting) {
       timer = window.setTimeout(() => {
         setIsDeleting(false);
+        if (goldLine === goldHeadlineLines.length - 1) setCycled(true);
         setGoldLine((current) => (current + 1) % goldHeadlineLines.length);
       }, 300);
     } else if (visibleLetters < phrase.length) {
       timer = window.setTimeout(() => setVisibleLetters((current) => current + 1), 125);
     } else {
-      timer = window.setTimeout(() => setIsDeleting(true), 1600);
+      timer = window.setTimeout(() => setIsDeleting(true), 2400);
     }
 
     return () => window.clearTimeout(timer);
-  }, [goldLine, goldHeadlineLines, isDeleting, reduceMotion, visibleLetters]);
+  }, [goldLine, goldHeadlineLines, isDeleting, reduceMotion, resting, visibleLetters]);
 
   return (
     <section
@@ -76,7 +84,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onBookNow, onExploreSe
               {t('heroTitleBefore')} <br className="hidden lg:block" />
               {t('heroTitleMid')}{' '}
               <span className="inline-block min-w-[11ch] max-w-full text-[#D4A853]">
-                <span aria-hidden="true" className="border-r-2 border-current pr-1">
+                <span aria-hidden="true" className={resting ? '' : 'border-r-2 border-current pr-1'}>
                   {(goldHeadlineLines[goldLine] || '').slice(0, visibleLetters)}
                 </span>
                 <span className="sr-only">{goldHeadlineLines[0]}</span>
@@ -94,21 +102,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onBookNow, onExploreSe
               {...enter(0.24)}
               className="mt-7 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:gap-3.5"
             >
-              <motion.button
-                onClick={onBookNow}
-                whileHover={
-                  reduceMotion ? undefined : { y: -2, boxShadow: '0 10px 22px rgba(16,42,67,0.17)' }
-                }
-                whileTap={reduceMotion ? undefined : { scale: 0.98 }}
-                className="group inline-flex min-h-12 items-center justify-center gap-2.5 rounded-xl bg-[#D4A853] px-6 py-3 text-sm font-bold text-[#102A43] shadow-md shadow-[#102A43]/10 transition-shadow duration-300 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#D4A853]/45"
-              >
-                {t('heroCtaBook')}
-                <ArrowRight
-                  size={17}
-                  aria-hidden="true"
-                  className="transition-transform duration-300 group-hover:translate-x-1"
-                />
-              </motion.button>
+              <PrimaryButton onDark onClick={onBookNow}>
+                {tCommon('bookNow')}
+              </PrimaryButton>
               <motion.button
                 onClick={onExploreServices}
                 whileHover={reduceMotion ? undefined : { y: -2, boxShadow: '0 8px 18px rgba(0,0,0,0.25)' }}

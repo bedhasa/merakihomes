@@ -12,6 +12,9 @@ data/
 backend/uploads/*
 !backend/uploads/.gitkeep
 
+# Private identity documents (never served statically)
+backend/private-uploads/
+
 # Expo and React Native
 meraki-homes-mobile/.expo/
 meraki-homes-mobile/node_modules/

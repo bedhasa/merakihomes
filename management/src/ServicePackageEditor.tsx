@@ -1,221 +1,396 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Plus } from 'lucide-react';
 import {
   ApiError,
   createManagementServicePackage,
+  deleteManagementServicePackage,
   getManagementServicePackages,
   ManagementServicePackage,
   saveManagementServicePackage,
 } from '@shared/api';
+import { ConfirmDialog } from './ConfirmDialog';
+import {
+  AmharicPreview,
+  dangerTextButton,
+  EmptyState,
+  errorText,
+  Field,
+  formatMoney,
+  inputClass,
+  ListSkeleton,
+  LoadError,
+  primaryButton,
+  RowMenu,
+  secondaryButton,
+  SidePanel,
+  StatusBadge,
+  textareaClass,
+  toast,
+  useUnsavedChanges,
+} from './catalogue/kit';
 
-const message = (error: unknown) =>
-  error instanceof ApiError ? error.message : 'Could not reach the API. Try again.';
+type Confirm =
+  | { kind: 'delete'; pkg: ManagementServicePackage }
+  | { kind: 'booked'; pkg: ManagementServicePackage }
+  | null;
 
-export const ServicePackageEditor: React.FC<{ serviceId: string; serviceName: string }> = ({
-  serviceId,
-  serviceName,
-}) => {
+export const ServicePackages: React.FC<{
+  serviceId: string;
+  serviceName: string;
+  onVisibleCountChange: (count: number) => void;
+}> = ({ serviceId, serviceName, onVisibleCountChange }) => {
   const [rows, setRows] = useState<ManagementServicePackage[]>([]);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [loadError, setLoadError] = useState('');
+  const [panel, setPanel] = useState<{ pkg: ManagementServicePackage | null } | null>(null);
+  const [confirm, setConfirm] = useState<Confirm>(null);
   const [busy, setBusy] = useState(false);
-  const [saving, setSaving] = useState('');
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [draft, setDraft] = useState({
-    name: '',
-    description: '',
-    base_price: '',
-    currency: 'ETB' as 'ETB' | 'USD',
-    estimated_duration_minutes: '60',
-  });
-  const load = () => {
-    setBusy(true);
-    setError('');
+
+  const load = () =>
     getManagementServicePackages(serviceId)
-      .then(setRows)
-      .catch((e) => setError(message(e)))
-      .finally(() => setBusy(false));
-  };
-  useEffect(load, [serviceId]);
-  const update = (id: string, patch: Partial<ManagementServicePackage>) =>
-    setRows((current) => current.map((row) => (row.id === id ? { ...row, ...patch } : row)));
-  const save = async (row: ManagementServicePackage) => {
-    setSaving(row.id);
-    setError('');
+      .then((list) => {
+        setRows(list);
+        setStatus('ready');
+        onVisibleCountChange(list.filter((p) => p.is_active).length);
+      })
+      .catch((e) => {
+        setLoadError(errorText(e));
+        setStatus('error');
+      });
+  useEffect(() => {
+    void load();
+  }, [serviceId]);
+
+  const setVisible = async (pkg: ManagementServicePackage, visible: boolean) => {
+    setBusy(true);
     try {
       await saveManagementServicePackage(serviceId, {
-        ...row,
-        base_price: Number(row.base_price),
-        estimated_duration_minutes: Number(row.estimated_duration_minutes) || 60,
+        ...pkg,
+        base_price: Number(pkg.base_price),
+        is_active: visible,
       });
-      setNotice(`${row.name} price and details saved for ${serviceName}.`);
-      load();
+      toast(visible ? `${pkg.name} is now visible to customers` : `${pkg.name} is now hidden from customers`);
+      setConfirm(null);
+      await load();
     } catch (e) {
-      setError(message(e));
+      toast(errorText(e), 'error');
     } finally {
-      setSaving('');
+      setBusy(false);
     }
   };
-  const create = async () => {
-    setSaving('new');
-    setError('');
+  const remove = async (pkg: ManagementServicePackage) => {
+    setBusy(true);
     try {
-      await createManagementServicePackage(serviceId, {
-        name: draft.name.trim(),
-        description: draft.description.trim(),
-        base_price: Number(draft.base_price),
-        currency: draft.currency,
-        estimated_duration_minutes: Number(draft.estimated_duration_minutes) || 60,
-        is_active: true,
-      });
-      setDraft({
-        name: '',
-        description: '',
-        base_price: '',
-        currency: 'ETB',
-        estimated_duration_minutes: '60',
-      });
-      setNotice('Package added. It now appears on website and mobile booking.');
-      load();
+      await deleteManagementServicePackage(serviceId, pkg.id);
+      toast(`${pkg.name} deleted`);
+      setConfirm(null);
+      setPanel(null);
+      await load();
     } catch (e) {
-      setError(message(e));
+      if (e instanceof ApiError && e.status === 409) setConfirm({ kind: 'booked', pkg });
+      else {
+        toast(errorText(e), 'error');
+        setConfirm(null);
+      }
     } finally {
-      setSaving('');
+      setBusy(false);
+    }
+  };
+
+  const addButton = (
+    <button type="button" onClick={() => setPanel({ pkg: null })} className={primaryButton}>
+      <Plus size={16} aria-hidden />
+      Add package
+    </button>
+  );
+
+  return (
+    <section>
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <p className="max-w-xl text-sm leading-6 text-slate-500">
+          Packages are the options customers choose when they book {serviceName}, each with its own price and
+          duration.
+        </p>
+        {status === 'ready' && rows.length ? addButton : null}
+      </div>
+      {status === 'loading' ? (
+        <ListSkeleton rows={2} />
+      ) : status === 'error' ? (
+        <LoadError message={loadError} onRetry={() => void load()} />
+      ) : !rows.length ? (
+        <EmptyState
+          title="No packages yet"
+          body={`Customers can't book ${serviceName} until it has at least one package, for example "Standard clean" or "Deep clean".`}
+          action={addButton}
+        />
+      ) : (
+        <div className="rounded-xl border border-slate-200 bg-white">
+          <ul className="divide-y divide-slate-100">
+            {rows.map((p) => (
+              <li
+                key={p.id}
+                className="grid grid-cols-[minmax(0,1fr)_36px] items-center gap-4 px-4 py-3.5 transition hover:bg-slate-50/70 md:grid-cols-[minmax(0,1fr)_140px_100px_96px_36px]"
+              >
+                <button
+                  type="button"
+                  onClick={() => setPanel({ pkg: p })}
+                  className="min-w-0 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#142B4A]/30"
+                >
+                  <span className="block truncate font-semibold text-[#142B4A]">{p.name}</span>
+                  <span className="block truncate text-xs text-slate-500">
+                    {p.name_am || 'Amharic translation pending'}
+                  </span>
+                  {p.description ? (
+                    <span className="mt-0.5 line-clamp-1 block text-xs text-slate-500">{p.description}</span>
+                  ) : null}
+                  <span className="mt-1 flex flex-wrap items-center gap-2 md:hidden">
+                    <StatusBadge visible={p.is_active} />
+                    <span className="text-xs text-slate-600">
+                      {formatMoney(p.base_price, p.currency)}, {p.estimated_duration_minutes} min
+                    </span>
+                  </span>
+                </button>
+                <span className="hidden text-sm font-semibold text-slate-800 md:block">
+                  {formatMoney(p.base_price, p.currency)}
+                </span>
+                <span className="hidden text-sm text-slate-600 md:block">{p.estimated_duration_minutes} min</span>
+                <span className="hidden md:block">
+                  <StatusBadge visible={p.is_active} />
+                </span>
+                <RowMenu
+                  label={`Actions for ${p.name}`}
+                  items={[
+                    { label: 'Edit', onSelect: () => setPanel({ pkg: p }) },
+                    p.is_active
+                      ? { label: 'Hide from customers', onSelect: () => void setVisible(p, false) }
+                      : { label: 'Show to customers', onSelect: () => void setVisible(p, true) },
+                    { label: 'Delete', danger: true, onSelect: () => setConfirm({ kind: 'delete', pkg: p }) },
+                  ]}
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {panel ? (
+        <PackagePanel
+          key={panel.pkg?.id || 'new'}
+          serviceId={serviceId}
+          serviceName={serviceName}
+          pkg={panel.pkg}
+          onClose={() => setPanel(null)}
+          onSaved={() => {
+            setPanel(null);
+            void load();
+          }}
+          onDelete={(pkg) => setConfirm({ kind: 'delete', pkg })}
+        />
+      ) : null}
+
+      {confirm?.kind === 'delete' ? (
+        <ConfirmDialog
+          open
+          title={`Delete ${confirm.pkg.name}?`}
+          body="This permanently removes the package. A package that has been booked can't be deleted; you can hide it instead."
+          confirmLabel="Delete package"
+          danger
+          busy={busy}
+          busyLabel="Deleting…"
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => void remove(confirm.pkg)}
+        />
+      ) : confirm?.kind === 'booked' ? (
+        <ConfirmDialog
+          open
+          title={`${confirm.pkg.name} can't be deleted`}
+          body={
+            confirm.pkg.is_active
+              ? 'Customers have booked this package, and their bookings need it. Hide it instead to stop new bookings.'
+              : 'Customers have booked this package, and their bookings need it. It is already hidden, so it cannot be booked again.'
+          }
+          confirmLabel={confirm.pkg.is_active ? 'Hide package' : ''}
+          busy={busy}
+          busyLabel="Hiding…"
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => void setVisible(confirm.pkg, false)}
+        />
+      ) : null}
+    </section>
+  );
+};
+
+const PackagePanel: React.FC<{
+  serviceId: string;
+  serviceName: string;
+  pkg: ManagementServicePackage | null;
+  onClose: () => void;
+  onSaved: () => void;
+  onDelete: (pkg: ManagementServicePackage) => void;
+}> = ({ serviceId, serviceName, pkg, onClose, onSaved, onDelete }) => {
+  const editing = pkg !== null;
+  const initial = useMemo(
+    () => ({
+      name: pkg?.name ?? '',
+      description: pkg?.description ?? '',
+      price: pkg ? String(Number(pkg.base_price)) : '',
+      currency: (pkg?.currency ?? 'ETB') as 'ETB' | 'USD',
+      duration: String(pkg?.estimated_duration_minutes ?? 60),
+    }),
+    [pkg],
+  );
+  const [form, setForm] = useState(initial);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const dirty = JSON.stringify(form) !== JSON.stringify(initial);
+  const release = useUnsavedChanges(dirty);
+
+  const set = (patch: Partial<typeof form>) => {
+    setForm((f) => ({ ...f, ...patch }));
+    setErrors((prev) => {
+      const next = { ...prev };
+      Object.keys(patch).forEach((k) => delete next[k]);
+      return next;
+    });
+  };
+  const close = () => {
+    if (dirty && !window.confirm('Discard your unsaved changes?')) return;
+    onClose();
+  };
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const found: Record<string, string> = {};
+    if (!form.name.trim()) found.name = 'Enter a package name.';
+    if (form.price.trim() === '' || !(Number(form.price) >= 0)) found.price = 'Enter the package price.';
+    const minutes = Number(form.duration);
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440)
+      found.duration = 'Enter a duration between 1 and 1440 minutes.';
+    setErrors(found);
+    setFormError('');
+    if (Object.keys(found).length) return;
+    setBusy(true);
+    try {
+      const values = {
+        name: form.name.trim(),
+        description: form.description.trim(),
+        base_price: Number(form.price),
+        currency: form.currency,
+        estimated_duration_minutes: minutes,
+      };
+      if (editing) {
+        await saveManagementServicePackage(serviceId, { ...pkg, ...values });
+        toast('Changes saved');
+      } else {
+        await createManagementServicePackage(serviceId, { ...values, is_active: true });
+        toast(`${values.name} added`);
+      }
+      release();
+      onSaved();
+    } catch (err) {
+      setFormError(errorText(err));
+    } finally {
+      setBusy(false);
     }
   };
   return (
-    <section className="mt-6 rounded-xl border border-slate-200 bg-[#F7F8FA] p-4">
-      <h3 className="text-sm font-bold text-[#142B4A]">Packages for {serviceName}</h3>
-      <p className="mt-1 text-xs text-slate-500">
-        Edit the live package price here. Customers always receive the saved backend price.
-      </p>
-      {error && (
-        <p role="alert" className="mt-2 text-sm text-red-700">
-          {error}
-        </p>
-      )}
-      {notice && (
-        <p role="status" className="mt-2 text-sm text-emerald-800">
-          {notice}
-        </p>
-      )}
-      {busy ? (
-        <p className="mt-3 text-sm text-slate-500">Loading packages…</p>
-      ) : (
-        <div className="mt-3 space-y-3">
-          {rows.map((row) => (
-            <article
-              key={row.id}
-              className="grid gap-3 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-2 lg:grid-cols-6"
-            >
-              <label className="text-xs lg:col-span-2">
-                Package name
-                <input
-                  value={row.name}
-                  onChange={(e) => update(row.id, { name: e.target.value })}
-                  className="mt-1 h-10 w-full rounded-lg border px-2 text-sm"
-                />
-              </label>
-              <label className="text-xs lg:col-span-2">
-                Description
-                <input
-                  value={row.description}
-                  onChange={(e) => update(row.id, { description: e.target.value })}
-                  className="mt-1 h-10 w-full rounded-lg border px-2 text-sm"
-                />
-              </label>
-              <label className="text-xs">
-                Price
-                <input
-                  type="number"
-                  min="0"
-                  value={row.base_price}
-                  onChange={(e) => update(row.id, { base_price: e.target.value })}
-                  className="mt-1 h-10 w-full rounded-lg border px-2 text-sm"
-                />
-              </label>
-              <label className="text-xs">
-                Minutes
-                <input
-                  type="number"
-                  min="1"
-                  value={row.estimated_duration_minutes}
-                  onChange={(e) => update(row.id, { estimated_duration_minutes: Number(e.target.value) })}
-                  className="mt-1 h-10 w-full rounded-lg border px-2 text-sm"
-                />
-              </label>
-              <label className="flex items-center gap-2 text-xs lg:col-span-3">
-                <input
-                  type="checkbox"
-                  checked={row.is_active}
-                  onChange={(e) => update(row.id, { is_active: e.target.checked })}
-                />
-                Show on booking screens
-              </label>
-              <button
-                type="button"
-                disabled={saving === row.id}
-                onClick={() => void save(row)}
-                className="min-h-10 rounded-lg bg-[#142B4A] px-3 text-sm font-semibold text-white disabled:opacity-50 lg:col-span-3"
-              >
-                {saving === row.id ? 'Saving…' : 'Save package'}
-              </button>
-            </article>
-          ))}
-          {!rows.length && (
-            <p className="text-sm text-slate-500">
-              No packages yet. Add one below so customers can pick a priced option.
-            </p>
+    <SidePanel
+      open
+      title={editing ? 'Edit package' : 'Add package'}
+      description={serviceName}
+      onClose={close}
+      footer={
+        <>
+          {editing ? (
+            <button type="button" onClick={() => onDelete(pkg)} className={`${dangerTextButton} mr-auto`}>
+              Delete package
+            </button>
+          ) : (
+            <span className="mr-auto" />
           )}
-        </div>
-      )}
-      <div className="mt-4 border-t border-slate-200 pt-4">
-        <h4 className="text-sm font-semibold text-[#142B4A]">Add a package</h4>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-          <label className="text-xs lg:col-span-2">
-            Name
+          <button type="button" onClick={close} className={secondaryButton}>
+            Cancel
+          </button>
+          <button type="submit" form="package-form" disabled={busy} className={primaryButton}>
+            {busy ? 'Saving…' : editing ? 'Save changes' : 'Add package'}
+          </button>
+        </>
+      }
+    >
+      <form id="package-form" noValidate onSubmit={(e) => void submit(e)} className="space-y-5">
+        {formError ? (
+          <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">
+            {formError}
+          </p>
+        ) : null}
+        <Field label="Name" htmlFor="package-name" error={errors.name}>
+          <input
+            id="package-name"
+            value={form.name}
+            aria-invalid={Boolean(errors.name)}
+            placeholder="e.g. Standard clean"
+            onChange={(e) => set({ name: e.target.value })}
+            className={inputClass}
+          />
+        </Field>
+        <Field
+          label="Description"
+          htmlFor="package-description"
+          optional
+          hint="What's included and anything not covered."
+        >
+          <textarea
+            id="package-description"
+            rows={3}
+            value={form.description}
+            onChange={(e) => set({ description: e.target.value })}
+            className={textareaClass}
+          />
+        </Field>
+        <div className="grid gap-5 sm:grid-cols-[1fr_110px_1fr]">
+          <Field label="Price" htmlFor="package-price" error={errors.price}>
             <input
-              value={draft.name}
-              onChange={(e) => setDraft((v) => ({ ...v, name: e.target.value }))}
-              className="mt-1 h-10 w-full rounded-lg border px-2 text-sm"
-            />
-          </label>
-          <label className="text-xs lg:col-span-2">
-            Description
-            <input
-              value={draft.description}
-              onChange={(e) => setDraft((v) => ({ ...v, description: e.target.value }))}
-              className="mt-1 h-10 w-full rounded-lg border px-2 text-sm"
-            />
-          </label>
-          <label className="text-xs">
-            Price
-            <input
+              id="package-price"
               type="number"
               min="0"
-              value={draft.base_price}
-              onChange={(e) => setDraft((v) => ({ ...v, base_price: e.target.value }))}
-              className="mt-1 h-10 w-full rounded-lg border px-2 text-sm"
+              step="1"
+              inputMode="decimal"
+              value={form.price}
+              aria-invalid={Boolean(errors.price)}
+              onChange={(e) => set({ price: e.target.value })}
+              className={inputClass}
             />
-          </label>
-          <label className="text-xs">
-            Minutes
+          </Field>
+          <Field label="Currency" htmlFor="package-currency">
+            <select
+              id="package-currency"
+              value={form.currency}
+              onChange={(e) => set({ currency: e.target.value as 'ETB' | 'USD' })}
+              className={inputClass}
+            >
+              <option value="ETB">ETB</option>
+              <option value="USD">USD</option>
+            </select>
+          </Field>
+          <Field label="Duration (min)" htmlFor="package-duration" error={errors.duration}>
             <input
+              id="package-duration"
               type="number"
               min="1"
-              value={draft.estimated_duration_minutes}
-              onChange={(e) => setDraft((v) => ({ ...v, estimated_duration_minutes: e.target.value }))}
-              className="mt-1 h-10 w-full rounded-lg border px-2 text-sm"
+              max="1440"
+              step="1"
+              value={form.duration}
+              aria-invalid={Boolean(errors.duration)}
+              onChange={(e) => set({ duration: e.target.value })}
+              className={inputClass}
             />
-          </label>
-          <button
-            type="button"
-            disabled={saving === 'new' || !draft.name.trim() || draft.base_price === ''}
-            onClick={() => void create()}
-            className="min-h-10 rounded-lg border border-[#D6A94F] bg-white px-3 text-sm font-semibold text-[#142B4A] disabled:opacity-50 lg:col-span-6"
-          >
-            {saving === 'new' ? 'Saving…' : 'Add package'}
-          </button>
+          </Field>
         </div>
-      </div>
-    </section>
+        <p className="text-xs leading-5 text-slate-500">
+          Customers are always charged the price saved here, even if they opened the booking form earlier.
+        </p>
+        {editing ? <AmharicPreview name={pkg.name_am} description={pkg.description_am} /> : null}
+      </form>
+    </SidePanel>
   );
 };

@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { resolve } from 'node:path';
 import { loadDevDatabaseConfig } from './dev-config.mjs';
 
 const vite = 'node_modules/vite/bin/vite.js';
@@ -6,8 +7,9 @@ const next = 'node_modules/next/dist/bin/next';
 const root = process.cwd();
 const devConfig = loadDevDatabaseConfig();
 const children = [
-  spawn(process.execPath, [next, 'dev', 'frontend', '--hostname', '0.0.0.0', '--port', '3000'], {
-    cwd: root,
+  // cwd must be frontend/ so next-intl resolves ./src/i18n/request.ts (see scripts/run-next.mjs).
+  spawn(process.execPath, [resolve(root, next), 'dev', '--hostname', '0.0.0.0', '--port', '3000'], {
+    cwd: resolve(root, 'frontend'),
     stdio: 'inherit',
     env: process.env,
     windowsHide: true,

@@ -11,7 +11,7 @@ interface AssistantMessageProps {
 }
 
 export const AssistantMessage: React.FC<AssistantMessageProps> = ({ message, showAvatar }) => {
-  const t = useTranslations('assistant');
+  const tCommon = useTranslations('common');
   return (
     <div className="flex w-full items-end gap-2.5">
       {showAvatar ? <AssistantAvatar /> : <span aria-hidden="true" className="w-8 shrink-0" />}
@@ -20,9 +20,9 @@ export const AssistantMessage: React.FC<AssistantMessageProps> = ({ message, sho
         {message.suggestedService && (
           <a
             href={`/booking?service=${encodeURIComponent(message.suggestedService.id)}${message.suggestedService.packageId ? `&package=${encodeURIComponent(message.suggestedService.packageId)}` : ''}`}
-            className="mt-2 inline-flex min-h-10 items-center rounded-xl bg-[#D4A853] px-4 text-sm font-semibold text-[#102A43] transition hover:bg-[#e3bd6f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#102A43]"
+            className="btn-primary mt-2 min-h-10 px-4 text-sm"
           >
-            {t('continueBooking')}
+            {tCommon('bookNow')}
           </a>
         )}
         <MessageTimestamp timestamp={message.timestamp} />

@@ -11,7 +11,15 @@ export interface ServiceAddon {
 
 export type PublicPrice = { amount: number; currency: Currency | string };
 
-export interface ServiceCategory {
+export interface CatalogueCategory {
+  id: string;
+  name: string;
+  description: string;
+  image: string;
+  displayOrder: number;
+}
+
+export interface CatalogueService {
   id: string;
   name: string;
   iconName: string;
@@ -28,6 +36,13 @@ export interface ServiceCategory {
   durationMinutes: number;
   image: string;
   addons: ServiceAddon[];
+  category: CatalogueCategory;
+  displayOrder: number;
+}
+
+export interface CategoryGroup {
+  category: CatalogueCategory;
+  services: CatalogueService[];
 }
 
 export interface ServicePackage {
@@ -37,6 +52,15 @@ export interface ServicePackage {
   basePrice: number;
   currency: Currency;
   durationMinutes: number;
+}
+
+export interface ServiceQuestion {
+  id: string;
+  key: string;
+  label: string;
+  answerType: 'short_text' | 'number' | 'select' | 'yes_no' | 'photo';
+  required: boolean;
+  options: Array<{ value: string; label: string }>;
 }
 
 export interface Booking {

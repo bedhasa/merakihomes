@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { randomBytes, scryptSync } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import { createApp, migrate } from './index.mjs';
+import { verifyWorkerForTests } from './test-support/workers.mjs';
 import { haversineMeters, coordinateError } from './geo.mjs';
 
 async function fixture(t) {
@@ -13,7 +14,7 @@ async function fixture(t) {
     query: (...args) => db.query(...args),
     connect: async () => ({ query: (...args) => db.query(...args), release() {} }),
   };
-  await migrate(pool, { skipBtreeGist: true });
+  await migrate(pool, { skipBtreeGist: true, skipMigrations: ['023'] });
   const salt = randomBytes(16);
   const password = 'WorkerPassword123!';
   const passwordHash = `scrypt$${salt.toString('hex')}$${scryptSync(password, salt, 64).toString('hex')}`;
@@ -30,12 +31,13 @@ async function fixture(t) {
     await db.query(`INSERT INTO workers(full_name,operational_status,eligibility_status,photo_url,service_area,base_rate,rate_currency,is_demo,rating,review_count)
     VALUES('Aster Mekonnen','active','eligible','https://example.test/aster.jpg','Bole',450,'ETB',false,4.8,23) RETURNING id`)
   ).rows[0];
+  await verifyWorkerForTests(db, worker.id);
   await db.query('INSERT INTO worker_auth(worker_id,phone,password_hash) VALUES($1,$2,$3)', [
     worker.id,
     '251911222333',
     passwordHash,
   ]);
-  const server = createServer(createApp({ pool }));
+  const server = createServer(createApp({ pool, translateCatalogue: async () => null }));
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(async () => {
     server.close();
@@ -126,6 +128,7 @@ test('professional location update requires authentication and validates/persist
       "INSERT INTO workers(full_name,operational_status,eligibility_status) VALUES('Other Worker','active','eligible') RETURNING id",
     )
   ).rows[0];
+  await verifyWorkerForTests(db, otherWorker.id);
   assert.equal(
     (
       await post(
@@ -251,6 +254,48 @@ test('nearby endpoint applies verified service, recent opt-in location, radius a
     await db.query('SELECT latitude,longitude FROM workers WHERE id=$1', [workerId])
   ).rows[0];
   assert.equal(privateCoordinates.latitude, null);
+});
+
+test('public professional endpoints hide services in an inactive category', async (t) => {
+  const { base, db, workerId, password } = await fixture(t);
+  const login = await post(base, '/api/professionals/auth/login', { phone: '251911222333', password });
+  const headers = { Authorization: `Bearer ${(await login.json()).accessToken}` };
+  await fetch(base + '/api/professionals/me/location-settings', {
+    method: 'PATCH',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ shareLocation: true }),
+  });
+  await post(base, '/api/professionals/me/location', { latitude: 9.01, longitude: 38.75, accuracyMeters: 12 }, headers);
+  const serviceId = 'premium_home_cleaning';
+  await db.query(
+    "INSERT INTO worker_services(worker_id,service_id,qualification_status,qualification_name) VALUES($1,$2,'verified','Home cleaning')",
+    [workerId, serviceId],
+  );
+  await db.query(
+    "INSERT INTO worker_skills(worker_id,skill_id,verification_status,verified_at) SELECT $1,skill_id,'verified',now() FROM service_skill_requirements WHERE service_id=$2 AND is_mandatory",
+    [workerId, serviceId],
+  );
+  const nearby = (withService) =>
+    fetch(
+      `${base}/api/professionals/nearby?${new URLSearchParams({ latitude: '9', longitude: '38.75', radiusKm: '5', ...(withService ? { serviceId } : {}) })}`,
+    );
+
+  const activeNearby = await nearby(true);
+  assert.equal(activeNearby.status, 200);
+  assert.equal((await activeNearby.json()).professionals.length, 1);
+  const activeProfile = await fetch(`${base}/api/professionals/${workerId}`).then((r) => r.json());
+  assert.ok(activeProfile.professional.serviceIds.includes(serviceId), JSON.stringify(activeProfile));
+
+  const category = (await db.query('SELECT category_id FROM services WHERE id=$1', [serviceId])).rows[0].category_id;
+  await db.query('UPDATE service_categories SET is_active=FALSE WHERE id=$1', [category]);
+
+  assert.equal((await nearby(true)).status, 404);
+  const anyService = await nearby(false);
+  assert.equal(anyService.status, 200);
+  assert.equal((await anyService.json()).professionals.length, 0);
+  const profile = await fetch(`${base}/api/professionals/${workerId}`).then((r) => r.json());
+  assert.deepEqual(profile.professional.serviceIds, []);
+  assert.deepEqual(profile.professional.services, []);
 });
 
 test('booking location sharing requires both parties, scopes access, and stops/clears immediately on withdrawal', async (t) => {

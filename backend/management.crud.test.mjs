@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { randomBytes, scryptSync } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import { createApp, migrate } from './index.mjs';
+import { verifyWorkerForTests } from './test-support/workers.mjs';
 
 async function fixture(t) {
   process.env.SESSION_SECRET = 'test-session-secret-for-management-crud-32bytes';
@@ -12,7 +13,7 @@ async function fixture(t) {
     query: (...args) => db.query(...args),
     connect: async () => ({ query: (...args) => db.query(...args), release() {} }),
   };
-  await migrate(pool, { skipBtreeGist: true });
+  await migrate(pool, { skipBtreeGist: true, skipMigrations: ['023'] });
   const salt = randomBytes(16);
   const hash = `scrypt$${salt.toString('hex')}$${scryptSync('StaffPassword123!', salt, 64).toString('hex')}`;
   await db.query('INSERT INTO staff_users(full_name,email,password_hash,role_id) VALUES($1,$2,$3,$4)', [
@@ -21,7 +22,7 @@ async function fixture(t) {
     hash,
     'admin',
   ]);
-  const server = createServer(createApp({ pool }));
+  const server = createServer(createApp({ pool, translateCatalogue: async () => null }));
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
   t.after(async () => {
@@ -50,12 +51,15 @@ test('staff can create a worker, deactivate without deleting, and restore', asyn
       baseRate: 400,
       currency: 'ETB',
       status: 'active',
-      eligibility: 'eligible',
+      eligibility: 'pending_review',
       serviceIds: ['premium_home_cleaning'],
     }),
   });
   assert.equal(created.status, 201);
   const id = (await created.json()).worker.id;
+  await db.query('UPDATE workers SET date_of_birth=$2 WHERE id=$1', [id, '1990-01-01']);
+  await verifyWorkerForTests(db, id);
+  await db.query("UPDATE workers SET eligibility_status='eligible' WHERE id=$1", [id]);
   const listed = await fetch(`${base}/api/management/workers`, { headers: auth }).then((r) => r.json());
   assert.ok(listed.workers.some((w) => w.id === id && w.skills.includes('Premium Home Cleaning')));
   const saved = await fetch(`${base}/api/management/workers/${id}`, {

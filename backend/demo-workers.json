@@ -8,8 +8,8 @@
     "lon": 38.787,
     "rate": 650,
     "skills": [
-      ["handyman_plumbing", "Minor plumbing and fixture repairs"],
-      ["gardening_outdoor", "Home garden upkeep"]
+      ["home_security_guard", "Residential security and patrol"],
+      ["maid_part_time", "Part-time household help"]
     ],
     "days": [1, 2, 3, 4, 5],
     "rating": 4.9,
@@ -24,8 +24,8 @@
     "lon": 38.766,
     "rate": 550,
     "skills": [
-      ["premium_home_cleaning", "Home cleaning"],
-      ["maid_laundry", "Laundry and garment care"]
+      ["home_cleaning", "Home cleaning"],
+      ["cloth_washing", "Laundry and garment care"]
     ],
     "days": [0, 1, 2, 3, 4, 5],
     "rating": 4.8,
@@ -40,8 +40,8 @@
     "lon": 38.828,
     "rate": 900,
     "skills": [
-      ["childcare_nanny", "Childcare qualification - demo record"],
-      ["elder_companion", "Non-medical companion care"]
+      ["child_care", "Childcare qualification - demo record"],
+      ["maid_full_time", "Live-in household support"]
     ],
     "days": [1, 2, 3, 4, 5],
     "rating": 4.9,
@@ -56,8 +56,8 @@
     "lon": 38.752,
     "rate": 700,
     "skills": [
-      ["cooking_service", "Home meal preparation"],
-      ["premium_home_cleaning", "Home cleaning"]
+      ["maid_full_time", "Home meal preparation and housekeeping"],
+      ["home_cleaning", "Home cleaning"]
     ],
     "days": [0, 1, 2, 3, 4],
     "rating": 4.7,
@@ -72,11 +72,11 @@
     "lon": 38.773,
     "rate": 500,
     "skills": [
-      ["gardening_outdoor", "Garden maintenance"],
-      ["handyman_plumbing", "Minor repairs - qualification review needed"]
+      ["maid_part_time", "Part-time household help"],
+      ["home_security_guard", "Security guard - qualification review needed"]
     ],
     "days": [1, 2, 3, 4, 5],
-    "reviewSkill": "handyman_plumbing",
+    "reviewSkill": "home_security_guard",
     "rating": 4.8,
     "reviewCount": 142
   },
@@ -89,8 +89,8 @@
     "lon": 38.79,
     "rate": 800,
     "skills": [
-      ["office_cleaning", "Commercial cleaning"],
-      ["premium_home_cleaning", "Home cleaning"]
+      ["home_cleaning", "Deep and commercial cleaning"],
+      ["maid_part_time", "Part-time household help"]
     ],
     "days": [0, 1, 2, 3, 4, 5],
     "rating": 4.9,
@@ -105,8 +105,8 @@
     "lon": 38.738,
     "rate": 600,
     "skills": [
-      ["elder_companion", "Non-medical companion care"],
-      ["maid_laundry", "Laundry and garment care"]
+      ["child_care", "Child and family care"],
+      ["cloth_washing", "Laundry and garment care"]
     ],
     "days": [1, 2, 3, 4, 5],
     "rating": 4.8,
@@ -121,8 +121,8 @@
     "lon": 38.746,
     "rate": 1000,
     "skills": [
-      ["childcare_nanny", "Childcare qualification - demo record"],
-      ["cooking_service", "Home meal preparation"]
+      ["child_care", "Childcare qualification - demo record"],
+      ["maid_full_time", "Home meal preparation and housekeeping"]
     ],
     "days": [0, 1, 2, 3, 4],
     "rating": 4.9,
@@ -137,8 +137,8 @@
     "lon": 38.795,
     "rate": 750,
     "skills": [
-      ["handyman_plumbing", "Minor plumbing and fixture repairs"],
-      ["office_cleaning", "Commercial cleaning"]
+      ["home_security_guard", "Residential security and patrol"],
+      ["home_cleaning", "Home cleaning"]
     ],
     "days": [1, 2, 3, 4, 5],
     "rating": 4.7,
@@ -152,7 +152,7 @@
     "lat": 9.045,
     "lon": 38.731,
     "rate": 0,
-    "skills": [["premium_home_cleaning", "Qualification details pending review"]],
+    "skills": [["home_cleaning", "Qualification details pending review"]],
     "days": [],
     "pending": true,
     "rating": null,

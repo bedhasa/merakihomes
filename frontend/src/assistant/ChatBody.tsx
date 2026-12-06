@@ -37,10 +37,16 @@ export const ChatBody: React.FC<ChatBodyProps> = ({ messages, isTyping }) => {
   const groups = useMemo(() => groupMessages(messages), [messages]);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  // Follow the conversation once the customer has written something. Before that, stay at the top: the
+  // greeting comes first and the suggested questions sit below it, and scrolling to the bottom on open
+  // pushed the greeting out of view on a phone, leaving only its timestamp.
+  const conversationStarted = messages.some((message) => message.role === 'user');
   useEffect(() => {
     const scrollArea = scrollRef.current;
-    if (scrollArea) scrollArea.scrollTo({ top: scrollArea.scrollHeight, behavior: 'smooth' });
-  }, [messages, isTyping]);
+    if (!scrollArea) return;
+    if (conversationStarted || isTyping) scrollArea.scrollTo({ top: scrollArea.scrollHeight, behavior: 'smooth' });
+    else scrollArea.scrollTo({ top: 0 });
+  }, [messages, isTyping, conversationStarted]);
 
   return (
     <div

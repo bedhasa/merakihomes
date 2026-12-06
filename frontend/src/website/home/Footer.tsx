@@ -1,41 +1,29 @@
 import React from 'react';
 import { Mail, Send, Phone, MapPin, ArrowUpRight, ShieldCheck, Heart } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { CatalogueCategory } from '@shared/types';
 import { Link } from '../../i18n/navigation';
 import { BrandMark } from './BrandMark';
 
 interface FooterProps {
   onPageChange: (pageId: string) => void;
   onBookNow: () => void;
-  onServiceSelect?: (serviceId: string) => void;
+  categories?: CatalogueCategory[];
+  onCategorySelect?: (categoryId: string) => void;
 }
 
 const staffPortalUrl =
   process.env.NEXT_PUBLIC_MANAGEMENT_URL ||
   (process.env.NODE_ENV === 'development' ? 'http://localhost:3004/login' : '');
 
-// Labels live in the footer.serviceLinks catalog.
-const serviceLinks = [
-  'premium_home_cleaning',
-  'cooking_service',
-  'childcare_nanny',
-  'elder_companion',
-  'maid_laundry',
-  'handyman_plumbing',
-  'gardening_outdoor',
-  'office_cleaning',
-].map((id) => ({ id }));
-
 const companyLinks = [
   { id: 'about', labelKey: 'about' as const },
   { id: 'trust', labelKey: 'trust' as const },
-  { id: 'team', footerKey: 'team' as const },
-  { id: 'blog', footerKey: 'blog' as const },
   { id: 'faq', footerKey: 'faq' as const },
   { id: 'contact', labelKey: 'contact' as const },
 ];
 
-export const Footer: React.FC<FooterProps> = ({ onPageChange, onBookNow, onServiceSelect }) => {
+export const Footer: React.FC<FooterProps> = ({ onPageChange, onBookNow, categories = [], onCategorySelect }) => {
   const t = useTranslations('footer');
   const tNav = useTranslations('nav');
   return (
@@ -88,22 +76,22 @@ export const Footer: React.FC<FooterProps> = ({ onPageChange, onBookNow, onServi
             </div>
           </div>
 
-          {/* Services Column (Col 3) — catalogue labels stay English in v1 */}
+          {/* Services Column (Col 3) — links to the active catalogue categories */}
           <div>
             <h3 className="text-xs font-bold tracking-[.18em] uppercase text-[#D4A853] mb-4">
               {t('services')}
             </h3>
             <ul className="space-y-2.5 text-sm text-white/75">
-              {serviceLinks.map((s) => (
-                <li key={s.id}>
+              {categories.map((category) => (
+                <li key={category.id}>
                   <button
                     onClick={() => {
-                      if (onServiceSelect) onServiceSelect(s.id);
+                      if (onCategorySelect) onCategorySelect(category.id);
                       else onPageChange('services');
                     }}
                     className="hover:text-[#D4A853] transition-colors text-left"
                   >
-                    {t(`serviceLinks.${s.id}` as never)}
+                    {category.name}
                   </button>
                 </li>
               ))}

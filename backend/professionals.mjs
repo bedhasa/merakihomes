@@ -14,6 +14,7 @@ import {
   accuracyError,
   locationFreshness,
 } from './geo.mjs';
+import { BOOKABLE_SQL, TRUST_COLUMNS_SQL, displayName, toPublicTrust } from './worker-trust.mjs';
 
 const SHARING_DEFAULT_TTL_MS = 4 * 60 * 60 * 1000;
 const ACTIVE_ASSIGNMENT_STATUSES = ['assigned', 'confirmed', 'in_progress'];
@@ -420,7 +421,9 @@ export function registerProfessionalRoutes(app, deps) {
       let durationMinutes = 60;
       if (filters.serviceId) {
         const service = await pool.query(
-          'SELECT estimated_duration_minutes FROM services WHERE id = $1 AND is_active = TRUE',
+          `SELECT s.estimated_duration_minutes FROM services s
+             JOIN service_categories c ON c.id = s.category_id AND c.is_active = TRUE
+            WHERE s.id = $1 AND s.is_active = TRUE`,
           [filters.serviceId],
         );
         if (!service.rowCount) return apiError(res, 404, 'This service is unavailable.');
@@ -428,7 +431,7 @@ export function registerProfessionalRoutes(app, deps) {
       }
 
       const { rows } = await pool.query(
-        `SELECT w.id, w.worker_code AS "workerCode", w.full_name AS name, w.photo_url AS "photoUrl",
+        `SELECT w.id, w.worker_code AS "workerCode", ${TRUST_COLUMNS_SQL}, w.photo_url AS "photoUrl",
               w.service_area AS "serviceArea", w.latitude, w.longitude,
               w.location_accuracy_meters AS "locationAccuracyMeters",
               w.location_updated_at AS "locationUpdatedAt",
@@ -466,9 +469,11 @@ export function registerProfessionalRoutes(app, deps) {
          FROM workers w
          JOIN worker_services ws ON ws.worker_id = w.id AND ws.qualification_status = 'verified'
          JOIN services s ON s.id = ws.service_id AND s.is_active = TRUE
+         JOIN service_categories c ON c.id = s.category_id AND c.is_active = TRUE
         WHERE w.operational_status = 'active'
           AND w.eligibility_status = 'eligible'
           AND w.is_demo = FALSE
+          AND ${BOOKABLE_SQL}
           AND ($1::text IS NULL OR ws.service_id = $1)
           AND NOT EXISTS (SELECT 1 FROM service_skill_requirements req
                            WHERE req.service_id = ws.service_id
@@ -510,7 +515,7 @@ export function registerProfessionalRoutes(app, deps) {
 
         professionals.push({
           id: row.id,
-          name: row.name,
+          ...toPublicTrust(row, res.locals.uiLocale),
           photoUrl: row.photoUrl,
           serviceArea: row.serviceArea,
           services: row.services,
@@ -572,7 +577,7 @@ export function registerProfessionalRoutes(app, deps) {
       if (!/^[0-9a-f-]{36}$/i.test(id)) return apiError(res, 404, 'Professional not found.');
 
       const { rows } = await pool.query(
-        `SELECT w.id, w.worker_code AS "workerCode", w.full_name AS name, w.photo_url AS "photoUrl",
+        `SELECT w.id, w.worker_code AS "workerCode", ${TRUST_COLUMNS_SQL}, w.photo_url AS "photoUrl",
               w.service_area AS "serviceArea", w.latitude, w.longitude,
               w.location_accuracy_meters AS "locationAccuracyMeters",
               w.location_updated_at AS "locationUpdatedAt",
@@ -580,12 +585,14 @@ export function registerProfessionalRoutes(app, deps) {
               w.base_rate AS "baseRate", w.rate_currency AS "rateCurrency",
               w.rating, w.review_count AS "reviewCount", w.is_demo AS "isDemo",
               COALESCE(array_agg(DISTINCT s.name) FILTER (WHERE s.name IS NOT NULL), '{}') AS services,
-              COALESCE(array_agg(DISTINCT ws.service_id) FILTER (WHERE ws.service_id IS NOT NULL), '{}') AS "serviceIds",
+              COALESCE(array_agg(DISTINCT s.id) FILTER (WHERE s.id IS NOT NULL), '{}') AS "serviceIds",
               COALESCE(array_agg(DISTINCT ws.qualification_name) FILTER (WHERE ws.qualification_name <> ''), '{}') AS skills
          FROM workers w
          LEFT JOIN worker_services ws ON ws.worker_id = w.id AND ws.qualification_status = 'verified'
-         LEFT JOIN services s ON s.id = ws.service_id AND s.is_active = TRUE
+         LEFT JOIN (services s JOIN service_categories c ON c.id = s.category_id AND c.is_active = TRUE)
+                ON s.id = ws.service_id AND s.is_active = TRUE
         WHERE w.id = $1 AND w.operational_status = 'active' AND w.eligibility_status = 'eligible' AND w.is_demo = FALSE
+          AND ${BOOKABLE_SQL}
         GROUP BY w.id`,
         [id],
       );
@@ -610,7 +617,7 @@ export function registerProfessionalRoutes(app, deps) {
         professional: {
           id: row.id,
           workerCode: row.workerCode,
-          name: row.name,
+          ...toPublicTrust(row, res.locals.uiLocale),
           photoUrl: row.photoUrl,
           serviceArea: row.serviceArea,
           services: row.services,
@@ -680,18 +687,19 @@ export function registerProfessionalRoutes(app, deps) {
       return { error: [404, 'Booking not found.'] };
 
     const assigned = await pool.query(
-      `SELECT DISTINCT ba.worker_id AS "workerId", w.full_name AS "workerName"
+      `SELECT DISTINCT ba.worker_id AS "workerId", w.first_name AS "firstName", w.fathers_name AS "fathersName", w.full_name AS "fullName"
          FROM booking_assignments ba JOIN workers w ON w.id = ba.worker_id
         WHERE ba.booking_id = $1 AND ba.assignment_status = ANY($2::text[])`,
       [bookingId, ACTIVE_ASSIGNMENT_STATUSES],
     );
-    const assignedWorkerIds = assigned.rows.map((row) => row.workerId);
+    const assignedRows = assigned.rows.map((row) => ({ workerId: row.workerId, workerName: displayName(row) }));
+    const assignedWorkerIds = assignedRows.map((row) => row.workerId);
     if (actor.workerId && !assignedWorkerIds.includes(actor.workerId))
       return { error: [404, 'Booking not found.'] };
     if (!actor.customerId && !actor.workerId)
       return { error: [401, 'Sign in to manage live location sharing.'] };
 
-    return { booking, assigned: assigned.rows, assignedWorkerIds };
+    return { booking, assigned: assignedRows, assignedWorkerIds };
   }
 
   async function markSessionStopped(sessionId, reason) {

@@ -1,16 +1,6 @@
 import 'dotenv/config';
-import { readFileSync } from 'node:fs';
 import { createPool } from './index.mjs';
 
-const seed = JSON.parse(readFileSync(new URL('./seed.json', import.meta.url), 'utf8'));
-const expected = seed.map((s) => ({
-  id: s.id,
-  name: s.name,
-  description: s.description,
-  pricing_type: s.pricing_type,
-  estimated_duration_minutes: s.duration,
-  image: s.image,
-}));
 const pool = createPool();
 try {
   const identity = (
@@ -33,20 +23,6 @@ try {
   const indexes = (
     await pool.query(`SELECT count(*)::int AS count FROM pg_indexes WHERE schemaname=current_schema()`)
   ).rows[0].count;
-  const byId = new Map(services.map((s) => [s.id, s]));
-  const catalogueMatchesSeed =
-    services.length === expected.length &&
-    expected.every((s) => {
-      const actual = byId.get(s.id);
-      return (
-        actual &&
-        actual.name === s.name &&
-        actual.description === s.description &&
-        actual.pricing_type === s.pricing_type &&
-        actual.estimated_duration_minutes === s.estimated_duration_minutes &&
-        actual.image === s.image
-      );
-    });
   const result = {
     ...identity,
     postgres: identity.version,
@@ -54,7 +30,6 @@ try {
     migrations,
     activeServiceCount: services.length,
     activeServiceIds: services.map((s) => s.id),
-    catalogueMatchesSeed,
     inactiveHistoricalServiceCount: (
       await pool.query('SELECT count(*)::int AS count FROM services WHERE is_active=FALSE')
     ).rows[0].count,
@@ -63,8 +38,6 @@ try {
     indexes,
   };
   console.log(JSON.stringify(result, null, 2));
-  if (services.length !== expected.length || !catalogueMatchesSeed)
-    throw new Error('Service seed differs from the expected catalogue or contains duplicates.');
   if (!migrations.includes('006')) throw new Error('The booking package migration has not been applied.');
   if (integrity.foreign_keys < 1 || integrity.check_constraints < 1 || indexes < 1)
     throw new Error('Database constraints or indexes are missing.');

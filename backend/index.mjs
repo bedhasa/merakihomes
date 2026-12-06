@@ -3,9 +3,20 @@ import express from 'express';
 import pg from 'pg';
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual, createHmac, createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createGeminiTranslator } from './catalogue-translate.mjs';
 import { registerProfessionalRoutes } from './professionals.mjs';
+import { assertFieldKeys } from './field-crypto.mjs';
+import { createPrivateStorage } from './private-storage.mjs';
+import {
+  NOT_BOOKABLE_MESSAGE,
+  WORKER_BOOKABLE_LIST_SQL,
+  WORKER_WARNINGS_SQL,
+  loadChecklist,
+  missingChecklistItems,
+  registerWorkerProfileRoutes,
+} from './worker-profiles.mjs';
 import { BOOKING_STATUS_EVENTS, createNotificationService } from './notifications/index.mjs';
 import {
   geoapifyReverseUrl,
@@ -27,15 +38,15 @@ import {
   hasApiMessage,
   isUiLocale,
   localizeFields,
-  localizeService,
+  pickLocalized,
   resolveRequestLocale,
 } from './i18n.mjs';
+import { BOOKABLE_SQL, TRUST_COLUMNS_SQL, displayName, toPublicTrust } from './worker-trust.mjs';
 import { getChapaSecretKey, initializeChapaPayment, preparePaymentInitializationPayload, verifyChapaPayment, verifyChapaWebhookSignature } from './chapa.mjs';
 
 const { Pool } = pg;
 const here = dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: resolve(here, '../.env') });
-const seeds = JSON.parse(readFileSync(resolve(here, 'seed.json'), 'utf8'));
 const phonePattern = /^\+?\d[\d\s()-]{6,18}$/;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const now = () => new Date().toISOString();
@@ -135,7 +146,7 @@ function splitSqlStatements(sql) {
   return statements;
 }
 
-export async function migrate(pool, { skipBtreeGist = false, seedServicesIfEmpty = true } = {}) {
+export async function migrate(pool, { skipBtreeGist = false, skipMigrations = [] } = {}) {
   await pool.query(
     'CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())',
   );
@@ -144,6 +155,7 @@ export async function migrate(pool, { skipBtreeGist = false, seedServicesIfEmpty
     .sort();
   for (const filename of files) {
     const version = filename.split('_')[0];
+    if (skipMigrations.includes(version)) continue;
     if ((await pool.query('SELECT 1 FROM schema_migrations WHERE version=$1', [version])).rowCount) continue;
     const client = await pool.connect();
     try {
@@ -162,24 +174,6 @@ export async function migrate(pool, { skipBtreeGist = false, seedServicesIfEmpty
         await client.query(statement);
       }
       await client.query('INSERT INTO schema_migrations(version) VALUES($1)', [version]);
-      await client.query('COMMIT');
-    } catch (e) {
-      await client.query('ROLLBACK');
-      throw e;
-    } finally {
-      client.release();
-    }
-  }
-  const exists = await pool.query('SELECT 1 FROM services LIMIT 1');
-  if (seedServicesIfEmpty && !exists.rowCount) {
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
-      for (const s of seeds)
-        await client.query(
-          `INSERT INTO services(id,name,description,pricing_type,base_price,currency,unit,estimated_duration_minutes,image) VALUES($1,$2,$3,$4,$5,'USD',$6,$7,$8) ON CONFLICT(id) DO NOTHING`,
-          [s.id, s.name, s.description, s.pricing_type, s.base_price, s.unit, s.duration, s.image],
-        );
       await client.query('COMMIT');
     } catch (e) {
       await client.query('ROLLBACK');
@@ -515,22 +509,86 @@ async function reconcileChapaPayment(pool,transactionReference,verifiedResult=nu
     return{transactionReference,bookingReference:payment.booking_reference,paymentStatus:nextStatus,duplicate};
   }catch(error){await client.query('ROLLBACK').catch(()=>{});throw error;}finally{client.release();}
 }
+// What a client sees of the worker on their booking: the display name and trust badges only.
+// Assigned workers always show. Before assignment only the worker the customer picked themselves is shown
+// (status 'preferred'); Meraki's internal suggested_worker_id is never exposed to clients.
+const CLIENT_ASSIGNED_STATUSES_SQL = "('assigned','confirmed','in_progress','completed')";
+const CLIENT_WORKER_COLUMNS_SQL = `w.id AS "workerId",${TRUST_COLUMNS_SQL},w.photo_url AS "photoUrl",w.is_demo AS "isDemo",w.rating,w.review_count AS "reviewCount",COALESCE((SELECT array_agg(ws.qualification_name ORDER BY ws.qualification_name) FROM worker_services ws WHERE ws.worker_id=w.id AND ws.qualification_status='verified' AND ws.qualification_name<>''),'{}') AS skills`;
+async function clientWorkersByItem(db, itemIds, locale) {
+  const byItem = new Map();
+  if (!itemIds.length) return byItem;
+  const { rows } = await db.query(
+    `SELECT * FROM (
+      SELECT i.id AS "itemId",${CLIENT_WORKER_COLUMNS_SQL},a.assignment_status AS status,a.assignment_start AS "startsAt",a.created_at AS "sortAt"
+        FROM booking_items i JOIN booking_assignments a ON a.booking_item_id=i.id AND a.assignment_status IN ${CLIENT_ASSIGNED_STATUSES_SQL} JOIN workers w ON w.id=a.worker_id
+       WHERE i.id=ANY($1::uuid[])
+      UNION ALL
+      SELECT i.id,${CLIENT_WORKER_COLUMNS_SQL},'preferred',NULL::timestamptz,i.created_at
+        FROM booking_items i JOIN workers w ON w.id=i.preferred_worker_id
+       WHERE i.id=ANY($1::uuid[]) AND i.worker_selection_mode='customer_selected'
+         AND NOT EXISTS(SELECT 1 FROM booking_assignments a WHERE a.booking_item_id=i.id AND a.assignment_status IN ${CLIENT_ASSIGNED_STATUSES_SQL})
+    ) x ORDER BY "sortAt"`,
+    [itemIds],
+  );
+  for (const row of rows) {
+    const trust = toPublicTrust(row, locale);
+    const worker = {
+      workerId: row.workerId,
+      name: trust.name,
+      photoUrl: row.photoUrl,
+      isDemo: row.isDemo,
+      rating: row.rating === null ? null : Number(row.rating),
+      reviewCount: row.reviewCount,
+      skills: row.skills,
+      status: row.status,
+      startsAt: row.startsAt,
+      trust,
+    };
+    if (!byItem.has(row.itemId)) byItem.set(row.itemId, []);
+    byItem.get(row.itemId).push(worker);
+  }
+  return byItem;
+}
+// Booking-level summary: workers across the given items, de-duplicated, in item order.
+function summarizeClientWorkers(itemIds, byItem) {
+  const seen = new Set();
+  const workers = [];
+  for (const itemId of itemIds) {
+    for (const w of byItem.get(itemId) || []) {
+      if (seen.has(w.workerId)) continue;
+      seen.add(w.workerId);
+      workers.push({
+        workerId: w.workerId,
+        name: w.name,
+        photoUrl: w.photoUrl,
+        rating: w.rating,
+        reviewCount: w.reviewCount,
+        status: w.status,
+        trust: w.trust,
+      });
+    }
+  }
+  return workers;
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 async function eligibleWorkers(
   pool,
-  { serviceId, requestedStart, durationMinutes, latitude, longitude, excludeBookingId = null },
+  { serviceId, requestedStart, durationMinutes, latitude, longitude, excludeBookingId = null, locale = 'en' },
 ) {
   const parts = addisTimeParts(requestedStart);
   if (!parts) return [];
   const rows = (
     await pool.query(
-      `SELECT w.id,w.worker_code AS "workerId",w.full_name AS name,w.photo_url AS "photoUrl",w.service_area AS "serviceArea",w.latitude,w.longitude,w.base_rate AS "baseRate",w.rate_currency AS "rateCurrency",w.rating,w.review_count AS "reviewCount",w.is_demo AS "isDemo",array_agg(ws.qualification_name ORDER BY ws.qualification_name) AS skills,
+      `SELECT w.id,w.worker_code AS "workerId",${TRUST_COLUMNS_SQL},w.photo_url AS "photoUrl",w.service_area AS "serviceArea",w.latitude,w.longitude,w.base_rate AS "baseRate",w.rate_currency AS "rateCurrency",w.rating,w.review_count AS "reviewCount",w.is_demo AS "isDemo",array_agg(ws.qualification_name ORDER BY ws.qualification_name) AS skills,
     EXISTS(SELECT 1 FROM worker_availability a WHERE a.worker_id=w.id AND (a.specific_date=$2::date OR (a.specific_date IS NULL AND a.weekday=$3)) AND a.start_time<=$4::time AND ($4::time+make_interval(mins=>$5))>=$4::time AND a.end_time>=($4::time+make_interval(mins=>$5))) AS scheduled,
     EXISTS(SELECT 1 FROM worker_availability a WHERE a.worker_id=w.id AND (a.specific_date=$2::date OR (a.specific_date IS NULL AND a.weekday=$3))) AS has_schedule,
     (EXISTS(SELECT 1 FROM worker_unavailability u WHERE u.worker_id=w.id AND u.starts_at<$6::timestamptz+make_interval(mins=>$5) AND u.ends_at>$6::timestamptz)
       OR EXISTS(SELECT 1 FROM booking_assignments ba JOIN booking_items bi ON bi.id=ba.booking_item_id WHERE ba.worker_id=w.id AND ba.assignment_status IN ('assigned','confirmed','in_progress') AND ba.booking_id<>COALESCE($7::uuid,'00000000-0000-0000-0000-000000000000'::uuid) AND COALESCE(bi.confirmed_start_at,bi.preferred_start_at)<$6::timestamptz+make_interval(mins=>$5) AND COALESCE(bi.confirmed_end_at,bi.preferred_start_at+make_interval(mins=>bi.estimated_duration_minutes))>$6::timestamptz)
       OR EXISTS(SELECT 1 FROM worker_reservations r JOIN booking_items ri ON ri.id=r.booking_item_id WHERE r.worker_id=w.id AND ri.booking_id<>COALESCE($7::uuid,'00000000-0000-0000-0000-000000000000'::uuid) AND r.reservation_status IN ('active','confirmed') AND (r.expires_at IS NULL OR r.expires_at>now()) AND r.starts_at<$6::timestamptz+make_interval(mins=>$5) AND r.ends_at>$6::timestamptz)) AS busy
     FROM workers w JOIN worker_services ws ON ws.worker_id=w.id AND ws.service_id=$1 AND ws.qualification_status='verified'
-    WHERE w.operational_status='active' AND w.eligibility_status='eligible'
+    WHERE w.operational_status='active' AND w.eligibility_status='eligible' AND ${BOOKABLE_SQL}
       AND NOT EXISTS(SELECT 1 FROM service_skill_requirements req WHERE req.service_id=$1 AND req.is_mandatory AND NOT EXISTS(SELECT 1 FROM worker_skills skill WHERE skill.worker_id=w.id AND skill.skill_id=req.skill_id AND skill.verification_status='verified' AND (skill.valid_until IS NULL OR skill.valid_until>=CURRENT_DATE)))
     GROUP BY w.id`,
       [
@@ -548,7 +606,7 @@ async function eligibleWorkers(
     .map((w) => ({
       id: w.id,
       workerId: w.workerId,
-      name: w.name,
+      ...toPublicTrust(w, locale),
       photoUrl: w.photoUrl,
       serviceArea: w.serviceArea,
       skills: w.skills,
@@ -574,10 +632,22 @@ async function eligibleWorkers(
     );
 }
 
-export function createApp({ pool = createPool(), notifications } = {}) {
+export function createApp({
+  pool = createPool(),
+  notifications,
+  translateCatalogue = createGeminiTranslator(),
+} = {}) {
+  assertFieldKeys();
   const app = express();
+  const uploadDir = resolve(process.env.UPLOAD_DIR || resolve(here, 'uploads'));
+  const privateDir = resolve(process.env.PRIVATE_UPLOAD_DIR || resolve(here, 'private-uploads'));
+  const privateRelative = relative(uploadDir, privateDir);
+  if (privateRelative === '' || (!privateRelative.startsWith('..') && !isAbsolute(privateRelative)))
+    throw new Error('PRIVATE_UPLOAD_DIR must not be the public UPLOAD_DIR or sit inside it');
+  const storage = createPrivateStorage({ dir: privateDir });
   const notify = notifications ?? createNotificationService({ pool });
   app.locals.notifications = notify;
+  app.locals.translateCatalogue = translateCatalogue;
   app.disable('x-powered-by');
   const developmentOrigins =
     process.env.NODE_ENV === 'production'
@@ -604,7 +674,7 @@ export function createApp({ pool = createPool(), notifications } = {}) {
       res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
       res.setHeader(
         'Access-Control-Allow-Headers',
-        'Accept,Accept-Language,Authorization,Content-Type,Idempotency-Key,X-Filename,X-Locale,X-UI-Locale',
+        'Accept,Accept-Language,Authorization,Content-Type,Idempotency-Key,X-Document-Type,X-Expires-On,X-Filename,X-Issued-On,X-Locale,X-UI-Locale',
       );
       if (req.method === 'OPTIONS') return res.sendStatus(204);
     }
@@ -627,11 +697,13 @@ export function createApp({ pool = createPool(), notifications } = {}) {
     res.locals.explicitLocale = isUiLocale(explicit) ? explicit : null;
     next();
   });
-  const uploadDir = resolve(process.env.UPLOAD_DIR || resolve(here, 'uploads'));
   mkdirSync(uploadDir, { recursive: true });
   app.use((req, res, next) => {
     const path = String(req.originalUrl || req.url || '').split('?')[0];
-    if (req.method === 'POST' && /\/management\/uploads\/?$/.test(path)) {
+    if (
+      req.method === 'POST' &&
+      /\/management\/(?:uploads|workers\/[0-9a-fA-F-]{36}\/documents)\/?$/.test(path)
+    ) {
       // Only read large upload bodies for requests carrying a valid staff session; staffAuthAny then rejects the rest with 401.
       if (!verifyToken(cookieValue(req, 'meraki_staff_session'), 'staff')) return next();
       return express.raw({ type: '*/*', limit: '12mb' })(req, res, next);
@@ -913,13 +985,30 @@ export function createApp({ pool = createPool(), notifications } = {}) {
     '/api/services',
     asyncRoute(async (req, res) => {
       const { rows } = await pool.query(
-        `SELECT s.id,s.name,s.description,s.pricing_type,s.base_price,s.currency,s.unit,s.estimated_duration_minutes,s.image,fp.base_price AS from_price,fp.currency AS from_currency FROM services s LEFT JOIN LATERAL (SELECT p.base_price,p.currency FROM service_packages p WHERE p.service_id=s.id AND ${LIVE_PACKAGE_SQL} ORDER BY (p.currency<>'ETB'),p.base_price LIMIT 1) fp ON TRUE WHERE s.is_active=TRUE ORDER BY CASE s.id WHEN 'handyman_plumbing' THEN 1 WHEN 'gardening_outdoor' THEN 2 WHEN 'office_cleaning' THEN 3 WHEN 'elder_companion' THEN 4 WHEN 'childcare_nanny' THEN 5 WHEN 'cooking_service' THEN 6 WHEN 'maid_laundry' THEN 7 WHEN 'premium_home_cleaning' THEN 8 END NULLS LAST,s.name`,
+        `SELECT s.id,s.name,s.name_am,s.description,s.description_am,s.pricing_type,s.base_price,s.currency,s.unit,s.estimated_duration_minutes,s.image,s.display_order,c.id AS category_id,c.name AS category_name,c.name_am AS category_name_am,c.description AS category_description,c.description_am AS category_description_am,c.image AS category_image,c.display_order AS category_display_order,fp.base_price AS from_price,fp.currency AS from_currency FROM services s JOIN service_categories c ON c.id=s.category_id LEFT JOIN LATERAL (SELECT p.base_price,p.currency FROM service_packages p WHERE p.service_id=s.id AND ${LIVE_PACKAGE_SQL} ORDER BY (p.currency<>'ETB'),p.base_price LIMIT 1) fp ON TRUE WHERE s.is_active=TRUE AND c.is_active=TRUE ORDER BY c.display_order,c.name,s.display_order,s.name`,
       );
       res.set('Vary', 'Accept-Language, X-Locale');
+      const locale = res.locals.uiLocale;
       res.json({
-        services: rows.map(({ from_price, from_currency, ...s }) =>
-          localizeService(res.locals.uiLocale, {
+        services: rows.map(
+          ({
+            from_price,
+            from_currency,
+            name_am,
+            description_am,
+            display_order,
+            category_id,
+            category_name,
+            category_name_am,
+            category_description,
+            category_description_am,
+            category_image,
+            category_display_order,
+            ...s
+          }) => ({
             ...s,
+            name: pickLocalized(locale, s.name, name_am),
+            description: pickLocalized(locale, s.description, description_am),
             image: publicAssetUrl(req, s.image),
             basePrice: Number(s.base_price),
             durationMinutes: s.estimated_duration_minutes,
@@ -930,6 +1019,14 @@ export function createApp({ pool = createPool(), notifications } = {}) {
             rating: 0,
             reviewsCount: 0,
             addons: [],
+            displayOrder: display_order,
+            category: {
+              id: category_id,
+              name: pickLocalized(locale, category_name, category_name_am),
+              description: pickLocalized(locale, category_description, category_description_am),
+              image: publicAssetUrl(req, category_image),
+              displayOrder: category_display_order,
+            },
           }),
         ),
       });
@@ -938,21 +1035,37 @@ export function createApp({ pool = createPool(), notifications } = {}) {
   app.get(
     '/api/services/:id',
     asyncRoute(async (req, res) => {
-      const service = (
+      const locale = res.locals.uiLocale;
+      const row = (
         await pool.query(
-          'SELECT id,name,description,pricing_type,base_price,currency,unit,estimated_duration_minutes,image FROM services WHERE id=$1 AND is_active=TRUE',
+          'SELECT s.id,s.name,s.name_am,s.description,s.description_am,s.pricing_type,s.base_price,s.currency,s.unit,s.estimated_duration_minutes,s.image,s.display_order,c.id AS category_id,c.name AS category_name,c.name_am AS category_name_am,c.description AS category_description,c.description_am AS category_description_am,c.image AS category_image,c.display_order AS category_display_order FROM services s JOIN service_categories c ON c.id=s.category_id WHERE s.id=$1 AND s.is_active=TRUE AND c.is_active=TRUE',
           [req.params.id],
         )
       ).rows[0];
-      if (!service)
+      if (!row)
         return apiError(res, 404, 'This service is unavailable. Browse the current service catalogue.');
+      const {
+        name_am,
+        description_am,
+        display_order,
+        category_id,
+        category_name,
+        category_name_am,
+        category_description,
+        category_description_am,
+        category_image,
+        category_display_order,
+        ...service
+      } = row;
       const packages = (
         await pool.query(
-          `SELECT p.id,p.name,p.description,p.base_price,p.currency,p.estimated_duration_minutes FROM service_packages p WHERE p.service_id=$1 AND ${LIVE_PACKAGE_SQL} ORDER BY p.base_price,p.name`,
+          `SELECT p.id,p.name,p.name_am,p.description,p.description_am,p.base_price,p.currency,p.estimated_duration_minutes FROM service_packages p WHERE p.service_id=$1 AND ${LIVE_PACKAGE_SQL} ORDER BY p.base_price,p.name`,
           [service.id],
         )
-      ).rows.map((p) => ({
+      ).rows.map(({ name_am, description_am, ...p }) => ({
         ...p,
+        name: pickLocalized(locale, p.name, name_am),
+        description: pickLocalized(locale, p.description, description_am),
         basePrice: Number(p.base_price),
         durationMinutes: p.estimated_duration_minutes,
       }));
@@ -964,13 +1077,23 @@ export function createApp({ pool = createPool(), notifications } = {}) {
       ).rows;
       res.set('Vary', 'Accept-Language, X-Locale');
       res.json({
-        service: localizeService(res.locals.uiLocale, {
+        service: {
           ...service,
+          name: pickLocalized(locale, service.name, name_am),
+          description: pickLocalized(locale, service.description, description_am),
           image: publicAssetUrl(req, service.image),
           basePrice: Number(service.base_price),
           durationMinutes: service.estimated_duration_minutes,
           fromPrice: publicFromPrice(service, packages.find((p) => p.currency === 'ETB') || packages[0]),
-        }),
+          displayOrder: display_order,
+          category: {
+            id: category_id,
+            name: pickLocalized(locale, category_name, category_name_am),
+            description: pickLocalized(locale, category_description, category_description_am),
+            image: publicAssetUrl(req, category_image),
+            displayOrder: category_display_order,
+          },
+        },
         packages,
         questions,
       });
@@ -983,21 +1106,65 @@ export function createApp({ pool = createPool(), notifications } = {}) {
       const serviceId =
         typeof req.query.serviceId === 'string' && req.query.serviceId ? req.query.serviceId : null;
       const { rows } = await pool.query(
-        `SELECT w.id,w.worker_code AS "workerId",w.full_name AS name,w.photo_url AS "photoUrl",w.service_area AS "serviceArea",w.base_rate AS "baseRate",w.rate_currency AS "rateCurrency",w.rating,w.review_count AS "reviewCount",w.is_demo AS "isDemo",COALESCE(array_agg(ws.qualification_name ORDER BY ws.qualification_name) FILTER(WHERE ws.qualification_name<>''),'{}') AS skills
+        `SELECT w.id,w.worker_code AS "workerId",${TRUST_COLUMNS_SQL},w.photo_url AS "photoUrl",w.service_area AS "serviceArea",w.base_rate AS "baseRate",w.rate_currency AS "rateCurrency",w.rating,w.review_count AS "reviewCount",w.is_demo AS "isDemo",COALESCE(array_agg(ws.qualification_name ORDER BY ws.qualification_name) FILTER(WHERE ws.qualification_name<>''),'{}') AS skills
       FROM workers w JOIN worker_services ws ON ws.worker_id=w.id AND ws.qualification_status='verified'
-      WHERE w.operational_status='active' AND w.eligibility_status='eligible' AND ($1::text IS NULL OR ws.service_id=$1)
+      WHERE w.operational_status='active' AND w.eligibility_status='eligible' AND ${BOOKABLE_SQL} AND ($1::text IS NULL OR ws.service_id=$1)
       GROUP BY w.id ORDER BY w.rating DESC NULLS LAST,w.review_count DESC,w.full_name LIMIT 60`,
         [serviceId],
       );
       res.json({
         workers: rows.map((w) => ({
-          ...w,
+          id: w.id,
+          workerId: w.workerId,
+          ...toPublicTrust(w, res.locals.uiLocale),
+          photoUrl: w.photoUrl,
+          serviceArea: w.serviceArea,
+          skills: w.skills,
           baseRate: w.baseRate === null ? null : Number(w.baseRate),
+          rateCurrency: w.rateCurrency,
           rating: w.rating === null ? null : Number(w.rating),
+          reviewCount: w.reviewCount,
+          isDemo: w.isDemo,
           availability: 'needs_confirmation',
           distanceKm: null,
         })),
         demoData: rows.some((w) => w.isDemo),
+      });
+    }),
+  );
+  app.get(
+    '/api/workers/:id/profile',
+    publicLimit,
+    asyncRoute(async (req, res) => {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.id))
+        return apiError(res, 404, 'Worker not found.');
+      const worker = (
+        await pool.query(
+          `SELECT w.id,w.worker_code AS "workerId",${TRUST_COLUMNS_SQL},w.photo_url AS "photoUrl",w.service_area AS "serviceArea",w.rating,w.review_count AS "reviewCount",COALESCE((SELECT array_agg(ws.qualification_name ORDER BY ws.qualification_name) FROM worker_services ws WHERE ws.worker_id=w.id AND ws.qualification_status='verified' AND ws.qualification_name<>''),'{}') AS skills
+             FROM workers w WHERE w.id=$1 AND w.operational_status='active' AND w.eligibility_status='eligible' AND ${BOOKABLE_SQL}`,
+          [req.params.id],
+        )
+      ).rows[0];
+      if (!worker) return apiError(res, 404, 'Worker not found.');
+      // Published reviews only; never the reviewer's name or any other customer detail.
+      const reviews = (
+        await pool.query(
+          `SELECT rating,comment,submitted_at AS "submittedAt" FROM booking_item_reviews WHERE worker_id=$1 AND publication_status='approved' ORDER BY submitted_at DESC LIMIT 5`,
+          [worker.id],
+        )
+      ).rows;
+      res.json({
+        worker: {
+          id: worker.id,
+          workerId: worker.workerId,
+          photoUrl: worker.photoUrl,
+          serviceArea: worker.serviceArea,
+          skills: worker.skills,
+          rating: worker.rating === null ? null : Number(worker.rating),
+          reviewCount: worker.reviewCount,
+          ...toPublicTrust(worker, res.locals.uiLocale),
+        },
+        reviews,
       });
     }),
   );
@@ -1027,7 +1194,10 @@ export function createApp({ pool = createPool(), notifications } = {}) {
         (radius !== null && lat === null)
       )
         return apiError(res, 400, 'Worker matching details are invalid.');
-      const exists = await pool.query('SELECT 1 FROM services WHERE id=$1 AND is_active=TRUE', [serviceId]);
+      const exists = await pool.query(
+        'SELECT 1 FROM services s JOIN service_categories c ON c.id=s.category_id WHERE s.id=$1 AND s.is_active=TRUE AND c.is_active=TRUE',
+        [serviceId],
+      );
       if (!exists.rowCount) return apiError(res, 404, 'This service is unavailable.');
       const allWorkers = await eligibleWorkers(pool, {
         serviceId,
@@ -1035,6 +1205,7 @@ export function createApp({ pool = createPool(), notifications } = {}) {
         durationMinutes: duration,
         latitude: lat,
         longitude: lon,
+        locale: res.locals.uiLocale,
       });
       const workers =
         radius === null
@@ -1508,19 +1679,30 @@ export function createApp({ pool = createPool(), notifications } = {}) {
       }
       const services = (
         await pool.query(
-          `SELECT s.id,s.name,s.description,s.pricing_type,s.base_price,s.currency,s.unit,COALESCE(json_agg(json_build_object('id',p.id,'name',p.name,'description',p.description,'price',p.base_price,'currency',p.currency,'durationMinutes',p.estimated_duration_minutes) ORDER BY p.base_price,p.name) FILTER(WHERE p.id IS NOT NULL),'[]'::json) AS packages FROM services s LEFT JOIN service_packages p ON p.service_id=s.id AND p.is_active=TRUE WHERE s.is_active=TRUE GROUP BY s.id ORDER BY s.name`,
+          `SELECT s.id,s.name,s.description,s.pricing_type,s.base_price,s.currency,s.unit,c.id AS category_id,c.name AS category_name,c.description AS category_description,COALESCE(json_agg(json_build_object('id',p.id,'name',p.name,'description',p.description,'price',p.base_price,'currency',p.currency,'durationMinutes',p.estimated_duration_minutes) ORDER BY p.base_price,p.name) FILTER(WHERE p.id IS NOT NULL),'[]'::json) AS packages FROM services s JOIN service_categories c ON c.id=s.category_id LEFT JOIN service_packages p ON p.service_id=s.id AND p.is_active=TRUE WHERE s.is_active=TRUE AND c.is_active=TRUE GROUP BY s.id,c.id ORDER BY c.display_order,c.name,s.display_order,s.name`,
         )
       ).rows;
-      const serviceContext = services.map((s) => ({
-        id: s.id,
-        name: s.name,
-        description: s.description,
-        pricing:
-          s.pricing_type === 'quotation'
-            ? 'Quote after scope review'
-            : `${s.base_price} ${s.currency} ${s.unit}`,
-        packages: s.packages,
-      }));
+      const serviceContext = [];
+      for (const s of services) {
+        let group = serviceContext.find((g) => g.category.id === s.category_id);
+        if (!group) {
+          group = {
+            category: { id: s.category_id, name: s.category_name, description: s.category_description },
+            services: [],
+          };
+          serviceContext.push(group);
+        }
+        group.services.push({
+          id: s.id,
+          name: s.name,
+          description: s.description,
+          pricing:
+            s.pricing_type === 'quotation'
+              ? 'Quote after scope review'
+              : `${s.base_price} ${s.currency} ${s.unit}`,
+          packages: s.packages,
+        });
+      }
       const currentLanguage = language === 'auto' ? conversation?.language || 'auto' : language;
       const history = truncateHistory(
         conversation
@@ -1856,8 +2038,21 @@ ${JSON.stringify(serviceContext)}`;
         `SELECT b.reference,b.service_name_snapshot AS service_name,b.status,b.requested_start,b.created_at,b.starting_estimate AS "startingEstimate",b.agreed_amount AS "agreedAmount",b.currency,COALESCE((SELECT sum(p.amount) FROM payments p WHERE p.booking_id=b.id AND p.status='verified'),0)::numeric AS "amountPaid",GREATEST(COALESCE(b.agreed_amount,b.starting_estimate,0)-COALESCE((SELECT sum(p.amount) FROM payments p WHERE p.booking_id=b.id AND p.status='verified'),0),0)::numeric AS "remainingBalance",CASE WHEN COALESCE(b.agreed_amount,b.starting_estimate,0)>0 AND COALESCE((SELECT sum(p.amount) FROM payments p WHERE p.booking_id=b.id AND p.status='verified'),0)>=COALESCE(b.agreed_amount,b.starting_estimate,0) THEN 'paid' WHEN COALESCE((SELECT sum(p.amount) FROM payments p WHERE p.booking_id=b.id AND p.status='verified'),0)>0 THEN 'partial' ELSE 'unpaid' END AS "paymentStatus",COALESCE((SELECT json_agg(json_build_object('id',i.id,'serviceName',i.service_name_snapshot,'packageName',i.package_name_snapshot,'status',i.item_status,'requestedStart',i.preferred_start_at,'estimate',i.estimated_amount,'currency',i.currency,'reviewSubmitted',EXISTS(SELECT 1 FROM booking_item_reviews r WHERE r.booking_item_id=i.id AND r.customer_id=b.customer_id)) ORDER BY i.item_number) FROM booking_items i WHERE i.booking_id=b.id),'[]'::json) AS items FROM bookings b WHERE b.customer_id=$1 ORDER BY b.created_at DESC`,
         [req.customer.id],
       );
+      const byItem = await clientWorkersByItem(
+        pool,
+        rows.flatMap((b) => b.items.map((item) => item.id)),
+        res.locals.uiLocale,
+      );
       res.set('Cache-Control', 'private, no-store');
-      res.json({ bookings: rows });
+      res.json({
+        bookings: rows.map((b) => ({
+          ...b,
+          workers: summarizeClientWorkers(
+            b.items.map((item) => item.id),
+            byItem,
+          ),
+        })),
+      });
     }),
   );
   app.get(
@@ -1873,7 +2068,7 @@ ${JSON.stringify(serviceContext)}`;
       if (!booking) return apiError(res, 404, 'Booking not found.');
       const items = (
         await pool.query(
-          `SELECT i.id,i.item_number AS "itemNumber",i.service_name_snapshot AS "serviceName",i.package_name_snapshot AS "packageName",i.item_status AS status,i.preferred_start_at AS "requestedStart",i.confirmed_start_at AS "confirmedStart",i.estimated_amount AS estimate,i.approved_amount AS "approvedAmount",i.currency,i.scope_notes AS notes,i.answers_snapshot AS answers,COALESCE((SELECT json_agg(json_build_object('workerId',w.id,'name',w.full_name,'photoUrl',w.photo_url,'isDemo',w.is_demo,'rating',w.rating,'reviewCount',w.review_count,'skills',COALESCE((SELECT array_agg(ws.qualification_name ORDER BY ws.qualification_name) FROM worker_services ws WHERE ws.worker_id=w.id AND ws.qualification_status='verified' AND ws.qualification_name<>''),'{}'),'status',a.assignment_status,'startsAt',a.assignment_start) ORDER BY a.created_at) FROM booking_assignments a JOIN workers w ON w.id=a.worker_id WHERE a.booking_item_id=i.id AND a.assignment_status IN ('assigned','confirmed','in_progress','completed')), (SELECT json_agg(json_build_object('workerId',w.id,'name',w.full_name,'photoUrl',w.photo_url,'isDemo',w.is_demo,'rating',w.rating,'reviewCount',w.review_count,'skills',COALESCE((SELECT array_agg(ws.qualification_name ORDER BY ws.qualification_name) FROM worker_services ws WHERE ws.worker_id=w.id AND ws.qualification_status='verified' AND ws.qualification_name<>''),'{}'),'status','preferred','startsAt',NULL)) FROM workers w WHERE w.id=COALESCE(i.preferred_worker_id,i.suggested_worker_id) AND NOT EXISTS(SELECT 1 FROM booking_assignments a WHERE a.booking_item_id=i.id AND a.assignment_status IN ('assigned','confirmed','in_progress','completed'))),'[]'::json) AS workers,EXISTS(SELECT 1 FROM booking_item_reviews r WHERE r.booking_item_id=i.id AND r.customer_id=$2) AS "reviewSubmitted" FROM booking_items i WHERE i.booking_id=$1 ORDER BY i.item_number`,
+          `SELECT i.id,i.item_number AS "itemNumber",i.service_name_snapshot AS "serviceName",i.package_name_snapshot AS "packageName",i.item_status AS status,i.preferred_start_at AS "requestedStart",i.confirmed_start_at AS "confirmedStart",i.estimated_amount AS estimate,i.approved_amount AS "approvedAmount",i.currency,i.scope_notes AS notes,i.answers_snapshot AS answers,EXISTS(SELECT 1 FROM booking_item_reviews r WHERE r.booking_item_id=i.id AND r.customer_id=$2) AS "reviewSubmitted" FROM booking_items i WHERE i.booking_id=$1 ORDER BY i.item_number`,
           [booking.id, req.customer.id],
         )
       ).rows;
@@ -1883,6 +2078,12 @@ ${JSON.stringify(serviceContext)}`;
           [booking.id],
         )
       ).rows;
+      const workersByItem = await clientWorkersByItem(
+        pool,
+        items.map((item) => item.id),
+        res.locals.uiLocale,
+      );
+      for (const item of items) item.workers = workersByItem.get(item.id) || [];
       const payments = (
         await pool.query(
           `SELECT provider AS "paymentMethod",payment_stage AS "paymentType",transaction_reference AS "receiptNumber",amount::numeric,created_at AS "paidAt" FROM payments WHERE booking_id=$1 AND status='verified' AND is_simulated=TRUE ORDER BY created_at DESC`,
@@ -1975,7 +2176,10 @@ ${JSON.stringify(serviceContext)}`;
             items: `Item ${index + 1} needs a service.`,
           });
         const service = (
-          await pool.query('SELECT * FROM services WHERE id=$1 AND is_active=TRUE', [serviceId])
+          await pool.query(
+            'SELECT s.* FROM services s JOIN service_categories c ON c.id=s.category_id WHERE s.id=$1 AND s.is_active=TRUE AND c.is_active=TRUE',
+            [serviceId],
+          )
         ).rows[0];
         if (!service) return apiError(res, 404, `Service for item ${index + 1} is currently unavailable.`);
         if (item.details !== undefined && (typeof item.details !== 'string' || item.details.length > 3000))
@@ -2358,7 +2562,7 @@ ${JSON.stringify(serviceContext)}`;
         );
       const service = (
         await pool.query(
-          `SELECT * FROM services WHERE id=$1 AND is_active=TRUE AND id IN ('handyman_plumbing','gardening_outdoor','office_cleaning','elder_companion','childcare_nanny','cooking_service','maid_laundry','premium_home_cleaning')`,
+          'SELECT s.* FROM services s JOIN service_categories c ON c.id=s.category_id WHERE s.id=$1 AND s.is_active=TRUE AND c.is_active=TRUE',
           [b.serviceId],
         )
       ).rows[0];
@@ -2600,7 +2804,6 @@ ${JSON.stringify(serviceContext)}`;
           durationMinutes: bookingDuration,
           workerSelectionMode,
           preferredWorkerId,
-          suggestedWorkerId,
         },
       });
     }),
@@ -2616,10 +2819,9 @@ ${JSON.stringify(serviceContext)}`;
       if (
         (mode !== undefined && mode !== 'reference') ||
         typeof reference !== 'string' ||
-        !/^MRK-[A-Z0-9]{12}$/i.test(reference.trim()) ||
+        !reference.trim() ||
         typeof phone !== 'string' ||
-        normalized.length < 7 ||
-        normalized.length > 15
+        !phone.trim()
       )
         return apiError(
           res,
@@ -2628,21 +2830,28 @@ ${JSON.stringify(serviceContext)}`;
           null,
           'LOOKUP_DETAILS_REQUIRED',
         );
+      const notFound = () =>
+        apiError(res, 404, 'No request matches that reference and phone number.', null, 'LOOKUP_NOT_FOUND');
+      // Both are filled in. One that can't exist (a made-up reference, a too-short phone) is simply not found.
+      if (!/^MRK-[A-Z0-9]{12}$/i.test(reference.trim()) || normalized.length < 7 || normalized.length > 15)
+        return notFound();
       const paymentSummary = `COALESCE(b.agreed_amount,b.starting_estimate)::numeric AS "totalAmount",b.currency,COALESCE((SELECT sum(p.amount) FROM payments p WHERE p.booking_id=b.id AND p.status='verified'),0)::numeric AS "amountPaid",GREATEST(COALESCE(b.agreed_amount,b.starting_estimate,0)-COALESCE((SELECT sum(p.amount) FROM payments p WHERE p.booking_id=b.id AND p.status='verified'),0),0)::numeric AS "remainingBalance"`;
-      const booking = (
+      const found = (
         await pool.query(
-          `SELECT b.reference,b.status,COALESCE((SELECT string_agg(i.service_name_snapshot, ', ' ORDER BY i.item_number) FROM booking_items i WHERE i.booking_id=b.id),b.service_name_snapshot) AS "serviceName",b.requested_start AS "requestedStart",b.created_at AS "createdAt",${paymentSummary} FROM bookings b WHERE b.reference=$1 AND regexp_replace(b.customer_phone_snapshot,'[^0-9]','','g')=$2`,
+          `SELECT b.id AS "bookingId",b.reference,b.status,COALESCE((SELECT string_agg(i.service_name_snapshot, ', ' ORDER BY i.item_number) FROM booking_items i WHERE i.booking_id=b.id),b.service_name_snapshot) AS "serviceName",b.requested_start AS "requestedStart",b.created_at AS "createdAt",${paymentSummary} FROM bookings b WHERE b.reference=$1 AND regexp_replace(b.customer_phone_snapshot,'[^0-9]','','g')=$2`,
           [reference.trim().toUpperCase(), normalized],
         )
       ).rows[0];
-      if (!booking)
-        return apiError(
-          res,
-          404,
-          'No request matches that reference and phone number.',
-          null,
-          'LOOKUP_NOT_FOUND',
-        );
+      if (!found)
+        return notFound();
+      const { bookingId, ...bookingFields } = found;
+      const itemIds = (
+        await pool.query('SELECT id FROM booking_items WHERE booking_id=$1 ORDER BY item_number', [bookingId])
+      ).rows.map((row) => row.id);
+      const booking = {
+        ...bookingFields,
+        workers: summarizeClientWorkers(itemIds, await clientWorkersByItem(pool, itemIds, res.locals.uiLocale)),
+      };
       res.json(mode === 'reference' ? { mode, booking } : { booking });
     }),
   );
@@ -3480,6 +3689,26 @@ ${JSON.stringify(serviceContext)}`;
         (replaceWorkerId !== undefined && typeof replaceWorkerId !== 'string')
       )
         return apiError(res, 400, 'Choose a worker and provide a reason for the proposed change.');
+      if (!UUID_PATTERN.test(workerId) || (replaceWorkerId && !UUID_PATTERN.test(replaceWorkerId)))
+        return apiError(res, 400, 'Choose a worker and provide a reason for the proposed change.');
+      // The same rule as staff assign: only a verified, active and eligible worker with a verified service can be proposed.
+      const proposable = await pool.query(
+        `SELECT 1 FROM workers w JOIN booking_items i ON i.id=$2 AND i.booking_id=$3
+          JOIN worker_services ws ON ws.worker_id=w.id AND ws.service_id=i.service_id AND ws.qualification_status='verified'
+         WHERE w.id=$1
+           AND w.operational_status='active' AND w.eligibility_status='eligible' AND ${BOOKABLE_SQL}
+           AND NOT EXISTS(SELECT 1 FROM service_skill_requirements req WHERE req.service_id=i.service_id AND req.is_mandatory
+                 AND NOT EXISTS(SELECT 1 FROM worker_skills skill WHERE skill.worker_id=w.id AND skill.skill_id=req.skill_id AND skill.verification_status='verified' AND (skill.valid_until IS NULL OR skill.valid_until>=CURRENT_DATE)))`,
+        [workerId, req.params.itemId, req.params.id],
+      );
+      if (!proposable.rowCount) {
+        const itemExists = await pool.query('SELECT 1 FROM booking_items WHERE id=$1 AND booking_id=$2', [
+          req.params.itemId,
+          req.params.id,
+        ]);
+        if (!itemExists.rowCount) return apiError(res, 404, 'Booking service item or replacement worker not found.');
+        return apiError(res, 409, NOT_BOOKABLE_MESSAGE, null, 'WORKER_NOT_BOOKABLE');
+      }
       const result = await pool.query(
         `INSERT INTO booking_change_proposals(booking_item_id,proposal_type,old_values,proposed_values,reason,created_by)
       SELECT i.id,'worker',jsonb_build_object('workerId',a.worker_id),jsonb_build_object('workerId',$3::uuid,'replaceWorkerId',$4::uuid),$5,$6
@@ -3520,19 +3749,24 @@ ${JSON.stringify(serviceContext)}`;
     asyncRoute(async (req, res) => {
       const approvals = (
         await pool.query(
-          `SELECT p.id,'worker' AS kind,b.reference AS "bookingReference",i.service_name_snapshot AS "serviceName",w.full_name AS "workerName",p.reason,p.created_at AS "createdAt",NULL::timestamptz AS "proposedStart",NULL::numeric AS "proposedAmount",NULL::text AS currency
+          `SELECT p.id,'worker' AS kind,b.reference AS "bookingReference",i.service_name_snapshot AS "serviceName",w.first_name AS "workerFirstName",w.fathers_name AS "workerFathersName",w.full_name AS "workerFullName",p.reason,p.created_at AS "createdAt",NULL::timestamptz AS "proposedStart",NULL::numeric AS "proposedAmount",NULL::text AS currency
       FROM booking_change_proposals p JOIN booking_items i ON i.id=p.booking_item_id JOIN bookings b ON b.id=i.booking_id LEFT JOIN workers w ON w.id=(p.proposed_values->>'workerId')::uuid
       WHERE b.customer_id=$1 AND p.proposal_status='pending'
       UNION ALL
-      SELECT p.id,'schedule',b.reference,b.service_name_snapshot,NULL,p.reason,p.created_at,p.proposed_start,NULL::numeric,b.currency
+      SELECT p.id,'schedule',b.reference,b.service_name_snapshot,NULL,NULL,NULL,p.reason,p.created_at,p.proposed_start,NULL::numeric,b.currency
       FROM booking_reschedule_proposals p JOIN bookings b ON b.id=p.booking_id WHERE b.customer_id=$1 AND p.status='pending_customer_approval'
       UNION ALL
-      SELECT p.id,'price',b.reference,i.service_name_snapshot,NULL,p.reason,p.created_at,NULL::timestamptz,p.amount,p.currency
+      SELECT p.id,'price',b.reference,i.service_name_snapshot,NULL,NULL,NULL,p.reason,p.created_at,NULL::timestamptz,p.amount,p.currency
       FROM booking_price_proposals p JOIN booking_items i ON i.id=p.booking_item_id JOIN bookings b ON b.id=i.booking_id WHERE b.customer_id=$1 AND p.proposal_status='sent'
       ORDER BY "createdAt" DESC`,
           [req.customer.id],
         )
-      ).rows;
+      ).rows.map(({ workerFirstName, workerFathersName, workerFullName, ...row }) => ({
+        ...row,
+        workerName: workerFullName
+          ? displayName({ firstName: workerFirstName, fathersName: workerFathersName, fullName: workerFullName })
+          : null,
+      }));
       res.json({ approvals });
     }),
   );
@@ -3714,12 +3948,17 @@ ${JSON.stringify(serviceContext)}`;
     asyncRoute(async (req, res) => {
       const proposals = (
         await pool.query(
-          `SELECT p.id,p.booking_item_id AS "itemId",b.reference AS "bookingReference",i.service_name_snapshot AS "serviceName",w.full_name AS "proposedWorkerName",p.proposal_type AS type,p.old_values AS "oldValues",p.proposed_values AS "proposedValues",p.reason,p.created_at AS "createdAt"
+          `SELECT p.id,p.booking_item_id AS "itemId",b.reference AS "bookingReference",i.service_name_snapshot AS "serviceName",w.first_name AS "workerFirstName",w.fathers_name AS "workerFathersName",w.full_name AS "workerFullName",p.proposal_type AS type,p.old_values AS "oldValues",p.proposed_values AS "proposedValues",p.reason,p.created_at AS "createdAt"
       FROM booking_change_proposals p JOIN booking_items i ON i.id=p.booking_item_id JOIN bookings b ON b.id=i.booking_id LEFT JOIN workers w ON w.id=(p.proposed_values->>'workerId')::uuid
       WHERE b.customer_id=$1 AND p.proposal_status='pending' ORDER BY p.created_at DESC`,
           [req.customer.id],
         )
-      ).rows;
+      ).rows.map(({ workerFirstName, workerFathersName, workerFullName, ...row }) => ({
+        ...row,
+        proposedWorkerName: workerFullName
+          ? displayName({ firstName: workerFirstName, fathersName: workerFathersName, fullName: workerFullName })
+          : null,
+      }));
       res.json({ proposals });
     }),
   );
@@ -3948,7 +4187,7 @@ ${JSON.stringify(serviceContext)}`;
         );
         const assigned = (
           await client.query(
-            `SELECT b.reference,i.service_name_snapshot AS service,w.full_name AS worker
+            `SELECT b.reference,i.service_name_snapshot AS service,w.first_name AS "firstName",w.fathers_name AS "fathersName",w.full_name AS "fullName"
                FROM booking_items i JOIN bookings b ON b.id=i.booking_id JOIN workers w ON w.id=$2
               WHERE i.id=$1`,
             [item.id, workerId],
@@ -3957,7 +4196,7 @@ ${JSON.stringify(serviceContext)}`;
         if (assigned) {
           await notify.enqueue(client, 'booking.worker_assigned', {
             to: [{ type: 'booking', bookingId: booking.id }],
-            data: { reference: assigned.reference, service: assigned.service, worker: assigned.worker },
+            data: { reference: assigned.reference, service: assigned.service, worker: displayName(assigned) },
             entity: { type: 'booking', id: booking.id },
           });
           await notify.enqueue(client, 'job.assigned', {
@@ -4447,7 +4686,7 @@ ${JSON.stringify(serviceContext)}`;
     staffAuth('workers.read'),
     asyncRoute(async (_req, res) => {
       const { rows } = await pool.query(
-        `SELECT w.id,w.worker_code AS "workerCode",w.full_name AS name,w.photo_url AS "photoUrl",w.service_area AS "serviceArea",w.operational_status AS status,w.eligibility_status AS eligibility,w.base_rate AS "baseRate",w.rate_currency AS currency,w.rating,w.review_count AS "reviewCount",w.is_demo AS "isDemo",EXISTS(SELECT 1 FROM worker_auth wa WHERE wa.worker_id=w.id AND wa.is_active=TRUE) AS "hasProfessionalAccount",(SELECT wa.phone FROM worker_auth wa WHERE wa.worker_id=w.id AND wa.is_active=TRUE LIMIT 1) AS phone,(SELECT count(*)::int FROM booking_assignments a WHERE a.worker_id=w.id AND a.assignment_status IN ('assigned','confirmed','in_progress')) AS "activeAssignments",COALESCE(array_agg(DISTINCT s.name) FILTER(WHERE s.id IS NOT NULL),'{}') AS skills FROM workers w LEFT JOIN worker_services ws ON ws.worker_id=w.id LEFT JOIN services s ON s.id=ws.service_id GROUP BY w.id ORDER BY w.worker_code NULLS LAST,w.full_name`,
+        `SELECT w.id,w.worker_code AS "workerCode",w.full_name AS name,w.photo_url AS "photoUrl",w.service_area AS "serviceArea",w.operational_status AS status,w.eligibility_status AS eligibility,w.base_rate AS "baseRate",w.rate_currency AS currency,w.rating,w.review_count AS "reviewCount",w.is_demo AS "isDemo",EXISTS(SELECT 1 FROM worker_auth wa WHERE wa.worker_id=w.id AND wa.is_active=TRUE) AS "hasProfessionalAccount",(SELECT wa.phone FROM worker_auth wa WHERE wa.worker_id=w.id AND wa.is_active=TRUE LIMIT 1) AS phone,(SELECT count(*)::int FROM booking_assignments a WHERE a.worker_id=w.id AND a.assignment_status IN ('assigned','confirmed','in_progress')) AS "activeAssignments",${WORKER_BOOKABLE_LIST_SQL},${WORKER_WARNINGS_SQL},COALESCE(array_agg(DISTINCT s.name) FILTER(WHERE s.id IS NOT NULL),'{}') AS skills FROM workers w LEFT JOIN worker_services ws ON ws.worker_id=w.id LEFT JOIN services s ON s.id=ws.service_id GROUP BY w.id ORDER BY w.worker_code NULLS LAST,w.full_name`,
       );
       res.json({ workers: rows });
     }),
@@ -4584,6 +4823,188 @@ ${JSON.stringify(serviceContext)}`;
       res.json({ ok: true });
     }),
   );
+  const CATEGORY_COLUMNS =
+    'id,name,name_am,description,description_am,image,display_order,is_active';
+  const CATEGORY_INVALID = 'Enter a valid category ID, name, description, image, display order, and active state.';
+  // Validates the shared POST/PATCH category fields. Returns the normalised values or null.
+  const parseCategoryBody = (b) => {
+    const { name, description, image, displayOrder, active } = b || {};
+    if (
+      typeof name !== 'string' ||
+      name.trim().length < 2 ||
+      name.trim().length > 120 ||
+      typeof description !== 'string' ||
+      description.trim().length > 1000 ||
+      typeof image !== 'string' ||
+      !image.trim() ||
+      image.trim().length > 1000 ||
+      typeof displayOrder !== 'number' ||
+      !Number.isInteger(displayOrder) ||
+      displayOrder < 0 ||
+      displayOrder > 9999 ||
+      typeof active !== 'boolean'
+    )
+      return null;
+    return {
+      name: name.trim(),
+      description: description.trim(),
+      image: image.trim(),
+      displayOrder,
+      active,
+    };
+  };
+  // Machine-translates catalogue text (category, service or package). Fields that do not need translation keep `current`;
+  // a failed or unavailable translation leaves '' (never NULL) and is logged once.
+  const translateEntity = async (entity, id, { name, description }, needName, needDescription, current) => {
+    const result = { name_am: current.name_am, description_am: current.description_am };
+    if (!description) result.description_am = '';
+    if (!needName && !needDescription) return result;
+    const translated = await translateCatalogue({ name, description });
+    if (!translated) {
+      console.error(JSON.stringify({ event: 'catalogue.translate', ok: false, entity, id }));
+      if (needName) result.name_am = '';
+      if (needDescription) result.description_am = '';
+      return result;
+    }
+    if (needName) result.name_am = translated.name_am ?? '';
+    if (needDescription) result.description_am = translated.description_am ?? '';
+    return result;
+  };
+  app.get(
+    '/api/management/categories',
+    staffAuth('services.read'),
+    asyncRoute(async (_req, res) => {
+      const { rows } = await pool.query(
+        `SELECT c.id,c.name,c.name_am,c.description,c.description_am,c.image,c.display_order,c.is_active,
+                (SELECT COUNT(*)::int FROM services s WHERE s.category_id=c.id) AS service_count,
+                (SELECT COUNT(*)::int FROM services s WHERE s.category_id=c.id AND s.is_active) AS visible_service_count
+         FROM service_categories c ORDER BY c.display_order,c.name`,
+      );
+      res.json({ categories: rows });
+    }),
+  );
+  app.post(
+    '/api/management/categories',
+    staffAuth('services.manage'),
+    asyncRoute(async (req, res) => {
+      const { id } = req.body || {};
+      const fields = parseCategoryBody(req.body);
+      if (typeof id !== 'string' || !/^[a-z][a-z0-9-]{1,79}$/.test(id) || !fields)
+        return apiError(res, 400, CATEGORY_INVALID);
+      const am = await translateEntity('category', id, fields, true, Boolean(fields.description), {
+        name_am: '',
+        description_am: '',
+      });
+      try {
+        const { rows } = await pool.query(
+          `INSERT INTO service_categories(id,name,name_am,description,description_am,image,display_order,is_active) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING ${CATEGORY_COLUMNS}`,
+          [
+            id,
+            fields.name,
+            am.name_am,
+            fields.description,
+            am.description_am,
+            fields.image,
+            fields.displayOrder,
+            fields.active,
+          ],
+        );
+        await pool.query(
+          "INSERT INTO audit_logs(actor,action,entity_type,entity_id,reason) VALUES($1,'category.created','category',$2,'Service category created')",
+          [req.staff.email, id],
+        );
+        res.status(201).json({ category: rows[0] });
+      } catch (e) {
+        if (e.code === '23505') return apiError(res, 409, 'A category with that ID already exists.');
+        throw e;
+      }
+    }),
+  );
+  app.patch(
+    '/api/management/categories/:id',
+    staffAuth('services.manage'),
+    asyncRoute(async (req, res) => {
+      const fields = parseCategoryBody(req.body);
+      if (!fields) return apiError(res, 400, CATEGORY_INVALID);
+      const existing = await pool.query(
+        'SELECT name,name_am,description,description_am FROM service_categories WHERE id=$1',
+        [req.params.id],
+      );
+      if (!existing.rows.length) return apiError(res, 404, 'Category not found.');
+      const prev = existing.rows[0];
+      const nameChanged = prev.name !== fields.name;
+      const descriptionChanged = prev.description !== fields.description;
+      // Changed English text invalidates its Amharic counterpart; an empty counterpart is also retried.
+      const am = await translateEntity(
+        'category',
+        req.params.id,
+        fields,
+        nameChanged || !prev.name_am,
+        Boolean(fields.description) && (descriptionChanged || !prev.description_am),
+        {
+          name_am: nameChanged ? '' : prev.name_am,
+          description_am: descriptionChanged ? '' : prev.description_am,
+        },
+      );
+      const { rows } = await pool.query(
+        `UPDATE service_categories SET name=$1,name_am=$2,description=$3,description_am=$4,image=$5,display_order=$6,is_active=$7,updated_at=now() WHERE id=$8 RETURNING ${CATEGORY_COLUMNS}`,
+        [
+          fields.name,
+          am.name_am,
+          fields.description,
+          am.description_am,
+          fields.image,
+          fields.displayOrder,
+          fields.active,
+          req.params.id,
+        ],
+      );
+      if (!rows.length) return apiError(res, 404, 'Category not found.');
+      await pool.query(
+        "INSERT INTO audit_logs(actor,action,entity_type,entity_id,reason,metadata) VALUES($1,'category.updated','category',$2,'Service category updated',$3::jsonb)",
+        [
+          req.staff.email,
+          req.params.id,
+          JSON.stringify({ active: fields.active, displayOrder: fields.displayOrder, image: fields.image }),
+        ],
+      );
+      res.json({ category: rows[0] });
+    }),
+  );
+  app.delete(
+    '/api/management/categories/:id',
+    staffAuth('services.manage'),
+    asyncRoute(async (req, res) => {
+      let deleted;
+      try {
+        deleted = await pool.query('DELETE FROM service_categories WHERE id=$1 RETURNING id', [req.params.id]);
+      } catch (e) {
+        if (e.code === '23503' || e.code === '23001')
+          return apiError(
+            res,
+            409,
+            "Move or delete this category's services first. Deactivate it to hide it.",
+          );
+        throw e;
+      }
+      if (!deleted.rowCount) return apiError(res, 404, 'Category not found.');
+      await pool.query(
+        "INSERT INTO audit_logs(actor,action,entity_type,entity_id,reason) VALUES($1,'category.deleted','category',$2,'Service category deleted')",
+        [req.staff.email, req.params.id],
+      );
+      res.status(204).end();
+    }),
+  );
+  const SERVICE_COLUMNS =
+    'id,name,name_am,description,description_am,pricing_type,base_price,currency,unit,estimated_duration_minutes,image,is_active,category_id,display_order';
+  const PACKAGE_COLUMNS =
+    'id,name,name_am,description,description_am,base_price,currency,estimated_duration_minutes,is_active';
+  const CHOOSE_CATEGORY = 'Choose an existing category.';
+  const isValidDisplayOrder = (v) => Number.isInteger(v) && v >= 0 && v <= 9999;
+  const categoryExists = async (id) =>
+    typeof id === 'string' &&
+    id.length <= 80 &&
+    (await pool.query('SELECT 1 FROM service_categories WHERE id=$1', [id])).rowCount > 0;
   app.post(
     '/api/management/services',
     staffAuth('services.manage'),
@@ -4599,6 +5020,8 @@ ${JSON.stringify(serviceContext)}`;
         durationMinutes = 60,
         image = '',
         active = true,
+        categoryId,
+        displayOrder = 0,
       } = req.body || {};
       if (
         typeof id !== 'string' ||
@@ -4620,16 +5043,29 @@ ${JSON.stringify(serviceContext)}`;
         Number(durationMinutes) > 1440 ||
         typeof image !== 'string' ||
         image.length > 1000 ||
-        typeof active !== 'boolean'
+        typeof active !== 'boolean' ||
+        !isValidDisplayOrder(displayOrder)
       )
         return apiError(
           res,
           400,
           'Enter a valid service ID, name, description, pricing type, price, currency, unit, duration, image URL, and publish state.',
         );
+      if (!(await categoryExists(categoryId))) return apiError(res, 400, CHOOSE_CATEGORY);
+      const am = await translateEntity(
+        'service',
+        id,
+        { name: name.trim(), description: description.trim() },
+        true,
+        Boolean(description.trim()),
+        {
+          name_am: '',
+          description_am: '',
+        },
+      );
       try {
         const { rows } = await pool.query(
-          'INSERT INTO services(id,name,description,pricing_type,base_price,currency,unit,estimated_duration_minutes,image,is_active) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id,name,description,pricing_type,base_price,currency,unit,estimated_duration_minutes,image,is_active',
+          `INSERT INTO services(id,name,description,pricing_type,base_price,currency,unit,estimated_duration_minutes,image,is_active,category_id,display_order,name_am,description_am) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING ${SERVICE_COLUMNS}`,
           [
             id,
             name.trim(),
@@ -4641,6 +5077,10 @@ ${JSON.stringify(serviceContext)}`;
             Number(durationMinutes),
             image.trim(),
             active,
+            categoryId,
+            Number(displayOrder),
+            am.name_am,
+            am.description_am,
           ],
         );
         await pool.query(
@@ -4659,7 +5099,10 @@ ${JSON.stringify(serviceContext)}`;
     staffAuth('services.read'),
     asyncRoute(async (_req, res) => {
       const { rows } = await pool.query(
-        'SELECT id,name,description,pricing_type,base_price,currency,unit,estimated_duration_minutes,image,is_active FROM services ORDER BY name',
+        `SELECT s.id,s.name,s.name_am,s.description,s.description_am,s.pricing_type,s.base_price,s.currency,s.unit,s.estimated_duration_minutes,s.image,s.is_active,s.category_id,c.name AS category_name,s.display_order,
+                (SELECT COUNT(*)::int FROM service_packages p WHERE p.service_id=s.id AND p.is_active) AS package_count
+         FROM services s JOIN service_categories c ON c.id=s.category_id
+         ORDER BY c.display_order,s.display_order,s.name`,
       );
       res.json({ services: rows });
     }),
@@ -4671,7 +5114,7 @@ ${JSON.stringify(serviceContext)}`;
       const exists = await pool.query('SELECT 1 FROM services WHERE id=$1', [req.params.id]);
       if (!exists.rowCount) return apiError(res, 404, 'Service not found.');
       const { rows } = await pool.query(
-        'SELECT id,name,description,base_price,currency,estimated_duration_minutes,is_active FROM service_packages WHERE service_id=$1 ORDER BY created_at,name',
+        `SELECT ${PACKAGE_COLUMNS} FROM service_packages WHERE service_id=$1 ORDER BY created_at,name`,
         [req.params.id],
       );
       res.json({ packages: rows.map((p) => ({ ...p, base_price: Number(p.base_price) })) });
@@ -4700,6 +5143,17 @@ ${JSON.stringify(serviceContext)}`;
           400,
           'Enter a package name, description, non-negative price, currency, duration, and active state.',
         );
+      // Translate before checking out a client or taking the row lock: the translator can be slow.
+      const known = await pool.query('SELECT 1 FROM services WHERE id=$1', [req.params.id]);
+      if (!known.rowCount) return apiError(res, 404, 'Service not found.');
+      const am = await translateEntity(
+        'package',
+        req.params.id,
+        { name: name.trim(), description: description.trim() },
+        true,
+        Boolean(description.trim()),
+        { name_am: '', description_am: '' },
+      );
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
@@ -4709,7 +5163,7 @@ ${JSON.stringify(serviceContext)}`;
           return apiError(res, 404, 'Service not found.');
         }
         const { rows } = await client.query(
-          'INSERT INTO service_packages(service_id,name,description,base_price,currency,estimated_duration_minutes,is_active) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,name,description,base_price,currency,estimated_duration_minutes,is_active',
+          `INSERT INTO service_packages(service_id,name,description,base_price,currency,estimated_duration_minutes,is_active,name_am,description_am) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING ${PACKAGE_COLUMNS}`,
           [
             req.params.id,
             name.trim(),
@@ -4718,6 +5172,8 @@ ${JSON.stringify(serviceContext)}`;
             currency,
             Number(durationMinutes),
             active,
+            am.name_am,
+            am.description_am,
           ],
         );
         await client.query(
@@ -4757,8 +5213,27 @@ ${JSON.stringify(serviceContext)}`;
           400,
           'Enter a package name, description, non-negative price, currency, duration, and active state.',
         );
+      const existing = await pool.query(
+        'SELECT name,name_am,description,description_am FROM service_packages WHERE id=$1 AND service_id=$2',
+        [req.params.packageId, req.params.id],
+      );
+      if (!existing.rows.length) return apiError(res, 404, 'Package not found for this service.');
+      const prev = existing.rows[0];
+      const nameChanged = prev.name !== name.trim();
+      const descriptionChanged = prev.description !== description.trim();
+      const am = await translateEntity(
+        'package',
+        req.params.packageId,
+        { name: name.trim(), description: description.trim() },
+        nameChanged || !prev.name_am,
+        Boolean(description.trim()) && (descriptionChanged || !prev.description_am),
+        {
+          name_am: nameChanged ? '' : prev.name_am,
+          description_am: descriptionChanged ? '' : prev.description_am,
+        },
+      );
       const { rows } = await pool.query(
-        'UPDATE service_packages SET name=$1,description=$2,base_price=$3,currency=$4,estimated_duration_minutes=$5,is_active=$6 WHERE id=$7 AND service_id=$8 RETURNING id,name,description,base_price,currency,estimated_duration_minutes,is_active',
+        `UPDATE service_packages SET name=$1,description=$2,base_price=$3,currency=$4,estimated_duration_minutes=$5,is_active=$6,name_am=$7,description_am=$8 WHERE id=$9 AND service_id=$10 RETURNING ${PACKAGE_COLUMNS}`,
         [
           name.trim(),
           description.trim(),
@@ -4766,6 +5241,8 @@ ${JSON.stringify(serviceContext)}`;
           currency,
           Number(durationMinutes),
           active,
+          am.name_am,
+          am.description_am,
           req.params.packageId,
           req.params.id,
         ],
@@ -4778,12 +5255,148 @@ ${JSON.stringify(serviceContext)}`;
       res.json({ package: { ...rows[0], base_price: Number(rows[0].base_price) } });
     }),
   );
+  // Deleting is only for catalogue entries that were never booked; booked ones are hidden instead so
+  // booking history keeps its service and package rows.
+  app.delete(
+    '/api/management/services/:id/packages/:packageId',
+    staffAuth('services.manage'),
+    asyncRoute(async (req, res) => {
+      const { id, packageId } = req.params;
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(packageId))
+        return apiError(res, 404, 'Package not found.');
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const pkg = (
+          await client.query('SELECT id,name FROM service_packages WHERE id=$1 AND service_id=$2 FOR UPDATE', [
+            packageId,
+            id,
+          ])
+        ).rows[0];
+        if (!pkg) {
+          await client.query('ROLLBACK');
+          return apiError(res, 404, 'Package not found.');
+        }
+        const booked = await client.query(
+          'SELECT 1 FROM bookings WHERE package_id=$1 UNION ALL SELECT 1 FROM booking_items WHERE package_id=$1 LIMIT 1',
+          [packageId],
+        );
+        if (booked.rowCount) {
+          await client.query('ROLLBACK');
+          return apiError(
+            res,
+            409,
+            'This package has been booked, so it cannot be deleted. Hide it instead.',
+            undefined,
+            'PACKAGE_HAS_BOOKINGS',
+          );
+        }
+        await client.query('DELETE FROM service_packages WHERE id=$1', [packageId]);
+        await client.query(
+          "INSERT INTO audit_logs(actor,action,entity_type,entity_id,reason) VALUES($1,'package.deleted','service_package',$2,$3)",
+          [req.staff.email, packageId, `Package ${pkg.name} deleted from ${id}`],
+        );
+        await client.query('COMMIT');
+        res.status(204).end();
+      } catch (e) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw e;
+      } finally {
+        client.release();
+      }
+    }),
+  );
+  app.delete(
+    '/api/management/services/:id',
+    staffAuth('services.manage'),
+    asyncRoute(async (req, res) => {
+      const { id } = req.params;
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const service = (await client.query('SELECT id,name FROM services WHERE id=$1 FOR UPDATE', [id])).rows[0];
+        if (!service) {
+          await client.query('ROLLBACK');
+          return apiError(res, 404, 'Service not found.');
+        }
+        const booked = await client.query(
+          'SELECT 1 FROM bookings WHERE service_id=$1 UNION ALL SELECT 1 FROM booking_items WHERE service_id=$1 LIMIT 1',
+          [id],
+        );
+        if (booked.rowCount) {
+          await client.query('ROLLBACK');
+          return apiError(
+            res,
+            409,
+            'This service has been booked, so it cannot be deleted. Hide it instead.',
+            undefined,
+            'SERVICE_HAS_BOOKINGS',
+          );
+        }
+        // Children first: every reference to services is ON DELETE RESTRICT.
+        await client.query(
+          `DELETE FROM service_question_options WHERE question_id IN (
+             SELECT q.id FROM service_questions q JOIN service_questionnaire_versions v ON v.id=q.questionnaire_version_id
+             WHERE v.service_id=$1)`,
+          [id],
+        );
+        await client.query(
+          'DELETE FROM service_questions WHERE questionnaire_version_id IN (SELECT id FROM service_questionnaire_versions WHERE service_id=$1)',
+          [id],
+        );
+        for (const table of [
+          'service_questionnaire_versions',
+          'service_pricing_rules',
+          'service_coverage_areas',
+          'service_skill_requirements',
+          'worker_services',
+          'service_packages',
+        ])
+          await client.query(`DELETE FROM ${table} WHERE service_id=$1`, [id]);
+        try {
+          await client.query('DELETE FROM services WHERE id=$1', [id]);
+        } catch (e) {
+          if (e.code !== '23503' && e.code !== '23001') throw e;
+          await client.query('ROLLBACK');
+          return apiError(
+            res,
+            409,
+            'This service is still used by other records, so it cannot be deleted. Hide it instead.',
+            undefined,
+            'SERVICE_IN_USE',
+          );
+        }
+        await client.query(
+          "INSERT INTO audit_logs(actor,action,entity_type,entity_id,reason) VALUES($1,'service.deleted','service',$2,$3)",
+          [req.staff.email, id, `Service ${service.name} deleted`],
+        );
+        await client.query('COMMIT');
+        res.status(204).end();
+      } catch (e) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw e;
+      } finally {
+        client.release();
+      }
+    }),
+  );
   app.patch(
     '/api/management/services/:id',
     staffAuth('services.manage'),
     asyncRoute(async (req, res) => {
-      const { name, description, pricingType, basePrice, currency, unit, durationMinutes, image, active } =
-        req.body || {};
+      const {
+        name,
+        description,
+        pricingType,
+        basePrice,
+        currency,
+        unit,
+        durationMinutes,
+        image,
+        active,
+        categoryId,
+        displayOrder,
+      } = req.body || {};
       if (
         typeof name !== 'string' ||
         name.trim().length < 2 ||
@@ -4799,15 +5412,36 @@ ${JSON.stringify(serviceContext)}`;
             Number(durationMinutes) < 1 ||
             Number(durationMinutes) > 1440)) ||
         (image !== undefined && (typeof image !== 'string' || image.length > 1000)) ||
-        typeof active !== 'boolean'
+        typeof active !== 'boolean' ||
+        !isValidDisplayOrder(displayOrder)
       )
         return apiError(
           res,
           400,
           'Enter a valid service name, description, pricing, duration, image, and publish state.',
         );
+      if (!(await categoryExists(categoryId))) return apiError(res, 400, CHOOSE_CATEGORY);
+      const existing = await pool.query(
+        'SELECT name,name_am,description,description_am FROM services WHERE id=$1',
+        [req.params.id],
+      );
+      if (!existing.rows.length) return apiError(res, 404, 'Service not found.');
+      const prev = existing.rows[0];
+      const nameChanged = prev.name !== name.trim();
+      const descriptionChanged = prev.description !== description.trim();
+      const am = await translateEntity(
+        'service',
+        req.params.id,
+        { name: name.trim(), description: description.trim() },
+        nameChanged || !prev.name_am,
+        Boolean(description.trim()) && (descriptionChanged || !prev.description_am),
+        {
+          name_am: nameChanged ? '' : prev.name_am,
+          description_am: descriptionChanged ? '' : prev.description_am,
+        },
+      );
       const { rows } = await pool.query(
-        'UPDATE services SET name=$1,description=$2,pricing_type=$3,base_price=$4,currency=COALESCE($5,currency),unit=COALESCE($6,unit),estimated_duration_minutes=COALESCE($7,estimated_duration_minutes),image=COALESCE($8,image),is_active=$9,updated_at=now() WHERE id=$10 RETURNING id,name,description,pricing_type,base_price,currency,unit,estimated_duration_minutes,image,is_active',
+        `UPDATE services SET name=$1,description=$2,pricing_type=$3,base_price=$4,currency=COALESCE($5,currency),unit=COALESCE($6,unit),estimated_duration_minutes=COALESCE($7,estimated_duration_minutes),image=COALESCE($8,image),is_active=$9,category_id=$10,display_order=$11,name_am=$12,description_am=$13,updated_at=now() WHERE id=$14 RETURNING ${SERVICE_COLUMNS}`,
         [
           name.trim(),
           description.trim(),
@@ -4818,6 +5452,10 @@ ${JSON.stringify(serviceContext)}`;
           durationMinutes === undefined ? null : Number(durationMinutes),
           image === undefined ? null : image.trim(),
           active,
+          categoryId,
+          displayOrder,
+          am.name_am,
+          am.description_am,
           req.params.id,
         ],
       );
@@ -5083,6 +5721,8 @@ ${JSON.stringify(serviceContext)}`;
       const rate = baseRate === null || baseRate === '' ? null : Number(baseRate);
       if (rate !== null && (!Number.isFinite(rate) || rate < 0))
         return apiError(res, 400, 'Enter a valid rate or leave it blank.');
+      if (eligibility === 'eligible')
+        return apiError(res, 400, NOT_BOOKABLE_MESSAGE, { eligibility: NOT_BOOKABLE_MESSAGE });
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
@@ -5183,6 +5823,16 @@ ${JSON.stringify(serviceContext)}`;
       const rate = baseRate === null || baseRate === '' ? null : Number(baseRate);
       if (rate !== null && (!Number.isFinite(rate) || rate < 0))
         return apiError(res, 400, 'Enter a valid rate or leave it blank.');
+      if (eligibility === 'eligible') {
+        const current = (
+          await pool.query('SELECT eligibility_status FROM workers WHERE id=$1', [req.params.id])
+        ).rows[0];
+        if (current && current.eligibility_status !== 'eligible') {
+          const checklist = await loadChecklist(pool, req.params.id);
+          if (missingChecklistItems({ ...checklist, services: serviceIds.length > 0 }).length)
+            return apiError(res, 400, NOT_BOOKABLE_MESSAGE, { eligibility: NOT_BOOKABLE_MESSAGE });
+        }
+      }
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
@@ -5343,6 +5993,7 @@ ${JSON.stringify(serviceContext)}`;
     }),
   );
 
+  registerWorkerProfileRoutes(app, { pool, staffAuth, apiError, asyncRoute, storage, phonePattern });
   registerProfessionalRoutes(app, {
     pool,
     apiError,

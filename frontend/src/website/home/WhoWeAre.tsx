@@ -41,11 +41,12 @@ export const WhoWeAre: React.FC<WhoWeAreProps> = ({ image, onAboutClick }) => {
   const t = useTranslations('whoWeAre');
   const reduceMotion = useReducedMotion();
 
-  const metrics = [
-    { value: 600, suffix: '+', labelKey: 'metricHomes' as const, icon: Home },
-    { value: 4.9, suffix: ' / 5', decimals: 1, labelKey: 'metricRating' as const, icon: Star },
-    { value: 100, suffix: '%', labelKey: 'metricVerified' as const, icon: ShieldCheck },
-    { value: 24, suffix: '/7', labelKey: 'metricSupport' as const, icon: Headphones },
+  const metrics: Array<{ value: number; suffix: string; decimals?: number; text?: string; labelKey: 'metricHomes' | 'metricRating' | 'metricVerified' | 'metricSupport'; icon: typeof Home }> = [
+    { value: 600, suffix: '+', labelKey: 'metricHomes', icon: Home },
+    { value: 4.9, suffix: ' / 5', decimals: 1, labelKey: 'metricRating', icon: Star },
+    { value: 100, suffix: '%', labelKey: 'metricVerified', icon: ShieldCheck },
+    // Not a quantity, so it is shown as text instead of counting up.
+    { value: 0, text: '24/7', suffix: '', labelKey: 'metricSupport', icon: Headphones },
   ];
 
   return (
@@ -119,7 +120,7 @@ export const WhoWeAre: React.FC<WhoWeAreProps> = ({ image, onAboutClick }) => {
             aria-label={t('metricsLabel')}
             className="mt-9 grid grid-cols-2 gap-4 border-t border-slate-200 pt-6 dark:border-slate-700 sm:grid-cols-4 lg:gap-3"
           >
-            {metrics.map(({ value, suffix, decimals, labelKey, icon: Icon }, index) => (
+            {metrics.map(({ value, suffix, decimals, text, labelKey, icon: Icon }, index) => (
               <motion.div
                 key={labelKey}
                 initial={reduceMotion ? false : { opacity: 0, y: 14 }}
@@ -130,7 +131,7 @@ export const WhoWeAre: React.FC<WhoWeAreProps> = ({ image, onAboutClick }) => {
               >
                 <Icon size={17} className="text-[#8C6A2F] dark:text-[#D4A853]" aria-hidden="true" />
                 <p className="mt-2 text-xl font-extrabold tracking-tight text-[#102A43] dark:text-white sm:text-2xl">
-                  <AnimatedMetric value={value} suffix={suffix} decimals={decimals} />
+                  {text ?? <AnimatedMetric value={value} suffix={suffix} decimals={decimals} />}
                 </p>
                 <p className="mt-1 text-[11px] leading-4 text-slate-600 dark:text-slate-300 sm:text-xs">
                   {t(labelKey)}

@@ -10,12 +10,15 @@
     "returnHome": "Return home",
     "language": "Language",
     "english": "English",
-    "amharic": "Amharic"
+    "amharic": "Amharic",
+    "notFoundBody": "This page doesn’t exist or has moved. Browse our services or go back to the home page.",
+    "browseServices": "Browse services",
+    "bookNow": "Book now"
   },
   "meta": {
     "titleDefault": "Meraki Homes | Home Services, Made Easy",
     "titleTemplate": "{title} | Meraki Homes",
-    "description": "Trusted home cleaning, cooking, childcare, repairs, and household services in Addis Ababa.",
+    "description": "Trusted home help in Addis Ababa, from cleaning and laundry to maids and childcare.",
     "homeTitle": "Home Services, Made Easy",
     "aboutTitle": "About Meraki Homes",
     "servicesTitle": "Home Services",
@@ -29,7 +32,8 @@
     "loginTitle": "Customer Sign In",
     "registerTitle": "Create a Customer Account",
     "accountTitle": "My Account",
-    "serviceTitle": "{name} Service"
+    "serviceTitle": "{name} Service",
+    "categoryTitle": "{name} Services"
   },
   "nav": {
     "home": "Home",
@@ -38,7 +42,6 @@
     "trust": "Trust & Safety",
     "contact": "Contact",
     "bookService": "Book a Service",
-    "bookNow": "Book Now",
     "trackRequest": "Track request",
     "signIn": "Sign in",
     "customerPortal": "Customer portal",
@@ -58,8 +61,7 @@
     "heroLine1": "Done With Soul",
     "heroLine2": "Made with Care",
     "heroLine3": "Here for Home",
-    "heroSubtitle": "Book cleaning, cooking, childcare, or repairs in Addis Ababa. We’ll review your request and confirm the details with you.",
-    "heroCtaBook": "Book a Service",
+    "heroSubtitle": "Book cleaning, laundry, a maid or childcare in Addis Ababa. We’ll review your request and confirm the details with you.",
     "heroCtaExplore": "Explore Services",
     "heroImageAlt": "A bright, welcoming home being professionally cared for",
     "trustStripLabel": "Why households choose Meraki Homes",
@@ -85,18 +87,6 @@
     "disclaimer": "Booking requests remain distinct from confirmed appointments. Scope, availability, and pricing are reviewed with you before confirmation.",
     "crafted": "Crafted with",
     "forAddis": "for Addis Ababa",
-    "serviceLinks": {
-      "premium_home_cleaning": "Premium Home Cleaning",
-      "cooking_service": "Personal Cooking & Prep",
-      "childcare_nanny": "Childcare & Babysitting",
-      "elder_companion": "Elder Companion Care",
-      "maid_laundry": "Laundry & Ironing",
-      "handyman_plumbing": "Minor Repairs & Handyman",
-      "gardening_outdoor": "Gardening & Grounds",
-      "office_cleaning": "Office & Commercial Cleaning"
-    },
-    "team": "Our Team",
-    "blog": "Journal & Guides",
     "faq": "FAQs",
     "emailUs": "Email Us",
     "callUs": "Call Us",
@@ -135,21 +125,61 @@
       "myBookings": "My bookings ({count})",
       "yourBookings": "Your bookings",
       "overviewBody": "Requests submitted while signed in appear here. Guest requests can be tracked with the reference and phone used at booking.",
-      "requestService": "Request a service",
       "noBookings": "No account bookings yet. Guest requests are not automatically linked to an account.",
-      "preferred": "Preferred {date}"
+      "preferred": "Preferred {date}",
+      "signedOutTitle": "Sign in to see your account",
+      "signedOutBody": "Your account shows the bookings you made while signed in, price proposals and payment status.",
+      "guestPrompt": "Booked without an account?",
+      "trackBooking": "Track a booking",
+      "profile": "Profile",
+      "editProfile": "Edit profile",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "saveProfile": "Save profile",
+      "saving": "Saving…",
+      "profileSaved": "Your name was updated.",
+      "profileSaveError": "Could not save your profile. Try again.",
+      "proposalsTitle": "Price proposals",
+      "proposalsBody": "Prices proposed by the Meraki Homes team for your bookings.",
+      "noProposals": "You have no price proposals yet.",
+      "bookingReference": "Booking {reference}",
+      "proposalStatus": "Status: {status}",
+      "proposalStatuses": {
+        "draft": "Draft",
+        "sent": "Waiting for your decision",
+        "accepted": "Accepted",
+        "rejected": "Rejected",
+        "withdrawn": "Withdrawn",
+        "expired": "Expired"
+      },
+      "acceptPrice": "Accept price",
+      "rejectPrice": "Reject price",
+      "priceAccepted": "Price accepted. Your booking amount has been updated.",
+      "priceRejected": "Price rejected. The proposed amount was not approved.",
+      "decisionRefreshError": "Your decision was saved, but the page could not refresh. Use Refresh status to reload it.",
+      "decisionError": "Could not save your decision. Refresh and try again.",
+      "checkoutNote": "You can pay online once a booking has an approved price.",
+      "refresh": "Refresh status",
+      "refreshError": "Could not refresh your booking and payment status.",
+      "approvedAmount": "Approved amount",
+      "awaitingPrice": "Awaiting approved price",
+      "paid": "Paid",
+      "remaining": "Remaining",
+      "notPayable": "Not payable yet",
+      "bookingStatus": "Booking: {status}",
+      "paymentStatus": "Payment: {status}",
+      "payNow": "Pay now",
+      "startingCheckout": "Starting checkout…",
+      "nameRequired": "Add your first and last name under Edit profile before paying.",
+      "checkoutUnknown": "We could not confirm whether checkout started. Refresh status before trying again.",
+      "checkoutError": "Could not start checkout. Try again."
     }
   },
   "booking": {
     "estimateAfterReview": "Estimate after scope review",
     "loadingExperience": "Loading booking experience…",
-    "heroTitle": "Request a Service",
-    "heroSubtitle": "Book trusted professionals in minutes.",
-    "backToStatus": "Back to request status",
-    "stepAria": "Booking step {step} of {total}",
+    "backToServices": "Back to services",
     "progressAria": "Booking progress",
-    "progressLabel": "Progress",
-    "stepCounter": "Step {step} of {total}",
     "completed": "Completed",
     "back": "Back",
     "continue": "Continue",
@@ -157,124 +187,29 @@
     "sending": "Sending request…",
     "steps": {
       "service": "Service",
-      "details": "Details",
-      "location": "Location",
-      "worker": "Worker",
-      "review": "Review",
-      "chooseService": "Choose a service",
-      "workDetails": "Work details",
-      "locationTime": "Location & time",
-      "chooseWorker": "Choose a worker",
-      "contactDetails": "Contact details"
+      "whenWhere": "When & where",
+      "professional": "Professional",
+      "reviewSend": "Review & send"
     },
     "errors": {
-      "chooseService": "Choose a service to continue.",
       "verifying": "Please wait while we verify this service’s current options.",
-      "choosePackage": "Choose one of the current packages to continue.",
-      "packageUnavailable": "Choose a currently available package to continue.",
-      "locationRequired": "Add your area, address, and preferred time.",
-      "workerChecking": "Wait while we check the worker schedule.",
-      "workerRequired": "Choose a worker available for this time or let Meraki Homes match.",
-      "contactRequired": "Enter your name and a valid phone number.",
-      "incomplete": "Complete the required details before sending your request.",
-      "packageChecking": "We are checking the selected package. Please wait a moment and try again.",
+      "workerChecking": "One moment, we’re checking who’s free at your time.",
       "sendFailed": "We could not send your request. Please try again.",
       "serviceUnavailable": "This service is not currently available. Please select a published service from the list.",
       "serviceNotVerified": "The selected service could not be verified.",
       "packageRemoved": "The selected package is no longer available. Choose a current package below.",
-      "verifyFailed": "Could not verify current service options. Retry before continuing.",
-      "workersFailed": "Worker options could not be loaded."
+      "verifyFailed": "Could not verify current service options. Retry before continuing."
     },
     "form": {
       "chooseIfKnown": "Choose if known",
-      "additionalNotes": "Additional notes",
       "optional": "(optional)",
-      "notesPlaceholder": "Anything else the team should know?",
-      "serviceArea": "Service area",
-      "chooseArea": "Choose an area",
-      "dateTime": "Preferred date and time",
-      "timeNote": "Preferred time is a request.",
       "name": "Your name",
       "phone": "Phone number",
-      "phonePlaceholder": "+251 9…",
-      "email": "Email"
-    },
-    "fields": {
-      "propertySize": "Property size",
-      "roomsPriority": "Rooms to prioritize",
-      "roomsPriorityHint": "For example: kitchen and bathrooms",
-      "cleaningFrequency": "Cleaning frequency",
-      "outdoorSpace": "Outdoor space",
-      "workRequested": "Work requested",
-      "workRequestedHint": "For example: pruning, planting, or general upkeep",
-      "approxSize": "Approximate size",
-      "approxSizeHint": "If known",
-      "premisesType": "Type of premises",
-      "premisesSizeHint": "Rooms, floors, or square metres",
-      "preferredSchedule": "Preferred schedule",
-      "scheduleHint": "Days and approximate hours",
-      "companionshipKind": "Kind of companionship",
-      "anythingToKnow": "Anything we should know?",
-      "optionalHint": "Optional",
-      "repairType": "Repair type",
-      "helpWhen": "When is help needed?",
-      "issue": "What is happening?",
-      "issueHint": "Briefly describe the repair",
-      "childCount": "Number of children",
-      "childCountHint": "For example: 2",
-      "ageRanges": "Age ranges",
-      "ageRangesHint": "For example: 2 and 5 years",
-      "scheduleRequested": "Schedule requested",
-      "mealQuantity": "Meals or servings",
-      "mealQuantityHint": "For example: dinner for 4",
-      "dietary": "Dietary requirements",
-      "ingredients": "Ingredient arrangement",
-      "loadSize": "Approximate laundry load",
-      "servicesRequested": "Services requested",
-      "turnaround": "Preferred turnaround"
-    },
-    "options": {
-      "studio": "Studio or 1 bedroom",
-      "bed2": "2 bedrooms",
-      "bed3": "3 bedrooms",
-      "bed4": "4 or more bedrooms",
-      "oneVisit": "One visit",
-      "weekly": "Weekly",
-      "biweekly": "Every two weeks",
-      "monthly": "Monthly",
-      "garden": "Garden",
-      "yard": "Yard",
-      "balcony": "Balcony or terrace",
-      "sharedGrounds": "Shared grounds",
-      "office": "Office",
-      "shop": "Shop",
-      "clinic": "Clinic",
-      "otherCommercial": "Other commercial space",
-      "conversation": "Conversation and company",
-      "readingActivities": "Reading or activities",
-      "dailySupport": "Light daily support",
-      "accompaniment": "Accompaniment",
-      "plumbing": "Plumbing",
-      "electrical": "Electrical",
-      "installation": "Installation",
-      "carpentry": "Carpentry",
-      "other": "Other",
-      "asap": "As soon as possible",
-      "withinWeek": "Within a week",
-      "flexible": "Flexible",
-      "ownIngredients": "I will provide ingredients",
-      "discussSourcing": "Please discuss sourcing",
-      "notSureYet": "Not sure yet",
-      "small": "Small",
-      "medium": "Medium",
-      "large": "Large",
-      "notSure": "Not sure",
-      "washFold": "Wash and fold",
-      "ironing": "Ironing",
-      "washIron": "Wash and iron",
-      "laundryOrganize": "Laundry and organization",
-      "sameDay": "Same day if possible",
-      "within2Days": "Within 2 days"
+      "phonePlaceholder": "0911 234 567",
+      "email": "Email",
+      "yes": "Yes",
+      "no": "No",
+      "chooseOption": "Choose an option"
     },
     "areas": {
       "boleAtlas": "Bole Atlas",
@@ -287,10 +222,8 @@
       "mexicoLideta": "Mexico / Lideta"
     },
     "worker": {
-      "matchTitle": "Let Meraki Homes choose",
-      "opsTitle": "Leave it for Operations",
-      "checking": "Checking worker schedules and current assignments…",
-      "loadError": "Worker options couldn’t be loaded. You can continue with Operations review.",
+      "matchTitle": "Choose for me",
+      "checking": "Checking who’s free at your time…",
       "demo": "demo",
       "available": "Available",
       "busy": "Busy",
@@ -302,18 +235,53 @@
       "rate": "{amount} {currency}",
       "noReviews": "no verified reviews",
       "rating": "{rating} ({count} reviews)",
-      "none": "No eligible worker available."
+      "badgeFayda": "Fayda ID verified",
+      "badgePolice": "Police clearance checked",
+      "badgeGuarantor": "Guarantor on file",
+      "badgeMedical": "Medical certificate",
+      "years": "{count, plural, one {# year} other {# years}} experience",
+      "languages": {
+        "am": "Amharic",
+        "om": "Afaan Oromo",
+        "ti": "Tigrinya",
+        "en": "English"
+      },
+      "jobs": "{count, plural, one {# job} other {# jobs}} completed",
+      "memberSince": "Member since {date}",
+      "viewProfile": "View profile",
+      "choose": "Choose {name}",
+      "chosen": "Chosen",
+      "reviewsTitle": "Recent reviews",
+      "arrangement": {
+        "live_in": "Live-in",
+        "live_out": "Live-out",
+        "either": "Live-in or live-out"
+      },
+      "schedule": {
+        "full_time": "Full-time",
+        "part_time": "Part-time",
+        "either": "Full-time or part-time"
+      },
+      "requested": "Requested, not yet confirmed",
+      "assignedSoon": "We'll show you who's coming once a professional is assigned.",
+      "whoIsComing": "Who's coming",
+      "profileLoading": "Loading profile…",
+      "profileError": "This profile could not be loaded. Please try again.",
+      "profileClose": "Close profile",
+      "profileServices": "Services",
+      "legend": "Who should do the work?",
+      "matchBody": "We’ll match you with a verified professional who is free at your time.",
+      "pickTitle": "I’ll pick a professional",
+      "pickBody": "See who’s free at your time and choose.",
+      "noneFree": "No one is free at that time. Choose for me, and we’ll find someone and show you before the visit.",
+      "listUnavailable": "We couldn’t load the list just now. Choose for me, and we’ll find someone and show you before the visit.",
+      "listLabel": "Professionals free at your time",
+      "tryAnotherTime": "Try another time"
     },
     "summary": {
       "ariaLabel": "Booking summary",
       "title": "Your booking",
-      "selectedService": "Selected Service",
-      "selectedPackage": "Selected Package",
-      "preferredDate": "Preferred Date",
-      "preferredTime": "Preferred Time",
-      "location": "Location",
-      "estimatedPrice": "Estimated Price",
-      "notSelected": "Not selected",
+      "estimatedPrice": "Estimated price",
       "toBeConfirmed": "To be confirmed",
       "reviewService": "Service",
       "reviewPackage": "Package",
@@ -324,33 +292,25 @@
       "quoteBased": "Quote-based service",
       "confirmedAfterScope": "To be confirmed after scope review",
       "noDetails": "No additional details",
-      "requestOnly": "Request only · Availability and price will be confirmed."
+      "requestOnly": "This sends a request, not a confirmed booking. We'll confirm the time and price with you before the visit.",
+      "reviewWorker": "Professional",
+      "workerMatched": "We’ll choose for you",
+      "empty": "Choose a service to start.",
+      "showDetails": "Show booking details",
+      "hideDetails": "Hide booking details",
+      "workerNotPicked": "Not picked yet",
+      "whereArea": "Area: {area}",
+      "whereAreaLandmark": "Area: {area}, {landmark}"
     },
     "assurances": {
       "ariaLabel": "Meraki Homes service assurances",
-      "verified": "Verified Professionals",
-      "background": "Background Checked",
-      "guarantee": "Satisfaction Guarantee"
+      "verified": "Verified professionals",
+      "background": "Background checked",
+      "guarantee": "Satisfaction guarantee"
     },
+    "askMerk": "Questions? Chat with Merk",
     "received": {
-      "eyebrow": "Request received",
-      "title": "We’ll review the details with you.",
-      "body": "This is not a confirmed appointment. Operations will check availability, service coverage, and the final price before contacting you.",
-      "manualAddress": "Your manual address will receive an Operations review.",
-      "noPayment": "No payment or worker assignment has been recorded.",
-      "reference": "Reference {id} · Status: requested",
-      "track": "Track request",
       "paymentByTeam": "No payment is taken online. Our team will confirm the final price and payment with you."
-    },
-    "blurbs": {
-      "premium_home_cleaning": "A fresh, cared-for home.",
-      "handyman_plumbing": "Repairs and upkeep around the home.",
-      "gardening_outdoor": "Garden care and outdoor upkeep.",
-      "office_cleaning": "A clean, welcoming workspace.",
-      "elder_companion": "Companionship and everyday support.",
-      "childcare_nanny": "Thoughtful care for your family.",
-      "cooking_service": "Fresh meals, prepared at home.",
-      "maid_laundry": "Laundry and garment care."
     },
     "package": {
       "ariaLabel": "Choose a service and package",
@@ -358,6 +318,7 @@
       "hint": "Choose one service. Required.",
       "loadingServices": "Loading services…",
       "servicesError": "We couldn’t load the current service catalogue. Please refresh and try again.",
+      "noServices": "No services are available to book right now. Please check back soon.",
       "from": "From {price}",
       "customQuote": "Custom Quote",
       "choosePackage": "Choose a package",
@@ -367,36 +328,30 @@
       "loadingPackages": "Loading packages…",
       "verifyFailed": "Live packages couldn’t be verified. Quote requests are still available.",
       "descriptionPlaceholder": "What would you like help with?",
-      "minutes": "~{count} min"
+      "minutes": "~{count} min",
+      "categories": "Service categories",
+      "pickServiceFirst": "Pick a service to see its packages and prices.",
+      "hours": "~{count} h"
     },
     "location": {
-      "ariaLabel": "Service location",
-      "searchLabel": "Search address",
-      "searchPlaceholder": "Street or landmark",
-      "searching": "Searching…",
-      "suggestions": "Address suggestions",
-      "noResults": "No results. Enter an address or use the map.",
-      "search503": "Address search unavailable. Enter the address or use the map.",
-      "searchUnavailable": "Search unavailable. Enter the address or use the map.",
-      "addressSelected": "Address selected. Confirm the pin.",
-      "geoUnavailable": "Location access unavailable.",
-      "pinSelected": "Location pin selected. Confirm to continue.",
-      "permissionDenied": "Location permission denied.",
-      "street": "Street or building",
-      "streetPlaceholder": "Enter address",
-      "landmark": "Landmark",
-      "landmarkPlaceholder": "Nearby landmark",
       "optional": "(optional)",
-      "mapPin": "Map pin",
-      "useMyLocation": "Use my location",
-      "mapUnavailable": "Map unavailable. You can enter the address manually.",
       "mapAria": "Map to select service location",
-      "confirmedMessage": "Location confirmed.",
-      "confirmedButton": "Location confirmed",
-      "confirmPin": "Confirm pin",
-      "pinOptional": "Map pin optional",
-      "attribution": "Map attribution appears in the map controls. Address search powered by <geo>Geoapify</geo> when configured.",
-      "reportIssue": "<report>Report a map issue</report>."
+      "useMyLocation": "Use my current location",
+      "locating": "Finding your location…",
+      "locatedMessage": "Pin set where you are. Drag it if it’s not quite right.",
+      "geoUnavailable": "We couldn’t get your location. Choose your area from the list, or drop a pin instead.",
+      "permissionDenied": "Location is turned off for this site. Choose your area from the list, or drop a pin instead.",
+      "dropPin": "Drop a pin on the map",
+      "adjustPin": "Adjust the pin",
+      "hideMap": "Hide map",
+      "mapHint": "Tap the map where you live, or drag the pin to your door.",
+      "mapLoading": "Loading map…",
+      "areaLabel": "Your area",
+      "areaPlaceholder": "Start typing, for example Bole",
+      "noAreaMatch": "No area by that name. Try another spelling, or drop a pin on the map.",
+      "areaCount": "{count, plural, =0 {No areas match} one {# area matches} other {# areas match}}",
+      "landmark": "Nearest known landmark",
+      "landmarkPlaceholder": "For example: behind Edna Mall, blue gate"
     },
     "payment": {
       "eyebrow": "Demo payment - no real money is charged",
@@ -487,6 +442,63 @@
       "in_progress": "In progress",
       "completed": "Completed",
       "cancelled": "Cancelled"
+    },
+    "when": {
+      "title": "Date and time",
+      "dayLegend": "Day",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "morning": "Morning",
+      "afternoon": "Afternoon",
+      "chosen": "{date} at {time}",
+      "none": "Pick a day, then a time.",
+      "earlier": "Earlier days",
+      "later": "Later days",
+      "partLegend": "Time of day",
+      "noTimesLeft": "no times left"
+    },
+    "where": {
+      "title": "Address"
+    },
+    "details": {
+      "title": "A few details"
+    },
+    "review": {
+      "contactTitle": "Your contact details",
+      "bookingAs": "Booking as <b>{name}</b>, {phone}",
+      "change": "Change",
+      "edit": "Edit",
+      "notesLabel": "Anything else the team should know?",
+      "notesPlaceholder": "Gate code, pets, parking, or what to bring"
+    },
+    "confirm": {
+      "title": "Request sent",
+      "lead": "We have your request for {service} on {when}.",
+      "reference": "Reference",
+      "copy": "Copy",
+      "copied": "Copied",
+      "nextTitle": "What happens next",
+      "next1": "Our team checks the time, address and price.",
+      "next2": "We call you on {phone} to confirm.",
+      "next3": "Once it's confirmed, you can see who's coming on the tracking page.",
+      "payNow": "Pay now",
+      "payLater": "Pay later",
+      "payLaterNote": "You can pay once we confirm the price.",
+      "track": "Track this booking"
+    },
+    "validation": {
+      "name": "Enter your name (at least 2 letters).",
+      "phone": "Enter a phone number like 0911 234 567.",
+      "email": "Enter a valid email, like name@example.com, or leave it empty.",
+      "area": "Choose your area from the list.",
+      "service": "Choose a service to continue.",
+      "package": "Choose a package to continue.",
+      "answer": "Answer this question to continue.",
+      "answerChoice": "Choose an answer to continue.",
+      "time": "Pick a day and a time for the visit.",
+      "timePassed": "That time has passed. Pick a later time.",
+      "worker": "Pick a professional, or choose “Choose for me”.",
+      "landmark": "Keep the landmark under 160 characters."
     }
   },
   "errors": {
@@ -507,7 +519,7 @@
     "NOT_FOUND": "Not found.",
     "UPSTREAM_TIMEOUT": "Meraki Homes took too long to respond. Please try again.",
     "LOOKUP_DETAILS_REQUIRED": "Enter your booking reference and the phone number used for the request.",
-    "LOOKUP_NOT_FOUND": "No request matches that reference and phone number.",
+    "LOOKUP_NOT_FOUND": "No request found with these details. Check the reference (it starts with MRK-) and use the phone number you booked with.",
     "DEMO_PAYMENTS_DISABLED": "Online payment is not available yet. Our team will confirm payment with you.",
     "SERVICE_UNAVAILABLE": "This service is unavailable.",
     "WORKERS_DETAILS_REQUIRED": "Choose a service and future preferred time to check workers.",
@@ -642,33 +654,23 @@
     "bookingTitle": "Fast Booking",
     "bookingBody": "Simple 2-minute booking request. Our local operations team promptly reviews your schedule and confirms your appointment."
   },
+  "categories": {
+    "eyebrow": "Browse by category",
+    "title": "Services for every part of your home",
+    "subtitle": "Pick a category to see the services, packages and prices available.",
+    "serviceCount": "{count, plural, one {# service} other {# services}}",
+    "viewServices": "View services",
+    "imageAlt": "{name} services",
+    "empty": "Our services are being set up. Please check back soon."
+  },
+  "categoryPage": {
+    "backToAll": "All services",
+    "notFoundTitle": "Category not found",
+    "notFoundBody": "We could not find this category, or it has no services available right now. Browse all services to continue."
+  },
   "featured": {
-    "eyebrow": "Tailored Household Care",
-    "title": "Featured Services",
-    "subtitle": "Every service is delivered by vetted, certified specialists equipped with genuine care and professional standards.",
-    "filterLabel": "Filter featured services",
-    "filterAll": "All Services",
-    "filterCleaning": "Cleaning & Laundry",
-    "filterCare": "Care & Cooking",
-    "filterRepairs": "Repairs & Grounds",
     "loadingLabel": "Loading services",
-    "loadError": "Services could not be loaded at this moment. Please refresh the page.",
-    "emptyCategory": "No services are currently available in this category.",
-    "viewDetails": "View Details",
-    "startingFrom": "Starting from",
-    "priceAfterReview": "Price after review",
-    "verifiedTeam": "Verified Team",
-    "reviewsLabel": "({count} reviews)",
-    "badgeDefault": "Verified Pro",
-    "badgeCleaning": "Most Popular",
-    "badgeCooking": "Customer Favorite",
-    "badgeChildcare": "Verified Caregiver",
-    "badgeElder": "Specialized Care",
-    "badgeHandyman": "Fast Dispatch",
-    "badgeOffice": "Commercial Grade",
-    "badgeGarden": "Seasonal Care",
-    "badgeLaundry": "Household Favorite",
-    "minutes": "{count} min"
+    "loadError": "Services could not be loaded at this moment. Please refresh the page."
   },
   "whoWeAre": {
     "eyebrow": "Who We Are",
@@ -686,60 +688,31 @@
     "metricVerified": "Verified professionals",
     "metricSupport": "Customer support"
   },
-  "values": {
-    "eyebrow": "What Guides Us",
-    "title": "Our Values",
-    "subtitle": "The standards behind every conversation, request, and visit.",
-    "trustTitle": "Trust",
-    "trustBody": "Full police clearance and past employer references checked before any professional ever steps foot inside your home.",
-    "qualityTitle": "Quality",
-    "qualityBody": "Your complete satisfaction is guaranteed. If any agreed task does not meet our standard, we re-clean or rectify it free within 24 hours.",
-    "reliabilityTitle": "Reliability",
-    "reliabilityBody": "Attentive customer care coordinators available 7 days a week via phone and Telegram for changes, queries, and peace of mind.",
-    "careTitle": "Care",
-    "careBody": "Deliver peace of mind to every household we serve, while creating dignified, well-paid employment for domestic workers.",
-    "professionalTitle": "Professionalism",
-    "professionalBody": "Every specialist undergoes strict Kebele ID verification, identity auditing, and structured 5-day professional hospitality and service training."
-  },
   "howItWorks": {
     "eyebrow": "Effortless Process",
     "title": "How It Works",
     "subtitle": "Booking professional, reliable home help in Addis Ababa takes less than two minutes.",
     "step1Title": "Choose Service",
-    "step1Body": "Explore our verified home services and select the exact cleaning, cooking, care, or repair task your household requires.",
+    "step1Body": "Browse our home services and choose the help your household needs.",
     "step2Title": "Book Online",
     "step2Body": "Pick your preferred date and time, choose your location or map pin, and submit your request in under two minutes.",
     "step3Title": "Professional Arrives",
     "step3Body": "Your verified specialist arrives promptly on time with clear credentials and your private one-time entry code.",
     "step4Title": "Enjoy Your Home",
-    "step4Body": "Sit back and enjoy your spotless, refreshed home with complete peace of mind, backed by our 24-hour guarantee.",
-    "cta": "Start Your Booking Request"
+    "step4Body": "Sit back and enjoy your spotless, refreshed home with complete peace of mind, backed by our 24-hour guarantee."
   },
   "stories": {
     "eyebrow": "Customer Experiences",
     "title": "Loved by Homes Across Addis",
     "subtitle": "Read real stories from homeowners and families who rely on Meraki Homes for stress-free living.",
-    "ariaRegion": "Customer testimonials. Scroll horizontally to read more experiences.",
     "ratingAria": "{rating} out of 5 stars",
     "s1Name": "Selamawit Tadesse",
     "s1Location": "Bole Atlas, Addis Ababa",
-    "s1Service": "Premium Home Cleaning",
+    "s1Service": "Home Cleaning",
     "s1Quote": "Finding reliable cleaning in Addis used to be stressful. Meraki’s specialist arrived right on time with all supplies, and having her ID verification sent to my phone beforehand gave our family complete peace of mind.",
-    "s2Name": "Dr. Dawit Haile",
-    "s2Location": "Old Airport, Addis Ababa",
-    "s2Service": "Elder Companion Care",
-    "s2Quote": "The companion care arranged for my mother has been an incredible blessing. Her caregiver is patient, respectful, and punctual. Meraki’s operations team even calls to check in after visits. Highly recommended!",
-    "s3Name": "Bethlehem Alemu",
-    "s3Location": "Kazanchis, Addis Ababa",
-    "s3Service": "Personal Cooking & Meal Prep",
-    "s3Quote": "As a working professional, preparing healthy Ethiopian dishes every evening was exhausting. Our Meraki cook prepares fresh, delicious meals for the week right in our kitchen. Impeccable hygiene and incredible taste.",
-    "s4Name": "Yonas Gebremedhin",
-    "s4Location": "Sarbet, Addis Ababa",
-    "s4Service": "Plumbing & Handyman Repairs",
-    "s4Quote": "Prompt response when our bathroom plumbing backed up on a weekend. The handyman arrived with proper tools, identified the issue immediately, and fixed it without leaving any mess behind. Transparent pricing with zero surprise charges.",
     "s5Name": "Hanna Mekonnen",
     "s5Location": "CMC, Addis Ababa",
-    "s5Service": "Childcare & Babysitting",
+    "s5Service": "Child Care",
     "s5Quote": "Our nanny is wonderful with our two young children. She is attentive, gentle, and trustworthy. Being able to book verified, police-cleared caregivers in Addis Ababa has completely transformed our work-life balance."
   },
   "faqHome": {
@@ -766,7 +739,6 @@
     "eyebrow": "Start In Under 2 Minutes",
     "title": "Ready to make your home life easier?",
     "subtitle": "Join hundreds of happy households in Addis Ababa. Experience prompt, verified, and reliable home care tailored for you.",
-    "bookNow": "Book Now",
     "contactUs": "Contact Us",
     "assuranceFree": "Zero Upfront Charge",
     "assuranceVerified": "Verified Professionals",
@@ -811,11 +783,13 @@
     "loading": "Loading services…",
     "loadError": "Unable to load services.",
     "emptySearch": "No services match that search. Try another term.",
+    "emptyCatalogue": "Our services are being set up. Please check back soon.",
     "viewDetails": "View details",
     "minutes": "{count} min",
     "serviceAlt": "{name} service",
     "fromPrice": "From {amount}",
-    "priceAfterReview": "Price after review"
+    "priceAfterReview": "Price after review",
+    "jumpTo": "Jump to category"
   },
   "serviceDetail": {
     "eyebrow": "Service details",
@@ -829,11 +803,7 @@
     "packageReviewNote": "Package price shown is subject to booking review.",
     "typicalDuration": "Typical duration: {count} minutes. Scope and schedule are confirmed with you.",
     "durationReview": "Duration is confirmed after scope review.",
-    "coversTitle": "What this service covers",
-    "typicalTasks": "Typical tasks",
-    "importantDetails": "Important details",
     "fallbackIncluded": "Share your requirements with our team for review.",
-    "fallbackLimit": "Scope and availability are confirmed before an appointment.",
     "availablePackages": "Available packages",
     "pricing": "Pricing",
     "checkingPackages": "Checking package options...",
@@ -842,12 +812,9 @@
     "demoPackage": "Illustrative demo package",
     "requestSuffix": "{name} request",
     "prototypeNote": "Prices shown are starting prices. Availability and final scope require review; a request does not confirm an appointment.",
-    "requestService": "Request this service",
     "configuredPrice": "Configured price: {price} / {unit}",
     "requestQuoteBody": "Request a quote. Our team will review the work and discuss pricing with you.",
-    "bookThis": "Book This Service",
     "requestQuote": "Request a Quote",
-    "choosePackage": "Choose a package",
     "fromPrice": "From {amount}",
     "priceAfterReview": "Price after review",
     "afterReviewNote": "The final price is agreed with you after scope review."
@@ -869,8 +836,7 @@
     "sameWorkerTitle": "Your Worker, Always",
     "sameWorkerBody": "No surprise replacements. Same trusted professional each time.",
     "ctaTitle": "Feel comfortable asking questions.",
-    "ctaBody": "Our team will discuss your request and confirm the details with you before any appointment.",
-    "ctaButton": "Request a service"
+    "ctaBody": "Our team will discuss your request and confirm the details with you before any appointment."
   },
   "teamPage": {
     "eyebrow": "People behind the service",
@@ -911,143 +877,17 @@
     "subtitle": "Starting prices are shown with each service. Scope changes and final pricing are discussed with you for approval before extra work begins.",
     "browse": "Browse service estimates"
   },
-  "serviceCatalog": {
-    "handyman_plumbing": {
-      "name": "Minor Home Repairs",
-      "description": "Small household repairs, fittings, and maintenance. Share the issue and our team will review the work and price with you."
-    },
-    "gardening_outdoor": {
-      "name": "Gardening & Outdoor",
-      "description": "Garden care and outdoor upkeep for homes. Tell us about the space and the work you have in mind."
-    },
-    "office_cleaning": {
-      "name": "Office & Commercial Cleaning",
-      "description": "Cleaning requests for offices and commercial spaces. Scope and schedule are reviewed before confirmation."
-    },
-    "elder_companion": {
-      "name": "Elder Companion Care",
-      "description": "Companion support requests for older adults. Share the kind of support and preferred schedule for a careful review."
-    },
-    "childcare_nanny": {
-      "name": "Childcare & Babysitting",
-      "description": "Childcare support for infants, toddlers, and school-age children. Share care requirements for review."
-    },
-    "cooking_service": {
-      "name": "Personal Cooking",
-      "description": "In-home meal preparation. Tell us about the menu, dietary needs, and occasion."
-    },
-    "maid_laundry": {
-      "name": "Laundry & Ironing",
-      "description": "Laundry, ironing, and garment care requests for your household. Final scope is reviewed with you."
-    },
-    "premium_home_cleaning": {
-      "name": "Premium Home Cleaning",
-      "description": "Thoughtful home cleaning for apartments and villas, with the requested rooms and priorities agreed before a visit."
-    }
-  },
-  "serviceCopy": {
-    "handyman_plumbing": {
-      "overview": "Get help with supported small repairs around your home, from plumbing issues to minor electrical fixes and painting touch-ups.",
-      "included": {
-        "1": "Plumbing and fixture repairs",
-        "2": "Minor electrical fixes",
-        "3": "Painting touch-ups",
-        "4": "Other supported small repairs agreed after review"
-      },
-      "limitations": {
-        "1": "Major renovation, structural work, and materials are not included unless separately reviewed and approved."
-      }
-    },
-    "gardening_outdoor": {
-      "overview": "Arrange upkeep for a home garden, compound, or terrace. Tell us about the space and the work you need so the scope can be reviewed.",
-      "included": {
-        "1": "Garden and compound upkeep",
-        "2": "Terrace maintenance",
-        "3": "Pruning, weeding, and general care when agreed"
-      },
-      "limitations": {
-        "1": "Planting materials, equipment, disposal, and larger landscaping work need to be confirmed before the request is accepted."
-      }
-    },
-    "office_cleaning": {
-      "overview": "Request cleaning for an office or commercial premises. Share the size, areas, and preferred schedule for an operations review.",
-      "included": {
-        "1": "Cleaning scope for commercial premises",
-        "2": "One-time or recurring schedule requests where available",
-        "3": "A scope and schedule review before confirmation"
-      },
-      "limitations": {
-        "1": "Recurring arrangements depend on confirmed capacity. Supplies, specialist cleaning, and access requirements must be agreed in advance."
-      }
-    },
-    "elder_companion": {
-      "overview": "Arrange a friendly companion visit for an older adult. Share their routines, interests, and the everyday support your household would like reviewed.",
-      "included": {
-        "1": "Conversation and companionship",
-        "2": "Reading, games, or other shared activities",
-        "3": "Light everyday assistance when agreed after review"
-      },
-      "limitations": {
-        "1": "This is a non-medical companion service, not nursing, diagnosis, medication administration, or emergency care. Support needs, suitability, availability, and price are reviewed with the household before confirmation."
-      }
-    },
-    "childcare_nanny": {
-      "overview": "Arrange childcare with a schedule and care needs that fit your family. Share children’s ages and requested hours for review.",
-      "included": {
-        "1": "Childcare requests for infants, toddlers, and school-age children",
-        "2": "Flexible schedule requests",
-        "3": "Care requirements discussed before confirmation"
-      },
-      "limitations": {
-        "1": "Provider availability and qualifications must be confirmed for each request. No appointment is confirmed until the team contacts you."
-      }
-    },
-    "cooking_service": {
-      "overview": "Request in-home meal preparation for daily meals or a weekly plan. Share your menu, dietary needs, servings, and ingredient preferences.",
-      "included": {
-        "1": "Meal preparation at home",
-        "2": "Daily or weekly plan requests",
-        "3": "Menu and dietary preferences reviewed with you"
-      },
-      "limitations": {
-        "1": "Ingredient purchasing, special equipment, and dietary requirements must be agreed before the service is confirmed."
-      }
-    },
-    "maid_laundry": {
-      "overview": "Request household laundry and ironing support, with the garment care and expected volume described up front.",
-      "included": {
-        "1": "Laundry and garment care",
-        "2": "Ironing",
-        "3": "Wash, fold, or other tasks agreed during review"
-      },
-      "limitations": {
-        "1": "Pickup and delivery are not currently listed as a standard option. Detergents, delicate garments, and turnaround time need to be discussed."
-      }
-    },
-    "premium_home_cleaning": {
-      "overview": "Arrange thorough home cleaning for your household. Tell us about the property, priority rooms, and any special surfaces or requirements.",
-      "included": {
-        "1": "Home cleaning scope reviewed for your property",
-        "2": "Priority rooms and tasks agreed with you",
-        "3": "Equipment and supplies discussed before the visit"
-      },
-      "limitations": {
-        "1": "Equipment and supplies are included only when confirmed for your request. Deep restoration or specialist work may require a separate quote."
-      }
-    }
-  },
   "assistant": {
     "subtitle": "Meraki Homes AI Assistant",
     "online": "Online now",
-    "prompt": "Ask about services, pricing, or booking",
     "closeChat": "Close chat",
     "openAssistant": "Open Merk assistant",
     "closeAssistant": "Close Merk assistant",
-    "chatWithMeraki": "Chat with Meraki",
+    "chatWithMeraki": "Chat with Merk",
     "replyLanguage": "Reply language",
     "languageAuto": "Auto",
-    "inputLabel": "Message Agaz AI, the Meraki Homes assistant",
-    "placeholder": "Ask Agaz AI about Meraki Homes...",
+    "inputLabel": "Message Merk, the Meraki Homes assistant",
+    "placeholder": "Ask Merk about services, prices or booking…",
     "send": "Send message",
     "waitForReply": "Please wait for the reply",
     "enterMessage": "Enter a message to send",
@@ -1061,8 +901,7 @@
     "actionPricing": "Pricing",
     "actionSupport": "Contact Support",
     "typing": "Merk is replying",
-    "continueBooking": "Continue to booking",
-    "welcome": "👋 Hello and welcome to Meraki Homes! I’m Agaz AI, Meraki Homes’ assistant. I can help with services, pricing, and booking requests.",
+    "welcome": "👋 Hello and welcome to Meraki Homes! I’m Merk, the Meraki Homes assistant. I can help with services, pricing, and booking requests.",
     "helpTopics": "Choose a service question to start. Operations confirms availability, final scope, and price after reviewing a booking request.",
     "errorReply": "The assistant could not reply. Please try again.",
     "errorUnexpected": "The assistant returned an unexpected response. Please try again.",

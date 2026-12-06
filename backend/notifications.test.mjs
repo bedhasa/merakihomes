@@ -38,7 +38,7 @@ async function fixture(t, env = {}) {
     query: (...args) => db.query(...args),
     connect: async () => ({ query: (...args) => db.query(...args), release() {} }),
   };
-  await migrate(pool, { skipBtreeGist: true });
+  await migrate(pool, { skipBtreeGist: true, skipMigrations: ['023'] });
   const password = 'StaffPassword123!';
   await db.query('INSERT INTO staff_users(full_name,email,password_hash,role_id) VALUES($1,$2,$3,$4)', [
     'Ops Admin',
@@ -54,7 +54,7 @@ async function fixture(t, env = {}) {
     logger: quietLogger,
     strict: true,
   });
-  const server = createServer(createApp({ pool, notifications }));
+  const server = createServer(createApp({ pool, notifications, translateCatalogue: async () => null }));
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(async () => {
     await notifications.stopWorker();

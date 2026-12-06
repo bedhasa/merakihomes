@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   BriefcaseBusiness,
@@ -19,11 +19,16 @@ import {
   Search,
   ChevronDown,
   TrendingUp,
+  Layers,
 } from 'lucide-react';
 import { WorkersWorkspace } from './WorkersWorkspace';
+import { WorkerPage } from './workers/WorkerPage';
 import { CustomersWorkspace } from './CustomersWorkspace';
 import { PromotionsWorkspace } from './PromotionsWorkspace';
+import { CategoriesWorkspace } from './CategoriesWorkspace';
 import { ServicesWorkspace } from './ServicesWorkspace';
+import { ServiceEditorPage } from './ServiceEditorPage';
+import { confirmLeave, Toaster } from './catalogue/kit';
 import { BookingDetailModal } from './BookingDetailModal';
 import {
   ApiError,
@@ -78,7 +83,8 @@ const nav = [
   ['/workers', 'Workers', BriefcaseBusiness],
   ['/payments', 'Payments', CircleDollarSign],
   ['/customers', 'Customers', Users],
-  ['/services', 'Services & packages', Wrench],
+  ['/categories', 'Categories', Layers],
+  ['/services', 'Services', Wrench],
   ['/promotions', 'Mobile carousel', Megaphone],
   ['/contact-submissions', 'Contact inbox', MessageSquareText],
   ['/admins', 'Staff access', ShieldCheck],
@@ -116,8 +122,17 @@ export const ManagementApp: React.FC = () => {
   const [checking, setChecking] = useState(true);
   const [loginError, setLoginError] = useState('');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const currentUrl = useRef(location.pathname + location.search);
   useEffect(() => {
-    const pop = () => setPath(location.pathname);
+    // Back/forward: if the person cancels leaving unsaved edits, put the URL back where it was.
+    const pop = () => {
+      if (!confirmLeave()) {
+        history.pushState({}, '', currentUrl.current);
+        return;
+      }
+      currentUrl.current = location.pathname + location.search;
+      setPath(location.pathname);
+    };
     addEventListener('popstate', pop);
     getStaffAccount()
       .then(setStaff)
@@ -126,8 +141,10 @@ export const ManagementApp: React.FC = () => {
     return () => removeEventListener('popstate', pop);
   }, []);
   const navigate = (to: string) => {
+    if (!confirmLeave()) return;
     history.pushState({}, '', to);
-    setPath(to);
+    currentUrl.current = to;
+    setPath(location.pathname);
   };
   const onLogin = async (email: string, password: string) => {
     setLoginError('');
@@ -154,7 +171,7 @@ export const ManagementApp: React.FC = () => {
       </div>
     );
   if (!staff) return <StaffLogin error={loginError} onSubmit={onLogin} />;
-  const selected = path === '/' ? '/dashboard' : path;
+  const selected = path === '/' ? '/dashboard' : path.startsWith('/services/') ? '/services' : path.startsWith('/workers/') ? '/workers' : path;
   return (
     <div className="min-h-screen bg-[#F5F6F8] text-slate-700 md:flex">
       <aside
@@ -239,14 +256,28 @@ export const ManagementApp: React.FC = () => {
             <BookingsPage navigate={navigate} />
           ) : path === '/customers' ? (
             <CustomersWorkspace />
+          ) : path === '/categories' ? (
+            <CategoriesWorkspace navigate={navigate} />
           ) : path === '/services' ? (
-            <ServicesWorkspace />
+            <ServicesWorkspace navigate={navigate} />
+          ) : path.startsWith('/services/') ? (
+            <ServiceEditorPage
+              key={path}
+              serviceId={decodeURIComponent(path.slice('/services/'.length))}
+              navigate={navigate}
+            />
           ) : path === '/promotions' ? (
             <PromotionsWorkspace />
           ) : path === '/contact-submissions' ? (
             <ContactsPage />
           ) : path === '/workers' ? (
-            <WorkersWorkspace />
+            <WorkersWorkspace navigate={navigate} />
+          ) : path.startsWith('/workers/') ? (
+            <WorkerPage
+              key={path}
+              workerId={decodeURIComponent(path.slice('/workers/'.length))}
+              navigate={navigate}
+            />
           ) : path === '/payments' ? (
             <PaymentsPage />
           ) : path === '/admins' ? (
@@ -266,6 +297,7 @@ export const ManagementApp: React.FC = () => {
           Private staff workspace · Permissions are checked by the API
         </footer>
       </div>
+      <Toaster />
     </div>
   );
 };
