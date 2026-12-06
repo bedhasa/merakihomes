@@ -4,24 +4,37 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { ChatButton } from './ChatButton';
 import { ChatWindow } from './ChatWindow';
+import { OPEN_ASSISTANT_EVENT } from './openAssistant';
 import { useChat } from './useChat';
 
-export const ChatWidget: React.FC = () => {
+/**
+ * The chat window and its floating button. Pages where a floating button would cover content (the booking
+ * flow) pass `showLauncher={false}` and open the chat with `openAssistant()` from a link of their own.
+ */
+export const ChatWidget: React.FC<{ showLauncher?: boolean }> = ({ showLauncher = true }) => {
   const [isOpen, setIsOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  // Whatever opened the chat gets focus back when it closes: the floating button or the page's own link.
+  const openerRef = useRef<HTMLElement | null>(null);
   const chat = useChat(inputRef);
 
   const closeChat = () => {
     setIsOpen(false);
-    buttonRef.current?.focus();
+    (buttonRef.current ?? openerRef.current)?.focus();
   };
 
   const openChat = () => {
+    openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     chat.initializeConversation();
     setIsOpen(true);
   };
+
+  useEffect(() => {
+    window.addEventListener(OPEN_ASSISTANT_EVENT, openChat);
+    return () => window.removeEventListener(OPEN_ASSISTANT_EVENT, openChat);
+  });
 
   useEffect(() => {
     if (!isOpen) return;
@@ -53,7 +66,9 @@ export const ChatWidget: React.FC = () => {
           />
         )}
       </AnimatePresence>
-      <ChatButton isOpen={isOpen} onClick={isOpen ? closeChat : openChat} buttonRef={buttonRef} />
+      {showLauncher && (
+        <ChatButton isOpen={isOpen} onClick={isOpen ? closeChat : openChat} buttonRef={buttonRef} />
+      )}
     </>
   );
 };

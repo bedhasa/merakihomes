@@ -186,6 +186,9 @@ Category, service and package names and descriptions are not in the locale catal
 | `booking.worker.listLabel` | Professionals free at your time | በመረጡት ሰዓት ነፃ የሆኑ ባለሙያዎች |
 | `booking.worker.checking` | Checking who’s free at your time… | በመረጡት ሰዓት ማን ነፃ እንደሆነ በማጣራት ላይ… |
 | `booking.summary.workerNotPicked` | Not picked yet | ገና አልተመረጠም |
+| `booking.worker.tryAnotherTime` | Try another time | ሌላ ሰዓት ይምረጡ |
+| `booking.askMerk` | Questions? Chat with Merk | ጥያቄ አለዎት? ከMerk ጋር ይወያዩ |
+| `errors.LOOKUP_NOT_FOUND` | No request found with these details. Check the reference (it starts with MRK-) and use the phone number you booked with. | በዚህ መረጃ የተገኘ ጥያቄ የለም። ማጣቀሻውን (በMRK- ይጀምራል) እና ሲያስይዙ የተጠቀሙበትን ስልክ ቁጥር ያረጋግጡ። |
 | `booking.location.areaPlaceholder` | Start typing, for example Bole | መተየብ ይጀምሩ፣ ለምሳሌ ቦሌ |
 | `booking.location.noAreaMatch` | No area by that name. Try another spelling, or drop a pin on the map. | በዚህ ስም የሚታወቅ አካባቢ የለም። ሌላ አጻጻፍ ይሞክሩ፣ ወይም በካርታው ላይ ፒን ያስቀምጡ። |
 | `booking.location.areaCount` | {count, plural, =0 {No areas match} one {# area matches} other {# areas match}} | {count, plural, =0 {የሚዛመድ አካባቢ የለም} one {# አካባቢ ተገኝቷል} other {# አካባቢዎች ተገኝተዋል}} |
@@ -206,7 +209,7 @@ Bilingual fallback files (outside catalogs):
 
 ### English source issues to report to the developer
 
-1. **Inconsistent assistant naming (`Merk` vs `Agaz AI`):** `errors.AGAZ_NOT_CONFIGURED`–`errors.AGAZ_PROVIDER`, `assistant.openAssistant`, `assistant.closeAssistant`, and `assistant.typing` use `Merk`, whereas `assistant.inputLabel`, `assistant.placeholder`, and `assistant.welcome` use `Agaz AI`.
+1. **Inconsistent assistant naming (`Merk` vs `Agaz AI`):** `errors.AGAZ_NOT_CONFIGURED`–`errors.AGAZ_PROVIDER`, `assistant.openAssistant`, `assistant.closeAssistant`, and `assistant.typing` use `Merk`, whereas `assistant.inputLabel`, `assistant.placeholder`, and `assistant.welcome` use `Agaz AI`. **Resolved 2026-12-06:** all of them now say `Merk` (the name in the assistant's system prompt); the Amharic strings were changed to match and need a quick re-check.
 2. **Developer jargon in user-facing error (`errors.COORDINATES_PLACEHOLDER`):** `"That coordinate is a null island placeholder, not a real location."` uses GIS jargon (`null island`). The Amharic translation uses `(0,0)` for customer clarity.
 3. **Confirmation wording (`serviceCopy.childcare_nanny.limitations.1` ⚠️):** `"No appointment is confirmed until the team contacts you."` could be read as contact equaling confirmation, whereas `faqHome.a1` / `faqPage.a1` require scope review and customer approval.
 
@@ -381,7 +384,6 @@ Bilingual fallback files (outside catalogs):
 | `serviceCopy.premium_home_cleaning.limitations.1` | AI Review (Amharic) | 2026-11-27 |
 | `assistant.subtitle` | AI Review (Amharic) | 2026-11-27 |
 | `assistant.online` | AI Review (Amharic) | 2026-11-27 |
-| `assistant.prompt` | AI Review (Amharic) | 2026-11-27 |
 | `assistant.closeChat` | AI Review (Amharic) | 2026-11-27 |
 | `assistant.openAssistant` | AI Review (Amharic) | 2026-11-27 |
 | `assistant.closeAssistant` | AI Review (Amharic) | 2026-11-27 |

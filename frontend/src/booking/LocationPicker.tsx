@@ -62,6 +62,9 @@ export const LocationPicker: React.FC<Props> = ({ value, onChange, areaLabel, er
   // Moves the map to the pin when it came from the device, not from the customer's own tap or drag.
   const [focusKey, setFocusKey] = useState(0);
   const listRef = useRef<HTMLUListElement>(null);
+  const areaRef = useRef<HTMLInputElement>(null);
+  // The list's height, kept to the room between the field and the sticky bottom bar on a phone.
+  const [listMax, setListMax] = useState<number>();
 
   const pin: LatLng | null =
     value.latitude !== null && value.longitude !== null ? [value.latitude, value.longitude] : null;
@@ -73,6 +76,30 @@ export const LocationPicker: React.FC<Props> = ({ value, onChange, areaLabel, er
     if (highlight < 0) return;
     listRef.current?.querySelector<HTMLElement>(`[data-index="${highlight}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [highlight]);
+
+  // On a phone the field sits near the sticky bottom bar, which cut the list off. When the list opens,
+  // bring the field up if there is little room below it, and keep the list inside the room that is left.
+  useEffect(() => {
+    if (!open) return;
+    const roomBelow = () => {
+      const input = areaRef.current;
+      if (!input) return 0;
+      const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--meraki-bottom-bar')) || 0;
+      return window.innerHeight - bar - input.getBoundingClientRect().bottom - 12;
+    };
+    const fit = () => setListMax(Math.max(132, Math.min(256, roomBelow())));
+    if (roomBelow() < 200) {
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      areaRef.current?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+    }
+    fit();
+    window.addEventListener('scroll', fit, { passive: true });
+    window.addEventListener('resize', fit);
+    return () => {
+      window.removeEventListener('scroll', fit);
+      window.removeEventListener('resize', fit);
+    };
+  }, [open]);
 
   const chooseArea = (area: string) => {
     onChange({ area });
@@ -166,6 +193,7 @@ export const LocationPicker: React.FC<Props> = ({ value, onChange, areaLabel, er
         </label>
         <div className="relative">
           <input
+            ref={areaRef}
             id="booking-area"
             name="neighborhood"
             value={shown}
@@ -192,7 +220,7 @@ export const LocationPicker: React.FC<Props> = ({ value, onChange, areaLabel, er
               // After the commit has rendered, so the check sees the settled area.
               window.setTimeout(onAreaBlur, 0);
             }}
-            className={`${fieldClass} pr-10`}
+            className={`${fieldClass} scroll-mt-24 pr-10`}
           />
           <ChevronDown
             size={18}
@@ -204,6 +232,7 @@ export const LocationPicker: React.FC<Props> = ({ value, onChange, areaLabel, er
             id={listId}
             role="listbox"
             aria-label={t('areaLabel')}
+            style={open && listMax ? { maxHeight: listMax } : undefined}
             className={open ? 'booking-listbox absolute z-[1100] mt-1 max-h-64 w-full overflow-auto rounded-lg border border-slate-200 bg-white p-1 shadow-lg' : 'hidden'}
           >
             {matches.map((area, index) => {

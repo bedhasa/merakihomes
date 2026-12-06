@@ -109,7 +109,7 @@ export const ChatFooter: React.FC<ChatFooterProps> = ({
         id="meraki-assistant-input-help"
         className="mt-2.5 text-center text-[10px] tracking-wide text-slate-400 dark:text-slate-500"
       >
-        Agaz AI · Meraki Homes
+        Merk · Meraki Homes
       </p>
     </footer>
   );

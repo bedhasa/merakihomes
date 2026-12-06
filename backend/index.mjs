@@ -2819,10 +2819,9 @@ ${JSON.stringify(serviceContext)}`;
       if (
         (mode !== undefined && mode !== 'reference') ||
         typeof reference !== 'string' ||
-        !/^MRK-[A-Z0-9]{12}$/i.test(reference.trim()) ||
+        !reference.trim() ||
         typeof phone !== 'string' ||
-        normalized.length < 7 ||
-        normalized.length > 15
+        !phone.trim()
       )
         return apiError(
           res,
@@ -2831,6 +2830,11 @@ ${JSON.stringify(serviceContext)}`;
           null,
           'LOOKUP_DETAILS_REQUIRED',
         );
+      const notFound = () =>
+        apiError(res, 404, 'No request matches that reference and phone number.', null, 'LOOKUP_NOT_FOUND');
+      // Both are filled in. One that can't exist (a made-up reference, a too-short phone) is simply not found.
+      if (!/^MRK-[A-Z0-9]{12}$/i.test(reference.trim()) || normalized.length < 7 || normalized.length > 15)
+        return notFound();
       const paymentSummary = `COALESCE(b.agreed_amount,b.starting_estimate)::numeric AS "totalAmount",b.currency,COALESCE((SELECT sum(p.amount) FROM payments p WHERE p.booking_id=b.id AND p.status='verified'),0)::numeric AS "amountPaid",GREATEST(COALESCE(b.agreed_amount,b.starting_estimate,0)-COALESCE((SELECT sum(p.amount) FROM payments p WHERE p.booking_id=b.id AND p.status='verified'),0),0)::numeric AS "remainingBalance"`;
       const found = (
         await pool.query(
@@ -2839,13 +2843,7 @@ ${JSON.stringify(serviceContext)}`;
         )
       ).rows[0];
       if (!found)
-        return apiError(
-          res,
-          404,
-          'No request matches that reference and phone number.',
-          null,
-          'LOOKUP_NOT_FOUND',
-        );
+        return notFound();
       const { bookingId, ...bookingFields } = found;
       const itemIds = (
         await pool.query('SELECT id FROM booking_items WHERE booking_id=$1 ORDER BY item_number', [bookingId])
