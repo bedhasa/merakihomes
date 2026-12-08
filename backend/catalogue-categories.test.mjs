@@ -27,7 +27,9 @@ async function fixture(t, translate) {
     query: (...args) => db.query(...args),
     connect: async () => ({ query: (...args) => db.query(...args), release() {} }),
   };
-  await migrate(pool, { skipBtreeGist: true });
+  // This suite exercises category creation from an empty active catalogue;
+  // migration 026 intentionally seeds the four production categories.
+  await migrate(pool, { skipBtreeGist: true, skipMigrations: ['026'] });
   const hash = hashPassword('StaffPassword123!');
   for (const [name, email, role] of [
     ['Demo Admin', 'admin@example.test', 'admin'],
@@ -90,11 +92,11 @@ test('admin creates, lists, updates a category with Amharic filled', async (t) =
   assert.equal(updated.description_am, 'AM:Homes');
 
   const listed = await fetch(`${base}/api/management/categories`, { headers: auth }).then((r) => r.json());
-  assert.equal(listed.categories.length, 1);
-  assert.equal(listed.categories[0].id, 'cleaning');
-  assert.equal(listed.categories[0].name_am, 'AM:Cleaning Service');
-  assert.equal(Number(listed.categories[0].service_count), 0);
-  assert.equal(listed.categories[0].display_order, 1);
+  const updatedCategory = listed.categories.find((item) => item.id === 'cleaning');
+  assert.ok(updatedCategory);
+  assert.equal(updatedCategory.name_am, 'AM:Cleaning Service');
+  assert.equal(Number(updatedCategory.service_count), 0);
+  assert.equal(updatedCategory.display_order, 1);
 
   const missing = await fetch(`${base}/api/management/categories/nope`, {
     method: 'PATCH',
