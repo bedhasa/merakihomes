@@ -10,7 +10,8 @@ import { PrimaryButton } from '../components/PrimaryButton';
 
 const LookupRow: React.FC<{ booking: PublicBookingStatus }> = ({ booking }) => {
   const t = useTranslations('booking');
-  const { formatDateTime, formatNumber } = useFormatters();
+  const { formatDateTime, formatNumber, formatMoney } = useFormatters();
+  const [expanded, setExpanded] = useState(false);
   const statusLabel = translateDynamic(t, `status.${booking.status}`, booking.status);
   const payStatus = (status: string) =>
     translateDynamic(t, `payStatus.${status}`, status.replaceAll('_', ' '));
@@ -37,6 +38,18 @@ const LookupRow: React.FC<{ booking: PublicBookingStatus }> = ({ booking }) => {
       )}
       {booking.status === 'pending' && (
         <p className="mt-3 text-sm text-slate-600">{t('track.pendingNote')}</p>
+      )}
+      <button type="button" onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} className="mt-4 min-h-10 rounded-md border border-slate-300 px-3 text-sm font-semibold text-[#102A43] hover:bg-slate-50">
+        {expanded ? 'Hide request details' : 'View request details'}
+      </button>
+      {expanded && (
+        <dl className="mt-4 grid gap-3 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2">
+          <div><dt className="text-xs font-medium text-slate-500">Package</dt><dd className="mt-1 text-slate-800">{booking.packageName || 'To be confirmed'}</dd></div>
+          <div className="sm:col-span-2"><dt className="text-xs font-medium text-slate-500">Service address</dt><dd className="mt-1 text-slate-800">{[booking.address, booking.neighborhood, booking.nearbyLandmark].filter(Boolean).join(', ') || 'Address details unavailable'}</dd></div>
+          {booking.totalAmount !== undefined && <div><dt className="text-xs font-medium text-slate-500">Total amount</dt><dd className="mt-1 text-slate-800">{formatMoney(booking.totalAmount, booking.currency || 'ETB')}</dd></div>}
+          {booking.amountPaid !== undefined && <div><dt className="text-xs font-medium text-slate-500">Amount paid</dt><dd className="mt-1 text-slate-800">{formatMoney(booking.amountPaid, booking.currency || 'ETB')}</dd></div>}
+          {booking.remainingBalance !== undefined && <div><dt className="text-xs font-medium text-slate-500">Remaining balance</dt><dd className="mt-1 text-slate-800">{formatMoney(booking.remainingBalance, booking.currency || 'ETB')}</dd></div>}
+        </dl>
       )}
       {(isActiveBooking(booking.status) || visibleWorkers(booking.workers, booking.status).length > 0) && (
         <div className="mt-4 border-t border-slate-200 pt-4">

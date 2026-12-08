@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { ArrowLeft, LogIn, Moon, Sun } from 'lucide-react';
+import { ArrowLeft, LogIn, Moon, Sun, Send } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { getServices, postBooking, BookingRequestPayload, setApiLocale } from '@shared/api';
 import { MarketingView } from './website/MarketingView';
@@ -45,6 +45,7 @@ const pageByPath: Record<string, string> = {
   '/contact': 'contact',
   '/faq': 'faq',
   '/blog': 'blog',
+  '/careers': 'careers',
 };
 const pathByPage: Record<string, string> = {
   home: '/',
@@ -55,7 +56,24 @@ const pathByPage: Record<string, string> = {
   contact: '/contact',
   faq: '/faq',
   blog: '/blog',
+  careers: '/careers',
 };
+
+function TelegramContactButton() {
+  return (
+    <a
+      href="https://t.me/bdhs_n"
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Chat with Meraki Homes on Telegram"
+      title="Chat with Meraki Homes on Telegram"
+      className="fixed bottom-24 right-6 z-[79] grid h-12 w-12 place-items-center rounded-full bg-[#229ED9] text-white shadow-lg shadow-slate-900/20 ring-2 ring-white transition hover:scale-105 hover:bg-[#168AC4] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#D4A853]/60 sm:bottom-28 sm:right-8 sm:h-14 sm:w-14"
+    >
+      <Send size={21} aria-hidden="true" />
+      <span className="sr-only">Telegram: @bdhs_n</span>
+    </a>
+  );
+}
 
 export default function App({
   initialPath = '/',
@@ -218,6 +236,7 @@ export default function App({
           initialSubPage={marketingPage}
           onSubPageChange={(page) => navigate(pathByPage[page] || '/')}
         />
+        <TelegramContactButton />
         <ChatWidget />
       </>
     );
@@ -248,9 +267,9 @@ export default function App({
         onSignedIn={() => navigate('/my-account')}
       />
     );
-  } else if (path === '/my-account' || path === '/my-account/bookings') {
+  } else if (path === '/my-account' || path === '/my-account/bookings' || path === '/my-account/locations') {
     content = (
-      <CustomerAccountPage bookings={path.endsWith('/bookings')} onSignOut={() => navigate('/login')} />
+      <CustomerAccountPage bookings={path.endsWith('/bookings')} locations={path.endsWith('/locations')} onSignOut={() => navigate('/login')} />
     );
   } else if (path === '/payment/return') {
     content = <ChapaPaymentReturnPage />;
@@ -298,6 +317,7 @@ export default function App({
       </div>
       {/* The booking flow has its own chat link: a floating button there covered prices and choices. */}
       <ChatWidget showLauncher={path !== '/booking'} />
+      <TelegramContactButton />
     </>
   );
 }

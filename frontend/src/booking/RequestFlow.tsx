@@ -12,9 +12,12 @@ import {
   DemoPaymentReceipt,
   EligibleWorker,
   getCustomerAccount,
+  getCustomerAddresses,
+  createCustomerAddress,
   getEligibleWorkers,
   getPublicConfig,
   getServiceDetails,
+  CustomerAddress,
 } from '@shared/api';
 import { firstIncompleteStep, isAnswerableQuestion, stepIssues, type BookingStep, type StepValues } from './request';
 import { addressForApi, type ValidationKey } from './validation';
@@ -157,6 +160,63 @@ export const RequestFlow: React.FC<Props> = ({
     [paymentReceipt, setPaymentReceipt] = useState<DemoPaymentReceipt | null>(null);
   // Demo (simulated) payments are switched off on the live site; default to hidden until the API says otherwise.
   const [demoPayments, setDemoPayments] = useState(false);
+  const [savedAddresses, setSavedAddresses] = useState<CustomerAddress[]>([]),
+    [selectedAddressId, setSelectedAddressId] = useState(''),
+    [signedInCustomer, setSignedInCustomer] = useState(false),
+    [newAddressOpen, setNewAddressOpen] = useState(false),
+    [newAddressLabel, setNewAddressLabel] = useState('Home'),
+    [newAddressSubCity, setNewAddressSubCity] = useState(''),
+    [newAddressStreet, setNewAddressStreet] = useState(''),
+    [savingAddress, setSavingAddress] = useState(false),
+    [addressError, setAddressError] = useState('');
+  useEffect(() => {
+    let live = true;
+    getCustomerAccount().then(async () => {
+      if (!live) return;
+      setSignedInCustomer(true);
+      try {
+        const addresses = await getCustomerAddresses();
+        if (!live) return;
+        setSavedAddresses(addresses);
+        const preferred = addresses.find((item) => item.isDefault);
+        if (preferred) {
+          setSelectedAddressId(preferred.id);
+          setPlace((current) => ({
+            ...current,
+            area: preferred.area,
+            landmark: preferred.landmark,
+            latitude: preferred.latitude,
+            longitude: preferred.longitude,
+            method: preferred.latitude === null ? 'manual' : 'map',
+          }));
+        }
+      } catch { /* Keep manual booking available if saved locations cannot load. */ }
+    }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  const chooseSavedAddress = (id: string) => {
+    setSelectedAddressId(id);
+    const saved = savedAddresses.find((item) => item.id === id);
+    if (!saved) return;
+    setPlace((current) => ({
+      ...current,
+      area: saved.area,
+      landmark: saved.landmark,
+      latitude: saved.latitude,
+      longitude: saved.longitude,
+      method: saved.latitude === null ? 'manual' : 'map',
+    }));
+  };
+  const saveBookingAddress = async () => {
+    if (savingAddress) return;
+    setSavingAddress(true); setAddressError('');
+    try {
+      const created = await createCustomerAddress({ label: newAddressLabel.trim(), city: 'Addis Ababa', subCity: newAddressSubCity.trim(), area: newAddressSubCity.trim(), streetBuilding: newAddressStreet.trim(), landmark: place.landmark.trim(), directions: '', latitude: place.latitude, longitude: place.longitude, isDefault: savedAddresses.length === 0 });
+      setSavedAddresses((current) => [created, ...current.map((item) => ({ ...item, isDefault: created.isDefault ? false : item.isDefault }))]);
+      setNewAddressOpen(false); chooseSavedAddress(created.id);
+    } catch (error) { setAddressError(error instanceof ApiError ? error.message : 'Could not save this location.'); }
+    finally { setSavingAddress(false); }
+  };
   useEffect(() => {
     let live = true;
     getPublicConfig()
@@ -533,6 +593,8 @@ export const RequestFlow: React.FC<Props> = ({
       neighborhood: place.area,
       // The API needs an address; the optional landmark is it, or else the area's name.
       address: addressForApi(place.landmark, place.area),
+      addressId: selectedAddressId || undefined,
+      nearbyLandmark: place.landmark.trim() || undefined,
       latitude: place.latitude,
       longitude: place.longitude,
       locationMethod: place.method,
@@ -761,16 +823,52 @@ export const RequestFlow: React.FC<Props> = ({
                   />
                 )}
                 {step === 2 && (
-                  <WhenWhereStep
-                    visitAt={visitAt}
-                    onVisitAt={setVisitAt}
-                    address={place}
-                    onAddress={(patch) => setPlace((current) => ({ ...current, ...patch }))}
-                    onLandmarkBlur={() => blur('landmark')}
-                    onAreaBlur={() => blur('area')}
-                    areaLabel={areaLabel}
-                    errors={errorTexts(['visit', 'area', 'landmark'])}
-                  />
+                  <div className="space-y-5">
+                    {signedInCustomer && (
+                      <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5" aria-label="Saved locations">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div>
+                            <h2 className="font-semibold text-[#102A43]">Saved locations</h2>
+                            <p className="mt-1 text-sm text-slate-600">Choose a saved place or enter a new location below.</p>
+                          </div>
+                          <button type="button" onClick={() => setNewAddressOpen((open) => !open)} className="min-h-10 rounded-lg border border-slate-300 px-3 text-sm font-semibold">
+                            {newAddressOpen ? 'Cancel' : 'Save this location'}
+                          </button>
+                        </div>
+                        {savedAddresses.length > 0 && (
+                          <label className="mt-4 block text-sm font-medium text-slate-700">
+                            Choose a saved location
+                            <select value={selectedAddressId} onChange={(event) => chooseSavedAddress(event.target.value)} className="mt-2 h-11 w-full rounded-lg border border-slate-300 bg-white px-3">
+                              <option value="">Enter a location manually</option>
+                              {savedAddresses.map((item) => <option key={item.id} value={item.id}>{item.label}{item.isDefault ? ' · Default' : ''} — {[item.streetBuilding, item.area, item.city].filter(Boolean).join(', ')}</option>)}
+                            </select>
+                          </label>
+                        )}
+                        {addressError && <p role="alert" className="mt-3 text-sm text-red-700">{addressError}</p>}
+                        {newAddressOpen && (
+                          <div className="mt-4 grid gap-3 rounded-lg bg-[#FAFAF8] p-4 sm:grid-cols-2">
+                            <label className="text-sm font-medium">Location name<input value={newAddressLabel} onChange={(event) => setNewAddressLabel(event.target.value)} className="mt-2 h-11 w-full rounded-lg border border-slate-300 bg-white px-3" placeholder="Home, Office" /></label>
+                            <label className="text-sm font-medium">Sub-city<input required value={newAddressSubCity} onChange={(event) => setNewAddressSubCity(event.target.value)} className="mt-2 h-11 w-full rounded-lg border border-slate-300 bg-white px-3" placeholder="For example, Bole" /></label>
+                            <label className="text-sm font-medium sm:col-span-2">Street or building <span className="font-normal text-slate-500">(optional)</span><input value={newAddressStreet} onChange={(event) => setNewAddressStreet(event.target.value)} className="mt-2 h-11 w-full rounded-lg border border-slate-300 bg-white px-3" /></label>
+                            <button type="button" disabled={savingAddress || !newAddressSubCity.trim()} onClick={() => void saveBookingAddress()} className="min-h-10 justify-self-start rounded-lg bg-[#102A43] px-4 text-sm font-semibold text-white disabled:opacity-60">{savingAddress ? 'Saving…' : 'Save and use location'}</button>
+                          </div>
+                        )}
+                      </section>
+                    )}
+                    <WhenWhereStep
+                      visitAt={visitAt}
+                      onVisitAt={setVisitAt}
+                      address={place}
+                      onAddress={(patch) => {
+                        setSelectedAddressId('');
+                        setPlace((current) => ({ ...current, ...patch }));
+                      }}
+                      onLandmarkBlur={() => blur('landmark')}
+                      onAreaBlur={() => blur('area')}
+                      areaLabel={areaLabel}
+                      errors={errorTexts(['visit', 'area', 'landmark'])}
+                    />
+                  </div>
                 )}
                 {step === 3 && (
                   <ProfessionalStep
