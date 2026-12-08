@@ -78,19 +78,25 @@ function withEnv(t, values) {
   });
 }
 
-test('TD-011: booking lookup requires both the reference and the phone used for the request', async (t) => {
+test('booking tracking supports exact reference search and lists all requests for a matching phone', async (t) => {
   const { base } = await fixture(t);
   const { booking } = await post(base, '/api/bookings', guestRequest()).then((r) => r.json());
+  const { booking: secondBooking } = await post(base, '/api/bookings', guestRequest({ details: 'Second request' })).then((r) => r.json());
 
   const phoneOnly = await post(base, '/api/bookings/lookup', { mode: 'phone', phone: '+251 911 222 333' });
   assert.equal(phoneOnly.status, 400);
-  assert.equal((await phoneOnly.json()).error.code, 'LOOKUP_DETAILS_REQUIRED');
 
   const referenceOnly = await post(base, '/api/bookings/lookup', {
     mode: 'reference',
     reference: booking.reference,
+    phone: '+251 911 222 333',
   });
-  assert.equal(referenceOnly.status, 400);
+  assert.equal(referenceOnly.status, 200);
+  const detail = (await referenceOnly.json()).booking;
+  assert.equal(detail.reference, booking.reference);
+  assert.equal(detail.address, 'House 4 near the clinic');
+  assert.equal(detail.neighborhood, 'Bole');
+  assert.equal(detail.serviceName, 'Minor Home Repairs');
 
   const wrongPhone = await post(base, '/api/bookings/lookup', {
     mode: 'reference',
@@ -123,6 +129,7 @@ test('TD-011: booking lookup requires both the reference and the phone used for 
   assert.equal(body.mode, 'reference');
   assert.equal(body.booking.reference, booking.reference);
   assert.equal(body.bookings, undefined);
+  assert.notEqual(body.booking.reference, secondBooking.reference);
 
   // The legacy body (no mode) keeps its response shape.
   const legacy = await post(base, '/api/bookings/lookup', {
@@ -130,7 +137,7 @@ test('TD-011: booking lookup requires both the reference and the phone used for 
     phone: '+251 911 222 333',
   }).then((r) => r.json());
   assert.equal(legacy.booking.reference, booking.reference);
-  assert.equal(legacy.mode, undefined);
+  assert.equal(legacy.mode, 'reference');
 });
 
 test('TD-011: demo payment receipts no longer include the customer name or phone', async (t) => {

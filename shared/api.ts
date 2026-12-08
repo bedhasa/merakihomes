@@ -5,6 +5,19 @@ import type { PublicTrust, WorkerLanguage } from './workers/trust';
 
 export type { PublicTrust, TrustBadges, WorkerLanguage } from './workers/trust';
 
+export type FaqRecord = {
+  id: string;
+  question: string;
+  answer: string;
+  questionAm: string;
+  answerAm: string;
+  isActive: boolean;
+  displayOrder: number;
+  createdAt?: string;
+  updatedAt?: string;
+};
+export type FaqInput = Omit<FaqRecord, 'createdAt' | 'updatedAt'>;
+
 let apiLocale: UiLocale = defaultLocale;
 
 /** Prefer explicit locale for API Accept-Language (web sets this from next-intl). */
@@ -18,6 +31,22 @@ export function getApiLocale(): UiLocale {
     if (isUiLocale(lang)) return lang;
   }
   return apiLocale;
+}
+
+export async function getPublicFaqs(): Promise<FaqRecord[]> {
+  return (await request<{ faqs: FaqRecord[] }>('/api/faqs', { cache: 'no-store' })).faqs;
+}
+export async function getManagementFaqs(): Promise<FaqRecord[]> {
+  return (await request<{ faqs: FaqRecord[] }>('/api/management/faqs')).faqs;
+}
+export async function createManagementFaq(faq: FaqInput): Promise<FaqRecord> {
+  return (await request<{ faq: FaqRecord }>('/api/management/faqs', { method: 'POST', body: JSON.stringify(faq) })).faq;
+}
+export async function updateManagementFaq(faq: FaqInput): Promise<FaqRecord> {
+  return (await request<{ faq: FaqRecord }>(`/api/management/faqs/${encodeURIComponent(faq.id)}`, { method: 'PATCH', body: JSON.stringify(faq) })).faq;
+}
+export async function deleteManagementFaq(id: string): Promise<void> {
+  await request(`/api/management/faqs/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 export class ApiError extends Error {
@@ -130,6 +159,9 @@ export async function getServiceDetails(
       basePrice: number;
       currency: 'ETB' | 'USD';
       durationMinutes: number;
+      image?: string;
+      features?: string[];
+      display_order?: number;
     }>;
     questions?: ServiceQuestion[];
   }>(`/api/services/${encodeURIComponent(serviceId)}`);
@@ -217,6 +249,7 @@ export type BookingRequestPayload = {
   email?: string;
   neighborhood: string;
   address: string;
+  addressId?: string;
   nearbyLandmark?: string;
   latitude?: number | null;
   longitude?: number | null;
@@ -579,21 +612,19 @@ export type PublicBookingStatus = {
   paymentStatus?: string;
   amountPaid?: number;
   remainingBalance?: number;
+  packageName?: string | null;
+  address?: string;
+  neighborhood?: string | null;
+  nearbyLandmark?: string | null;
+  totalAmount?: number;
+  currency?: string;
   workers?: BookingWorker[];
 };
 export type PublicBookingLookup = { mode: 'reference'; booking: PublicBookingStatus };
-/** Guest lookup needs both the booking reference and the phone number used for the request. */
-export async function lookupBooking(input: {
-  reference: string;
-  phone: string;
-}): Promise<PublicBookingLookup> {
+export async function lookupBooking(input: { mode?: 'reference'; reference: string; phone: string }): Promise<PublicBookingLookup> {
   return request('/api/bookings/lookup', {
     method: 'POST',
-    body: JSON.stringify({
-      mode: 'reference',
-      reference: input.reference.trim().toUpperCase(),
-      phone: input.phone.trim(),
-    }),
+    body: JSON.stringify({ mode: 'reference', reference: input.reference.trim().toUpperCase(), phone: input.phone.trim() }),
   });
 }
 /** Public, non-secret feature switches served by the API. */
@@ -1004,6 +1035,43 @@ export async function registerCustomer(input: {
     })
   ).customer;
 }
+export type CustomerAddress = {
+  id: string;
+  label: string;
+  city: string;
+  subCity: string;
+  area: string;
+  streetBuilding: string;
+  landmark: string;
+  directions: string;
+  latitude: number | null;
+  longitude: number | null;
+  isDefault: boolean;
+  createdAt: string;
+};
+
+export async function getCustomerAddresses(): Promise<CustomerAddress[]> {
+  return (await request<{ addresses: CustomerAddress[] }>('/api/customers/me/addresses')).addresses;
+}
+
+export type CustomerAddressInput = Omit<CustomerAddress, 'id' | 'createdAt' | 'isDefault'> & { isDefault?: boolean };
+export async function createCustomerAddress(input: CustomerAddressInput): Promise<CustomerAddress> {
+  return (await request<{ address: CustomerAddress }>('/api/customers/me/addresses', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })).address;
+}
+
+export async function updateCustomerAddress(id: string, input: CustomerAddressInput): Promise<CustomerAddress> {
+  return (await request<{ address: CustomerAddress }>(`/api/customers/me/addresses/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  })).address;
+}
+
+export async function deleteCustomerAddress(id: string): Promise<void> {
+  await request(`/api/customers/me/addresses/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
 export async function getCustomerAccount(): Promise<CustomerAccount> {
   return (await request<{ customer: CustomerAccount }>('/api/customers/me')).customer;
 }
@@ -1044,6 +1112,28 @@ export type CustomerBooking = {
   items: CustomerBookingItem[];
   workers?: BookingWorker[];
 };
+export type CustomerBookingDetail = {
+  booking: { id: string; reference: string; serviceName: string; status: string; requestedStart: string; createdAt: string; address: string; neighborhood: string; nearbyLandmark: string; startingEstimate: number | string | null; agreedAmount: number | string | null; currency: string };
+  items: CustomerBookingItem[];
+  history: Array<{ oldStatus: string | null; newStatus: string; reason: string; createdAt: string }>;
+  payment: { amountPaid: number; balance: number; status: string };
+  receiptAvailable: boolean;
+};
+export async function getCustomerBookingDetail(reference: string): Promise<CustomerBookingDetail> {
+  return request(`/api/customers/me/bookings/${encodeURIComponent(reference)}`, { cache: 'no-store' });
+}
+export type CustomerReceipt = {
+  company: { name: string; website: string };
+  receiptNumber: string; bookingReference: string; customerName: string; serviceName: string; packageName: string | null;
+  items: Array<{ serviceName: string; packageName: string | null; amount: number | null; currency: string }>;
+  address: string; neighborhood: string; nearbyLandmark: string; requestedStart: string; currency: string;
+  payments: Array<{ paymentMethod: string; transactionReference: string | null; amount: number; currency: string; paidAt: string | null }>;
+  totalAmount: number; amountReceived: number; outstandingBalance: number;
+};
+export async function getCustomerReceipt(reference: string): Promise<CustomerReceipt> {
+  return (await request<{ receipt: CustomerReceipt }>(`/api/customers/me/bookings/${encodeURIComponent(reference)}/receipt`, { cache: 'no-store' })).receipt;
+}
+export function getCustomerReceiptPdfUrl(reference: string): string { return `/api/customers/me/bookings/${encodeURIComponent(reference)}/receipt.pdf`; }
 export async function getCustomerBookings(): Promise<CustomerBooking[]> {
   return (
     await request<{
@@ -1277,6 +1367,9 @@ export type ManagementServicePackage = {
   currency: 'ETB' | 'USD';
   estimated_duration_minutes: number;
   is_active: boolean;
+  image?: string;
+  features?: string[];
+  display_order?: number;
 };
 export type HomePromotion = {
   id: string;
@@ -1302,6 +1395,71 @@ export async function getHomePromotions(): Promise<
 }
 export async function getManagementHomePromotions(): Promise<HomePromotion[]> {
   return (await request<{ promotions: HomePromotion[] }>('/api/management/home-promotions')).promotions;
+}
+
+export type CareerApplicationField = {
+  id: string;
+  label: string;
+  type: 'text' | 'textarea' | 'email' | 'number' | 'select';
+  required: boolean;
+  options: string[];
+};
+export type CareerJob = {
+  id: string;
+  slug: string;
+  title: string;
+  department: string;
+  employmentType: 'Full-time' | 'Part-time' | 'Contract' | 'Temporary';
+  city: string;
+  subCity: string;
+  description: string;
+  requirements: string;
+  applicationFields: CareerApplicationField[];
+  status: 'draft' | 'open' | 'closed';
+  createdAt: string;
+  updatedAt: string;
+  publishedAt: string | null;
+  applicationCount?: number;
+};
+export type CareerApplication = {
+  id: string;
+  jobId: string;
+  fullName: string;
+  phone: string;
+  subCity: string;
+  answers: Record<string, string>;
+  status: 'new' | 'reviewing' | 'shortlisted' | 'rejected' | 'hired';
+  submittedAt: string;
+  updatedAt: string;
+};
+export type CareerJobInput = Omit<CareerJob, 'id' | 'slug' | 'createdAt' | 'updatedAt' | 'publishedAt' | 'applicationCount'>;
+export async function getPublicCareerJobs(): Promise<CareerJob[]> {
+  return (await request<{ jobs: CareerJob[] }>('/api/career-jobs', { cache: 'no-store' })).jobs;
+}
+export async function getPublicCareerJob(slug: string): Promise<CareerJob> {
+  return (await request<{ job: CareerJob }>(`/api/career-jobs/${encodeURIComponent(slug)}`, { cache: 'no-store' })).job;
+}
+export async function submitCareerApplication(slug: string, input: {
+  fullName: string; phone: string; subCity: string; answers: Record<string, string>;
+}): Promise<{ id: string; submittedAt: string; message: string }> {
+  return (await request<{ application: { id: string; submittedAt: string; message: string } }>(`/api/career-jobs/${encodeURIComponent(slug)}/applications`, {
+    method: 'POST', body: JSON.stringify(input),
+  })).application;
+}
+export async function getManagementCareerJobs(): Promise<CareerJob[]> {
+  return (await request<{ jobs: CareerJob[] }>('/api/management/career-jobs')).jobs;
+}
+export async function createManagementCareerJob(input: CareerJobInput): Promise<CareerJob> {
+  return (await request<{ job: CareerJob }>('/api/management/career-jobs', { method: 'POST', body: JSON.stringify(input) })).job;
+}
+export async function saveManagementCareerJob(id: string, input: CareerJobInput): Promise<CareerJob> {
+  return (await request<{ job: CareerJob }>(`/api/management/career-jobs/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(input) })).job;
+}
+export async function getManagementCareerApplications(jobId: string): Promise<CareerApplication[]> {
+  return (await request<{ applications: CareerApplication[] }>(`/api/management/career-jobs/${encodeURIComponent(jobId)}/applications`)).applications;
+}
+export async function updateManagementCareerApplication(id: string, status: CareerApplication['status']): Promise<void> {
+  await request(`/api/management/career-applications/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ status }) });
 }
 function promotionImageUrl(url: string): string {
   const value = String(url || '').trim();
@@ -1497,6 +1655,7 @@ export async function createManagementServicePackage(
       currency: pkg.currency,
       durationMinutes: pkg.estimated_duration_minutes,
       active: pkg.is_active,
+      image: pkg.image || '', features: pkg.features || [], displayOrder: pkg.display_order || 0,
     }),
   });
 }
@@ -1515,6 +1674,7 @@ export async function saveManagementServicePackage(
         currency: pkg.currency,
         durationMinutes: pkg.estimated_duration_minutes,
         active: pkg.is_active,
+        image: pkg.image || '', features: pkg.features || [], displayOrder: pkg.display_order || 0,
       }),
     },
   );

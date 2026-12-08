@@ -14,24 +14,38 @@ async function count(db, table) {
   return Number((await db.query(`SELECT count(*) AS n FROM ${table}`)).rows[0].n);
 }
 
-test('full migration leaves an empty catalogue and keeps accounts', async (t) => {
+test('full migration leaves no services but creates canonical category reference rows', async (t) => {
   const db = new PGlite();
   t.after(() => db.close());
   await migrate(poolFor(db), { skipBtreeGist: true });
   assert.equal(await count(db, 'services'), 0);
-  assert.equal(await count(db, 'service_categories'), 0);
+  assert.equal(await count(db, 'service_categories'), 5); // four categories and the inactive repair fallback
   assert.equal(await count(db, 'bookings'), 0);
   assert.ok((await count(db, 'staff_roles')) > 0);
 });
 
-test('skipping 023 keeps the legacy services under the legacy category', async (t) => {
+test('category migration maps fallback services to canonical categories', async (t) => {
   const db = new PGlite();
   t.after(() => db.close());
   await migrate(poolFor(db), { skipBtreeGist: true, skipMigrations: ['023'] });
   const service = await db.query("SELECT category_id FROM services WHERE id='premium_home_cleaning'");
-  assert.equal(service.rows[0].category_id, 'legacy');
+  assert.equal(service.rows[0].category_id, 'cleaning');
   const recorded = await db.query("SELECT 1 FROM schema_migrations WHERE version='023'");
   assert.equal(recorded.rowCount, 0);
+});
+
+test('category migration preserves customized category fields and service mappings', async (t) => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  const pool = poolFor(db);
+  await migrate(pool, { skipBtreeGist: true, skipMigrations: ['023','026','027','028','029','030','031'] });
+  await db.query("INSERT INTO service_categories(id,name,description,image,display_order,is_active) VALUES('cleaning','Custom Cleaning','Custom description','custom-image',9,FALSE)");
+  await db.query("UPDATE services SET category_id='cleaning' WHERE id='premium_home_cleaning'");
+  await migrate(pool, { skipBtreeGist: true, skipMigrations: ['023'] });
+  const category = (await db.query("SELECT name,description,image,display_order,is_active FROM service_categories WHERE id='cleaning'")).rows[0];
+  assert.deepEqual(category, { name:'Custom Cleaning',description:'Custom description',image:'custom-image',display_order:9,is_active:false });
+  const service = (await db.query("SELECT category_id FROM services WHERE id='premium_home_cleaning'")).rows[0];
+  assert.equal(service.category_id, 'cleaning');
 });
 
 test('a service without a category is rejected', async (t) => {
@@ -70,7 +84,7 @@ test('migration 023 removes services and bookings but keeps customers, workers a
   const db = new PGlite();
   t.after(() => db.close());
   const pool = poolFor(db);
-  await migrate(pool, { skipBtreeGist: true, skipMigrations: ['023'] });
+  await migrate(pool, { skipBtreeGist: true, skipMigrations: ['023','024','025','026','027','028','029','030','031'] });
   await db.query(
     "INSERT INTO customers(id,full_name) VALUES('00000000-0000-0000-0000-0000000000c1','Test Customer')",
   );
@@ -107,7 +121,7 @@ test('migration 023 removes services and bookings but keeps customers, workers a
   assert.equal(await count(db, 'notification_deliveries'), 1);
   assert.ok((await count(db, 'services')) > 0);
 
-  await migrate(pool, { skipBtreeGist: true });
+  await migrate(pool, { skipBtreeGist: true, skipMigrations: ['024','025','026','027','028','029','030','031'] });
 
   assert.equal(await count(db, 'bookings'), 0);
   assert.equal(await count(db, 'services'), 0);
@@ -123,4 +137,24 @@ test('migration 023 removes services and bookings but keeps customers, workers a
   assert.ok((await count(db, 'staff_roles')) > 0);
   const recorded = await db.query("SELECT 1 FROM schema_migrations WHERE version='023'");
   assert.equal(recorded.rowCount, 1);
+});
+
+test('the migration runner refuses a ledger gap instead of filling it out of order', async (t) => {
+  const db=new PGlite();t.after(()=>db.close());const pool=poolFor(db);
+  await migrate(pool,{skipBtreeGist:true,skipMigrations:['023']});
+  await assert.rejects(migrate(pool,{skipBtreeGist:true}),/ledger does not match a valid ordered prefix/);
+  assert.equal((await db.query("SELECT 1 FROM schema_migrations WHERE version='023'")).rowCount,0);
+});
+
+test('a failed migration rolls back its schema and does not record its version', async (t) => {
+  const db=new PGlite();t.after(()=>db.close());const pool=poolFor(db);
+  await migrate(pool,{skipBtreeGist:true,skipMigrations:['025','026','027','028','029','030','031']});
+  const categoryCount=await count(db,'service_categories');
+  const hadCategoryColumn=(await db.query("SELECT 1 FROM information_schema.columns WHERE table_name='services' AND column_name='category_id'")).rowCount>0;
+  await db.query('DROP TABLE service_packages CASCADE');
+  await assert.rejects(migrate(pool,{skipBtreeGist:true}),/relation "service_packages" does not exist/);
+  assert.equal((await db.query("SELECT 1 FROM schema_migrations WHERE version='025'")).rowCount,0);
+  assert.equal(await count(db,'service_categories'),categoryCount);
+  const columns=await db.query("SELECT 1 FROM information_schema.columns WHERE table_name='services' AND column_name='category_id'");
+  assert.equal(columns.rowCount>0,hadCategoryColumn);
 });

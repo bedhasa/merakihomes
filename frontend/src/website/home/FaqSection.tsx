@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ChevronDown, HelpCircle, ArrowRight } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { FaqRecord, getPublicFaqs } from '@shared/api';
 
 interface FaqSectionProps {
   onContactClick: () => void;
@@ -9,26 +10,25 @@ interface FaqSectionProps {
 
 export const FaqSection: React.FC<FaqSectionProps> = ({ onContactClick }) => {
   const t = useTranslations('faqHome');
+  const locale = useLocale();
   const [openIndex, setOpenIndex] = useState<number | null>(0);
+  const [faqItems, setFaqItems] = useState<FaqRecord[]>([]);
   const reduceMotion = useReducedMotion();
 
-  const faqItems = [
-    { qKey: 'q1', aKey: 'a1' },
-    { qKey: 'q2', aKey: 'a2' },
-    { qKey: 'q3', aKey: 'a3' },
-    { qKey: 'q4', aKey: 'a4' },
-    { qKey: 'q5', aKey: 'a5' },
-    { qKey: 'q6', aKey: 'a6' },
-  ] as const;
+  useEffect(() => {
+    let live = true;
+    getPublicFaqs().then((rows) => { if (live) setFaqItems(rows); }).catch(() => { if (live) setFaqItems([]); });
+    return () => { live = false; };
+  }, []);
 
   const toggleItem = (index: number) => {
     setOpenIndex(openIndex === index ? null : index);
   };
 
   return (
-    <section className="py-20 lg:py-28 bg-[#F8FAFC] dark:bg-[#0b1724] transition-colors duration-300">
+    <section className="py-14 sm:py-16 lg:py-28 bg-[#F8FAFC] dark:bg-[#0b1724] transition-colors duration-300">
       <div className="mx-auto max-w-4xl px-5 lg:px-8">
-        <div className="text-center mb-16">
+        <div className="text-center mb-10 sm:mb-16">
           <div className="inline-flex items-center gap-2 rounded-full bg-[#102A43]/5 dark:bg-white/10 px-3.5 py-1 text-xs font-bold uppercase tracking-[.2em] text-[#102A43] dark:text-white">
             <HelpCircle size={14} className="text-[#D4A853]" />
             <span>{t('eyebrow')}</span>
@@ -44,7 +44,7 @@ export const FaqSection: React.FC<FaqSectionProps> = ({ onContactClick }) => {
             const isOpen = openIndex === index;
             return (
               <motion.div
-                key={item.qKey}
+                key={item.id}
                 initial={reduceMotion ? false : { opacity: 0, y: 14 }}
                 whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
                 viewport={{ once: true }}
@@ -59,10 +59,10 @@ export const FaqSection: React.FC<FaqSectionProps> = ({ onContactClick }) => {
                   type="button"
                   onClick={() => toggleItem(index)}
                   aria-expanded={isOpen}
-                  className="flex w-full items-center justify-between gap-4 p-6 text-left transition-colors"
+                  className="flex min-h-14 w-full items-center justify-between gap-3 p-4 text-left transition-colors sm:gap-4 sm:p-6"
                 >
                   <span className="text-base sm:text-lg font-bold text-[#102A43] dark:text-white">
-                    {t(item.qKey)}
+                    {(locale === 'am' && item.questionAm) || item.question}
                   </span>
                   <div
                     className={`grid h-8 w-8 shrink-0 place-items-center rounded-full transition-transform duration-300 ${
@@ -83,8 +83,8 @@ export const FaqSection: React.FC<FaqSectionProps> = ({ onContactClick }) => {
                       exit={reduceMotion ? undefined : { height: 0, opacity: 0 }}
                       transition={{ duration: reduceMotion ? 0 : 0.28, ease: 'easeInOut' }}
                     >
-                      <div className="px-6 pb-6 pt-1 text-sm sm:text-base leading-relaxed text-slate-600 dark:text-slate-300 border-t border-slate-100 dark:border-slate-700/60">
-                        {t(item.aKey)}
+                      <div className="px-4 pb-5 pt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-300 border-t border-slate-100 dark:border-slate-700/60 sm:px-6 sm:pb-6 sm:text-base">
+                        {(locale === 'am' && item.answerAm) || item.answer}
                       </div>
                     </motion.div>
                   )}

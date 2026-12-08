@@ -26,6 +26,7 @@ import { Footer } from './home/Footer';
 import AboutPage from './AboutPage';
 import { useFormatters } from '../i18n/useFormatters';
 import { PrimaryButton } from '../components/PrimaryButton';
+import { CareersPage } from './CareersPage';
 
 interface MarketingViewProps {
   services: CatalogueService[];
@@ -384,14 +385,16 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
                         renderDemoPackageCard(service, true)
                       ) : (
                         <>
-                          <div className="mt-4 space-y-3">
+                          <div className="mt-4 flex flex-col gap-3">
                             {detailPackages.map((pack) => (
                               <button
                                 key={pack.id}
+                                style={{ order: pack.displayOrder ?? 0 }}
                                 onClick={() => setSelectedPackageId(pack.id)}
                                 aria-pressed={selectedPackageId === pack.id}
                                 className={`w-full rounded-md border bg-white p-4 text-left ${selectedPackageId === pack.id ? 'border-[#D4A853] ring-1 ring-[#D4A853]' : 'border-slate-200 hover:border-[#102A43]'}`}
                               >
+                                {pack.image ? <img src={pack.image} alt="" loading="lazy" className="mb-3 h-32 w-full rounded-md object-cover" /> : null}
                                 <span className="flex items-start justify-between gap-3">
                                   <strong className="text-sm text-[#102A43]">{pack.name}</strong>
                                   <span className="text-sm font-semibold text-[#102A43]">
@@ -476,6 +479,8 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
         )}
 
         {page === 'about' && <AboutPage />}
+
+        {page === 'careers' && <CareersPage />}
 
         {page === 'team' && (
           <section className="mx-auto max-w-7xl px-5 py-14 lg:px-8">

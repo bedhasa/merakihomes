@@ -20,6 +20,7 @@ import {
   ChevronDown,
   TrendingUp,
   Layers,
+  CircleHelp,
 } from 'lucide-react';
 import { WorkersWorkspace } from './WorkersWorkspace';
 import { WorkerPage } from './workers/WorkerPage';
@@ -29,6 +30,8 @@ import { CategoriesWorkspace } from './CategoriesWorkspace';
 import { ServicesWorkspace } from './ServicesWorkspace';
 import { ServiceEditorPage } from './ServiceEditorPage';
 import { confirmLeave, Toaster } from './catalogue/kit';
+import { CareersWorkspace } from './CareersWorkspace';
+import { FaqsWorkspace } from './FaqsWorkspace';
 import { BookingDetailModal } from './BookingDetailModal';
 import {
   ApiError,
@@ -85,7 +88,9 @@ const nav = [
   ['/customers', 'Customers', Users],
   ['/categories', 'Categories', Layers],
   ['/services', 'Services', Wrench],
+  ['/careers', 'Careers', BriefcaseBusiness],
   ['/promotions', 'Mobile carousel', Megaphone],
+  ['/faqs', 'FAQs', CircleHelp],
   ['/contact-submissions', 'Contact inbox', MessageSquareText],
   ['/admins', 'Staff access', ShieldCheck],
   ['/activity', 'Activity log', History],
@@ -266,8 +271,12 @@ export const ManagementApp: React.FC = () => {
               serviceId={decodeURIComponent(path.slice('/services/'.length))}
               navigate={navigate}
             />
+          ) : path === '/careers' ? (
+            <CareersWorkspace />
           ) : path === '/promotions' ? (
             <PromotionsWorkspace />
+          ) : path === '/faqs' ? (
+            <FaqsWorkspace />
           ) : path === '/contact-submissions' ? (
             <ContactsPage />
           ) : path === '/workers' ? (
