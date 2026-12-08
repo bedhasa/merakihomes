@@ -147,40 +147,63 @@ function splitSqlStatements(sql) {
 }
 
 export async function migrate(pool, { skipBtreeGist = false, skipMigrations = [] } = {}) {
-  await pool.query(
-    'CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())',
-  );
   const files = readdirSync(resolve(here, 'migrations'))
     .filter((f) => /^\d+_[\w-]+\.sql$/.test(f))
-    .sort();
-  for (const filename of files) {
-    const version = filename.split('_')[0];
-    if (skipMigrations.includes(version)) continue;
-    if ((await pool.query('SELECT 1 FROM schema_migrations WHERE version=$1', [version])).rowCount) continue;
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
-      const sql = readFileSync(resolve(here, 'migrations', filename), 'utf8');
-      for (const statement of splitSqlStatements(sql)) {
-        const normalized = statement.replace(/^\s*(?:(?:--[^\n]*\n)|(?:\/\*[\s\S]*?\*\/))*\s*/, '').trim();
-        if (
-          skipBtreeGist &&
-          (/^CREATE EXTENSION IF NOT EXISTS btree_gist$/i.test(normalized) ||
-            /^ALTER TABLE worker_reservations ADD CONSTRAINT worker_reservations_no_overlap/i.test(
-              normalized,
-            ))
-        )
-          continue;
-        await client.query(statement);
-      }
-      await client.query('INSERT INTO schema_migrations(version) VALUES($1)', [version]);
-      await client.query('COMMIT');
-    } catch (e) {
-      await client.query('ROLLBACK');
-      throw e;
-    } finally {
-      client.release();
+    .sort((a, b) => Number(a.split('_')[0]) - Number(b.split('_')[0]));
+  const versions = files.map((file) => file.split('_')[0]);
+  const expectedFileVersions = versions.map((_, index) => String(index + 1).padStart(3, '0'));
+  if (JSON.stringify(versions) !== JSON.stringify(expectedFileVersions)) {
+    throw new Error('Migration files contain a duplicate or numeric gap; refusing to run migrations.');
+  }
+  const client = await pool.connect();
+  let locked = false;
+  try {
+    await client.query("SELECT pg_advisory_lock(hashtextextended('meraki-schema-migration',0))");
+    locked = true;
+    const ledgerExists = (await client.query("SELECT to_regclass('public.schema_migrations') IS NOT NULL AS present")).rows[0].present;
+    if (!ledgerExists) {
+      const existing = Number((await client.query("SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'")).rows[0].n);
+      if (existing) throw new Error('Migration ledger is missing but public tables already exist; refusing to infer migration history.');
+      await client.query('CREATE TABLE schema_migrations (version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())');
     }
+    const appliedRows = (await client.query('SELECT version FROM schema_migrations ORDER BY version')).rows;
+    const applied = appliedRows.map((row) => row.version);
+    const lastAppliedIndex = applied.length ? versions.indexOf(applied.at(-1)) : -1;
+    const expectedApplied = versions.slice(0, lastAppliedIndex + 1).filter((version) => !skipMigrations.includes(version));
+    const invalid = applied.some((version, index) => !versions.includes(version) || (index > 0 && versions.indexOf(version) <= versions.indexOf(applied[index - 1])));
+    if (invalid || JSON.stringify(applied) !== JSON.stringify(expectedApplied)) {
+      throw new Error(`Migration ledger does not match a valid ordered prefix of migration files (found: ${applied.join(',') || 'empty'}).`);
+    }
+    const appliedSet = new Set(applied);
+    for (const filename of files) {
+      const version = filename.split('_')[0];
+      if (skipMigrations.includes(version) || appliedSet.has(version)) continue;
+      await client.query('BEGIN');
+      try {
+        const sql = readFileSync(resolve(here, 'migrations', filename), 'utf8');
+        for (const statement of splitSqlStatements(sql)) {
+          const normalized = statement.replace(/^\s*(?:(?:--[^\n]*\n)|(?:\/\*[\s\S]*?\*\/))*\s*/, '').trim();
+          if (
+            skipBtreeGist &&
+            (/^CREATE EXTENSION IF NOT EXISTS btree_gist$/i.test(normalized) ||
+              /^ALTER TABLE worker_reservations ADD CONSTRAINT worker_reservations_no_overlap/i.test(
+                normalized,
+              ))
+          )
+            continue;
+          await client.query(statement);
+        }
+        await client.query('INSERT INTO schema_migrations(version) VALUES($1)', [version]);
+        await client.query('COMMIT');
+        appliedSet.add(version);
+      } catch (e) {
+        await client.query('ROLLBACK');
+        throw e;
+      }
+    }
+  } finally {
+    if (locked) await client.query("SELECT pg_advisory_unlock(hashtextextended('meraki-schema-migration',0))").catch(() => {});
+    client.release();
   }
 }
 
@@ -641,6 +664,10 @@ export function createApp({
   const app = express();
   const uploadDir = resolve(process.env.UPLOAD_DIR || resolve(here, 'uploads'));
   const privateDir = resolve(process.env.PRIVATE_UPLOAD_DIR || resolve(here, 'private-uploads'));
+  if (process.env.NODE_ENV === 'production' && uploadDir !== '/data/uploads')
+    throw new Error('In production, set UPLOAD_DIR=/data/uploads on the mounted Railway volume.');
+  if (process.env.NODE_ENV === 'production' && privateDir !== '/data/private-uploads')
+    throw new Error('In production, set PRIVATE_UPLOAD_DIR=/data/private-uploads on the mounted Railway volume.');
   const privateRelative = relative(uploadDir, privateDir);
   if (privateRelative === '' || (!privateRelative.startsWith('..') && !isAbsolute(privateRelative)))
     throw new Error('PRIVATE_UPLOAD_DIR must not be the public UPLOAD_DIR or sit inside it');
@@ -892,6 +919,134 @@ export function createApp({
       headers: forwarding,
     });
   });
+  const careerJobSelect = `id,slug,title,department,employment_type AS "employmentType",city,sub_city AS "subCity",description,requirements,application_fields AS "applicationFields",status,created_at AS "createdAt",updated_at AS "updatedAt",published_at AS "publishedAt"`;
+  const validateCareerFields = (fields) => {
+    if (!Array.isArray(fields) || fields.length > 20) return 'Add no more than 20 application fields.';
+    const seen = new Set();
+    for (const field of fields) {
+      if (!field || typeof field !== 'object' || Array.isArray(field)) return 'Each application field needs a label and type.';
+      if (typeof field.id !== 'string' || !/^[a-z][a-z0-9_]{1,39}$/.test(field.id) || ['full_name','phone','sub_city'].includes(field.id) || seen.has(field.id)) return 'Field IDs must be unique and use lowercase letters, numbers, and underscores.';
+      if (typeof field.label !== 'string' || field.label.trim().length < 2 || field.label.length > 100) return 'Keep application field labels between 2 and 100 characters.';
+      if (!['text','textarea','email','number','select'].includes(field.type) || typeof field.required !== 'boolean') return 'Choose a supported field type and required setting.';
+      if (field.type === 'select' && (!Array.isArray(field.options) || field.options.length < 2 || field.options.length > 30 || field.options.some((value) => typeof value !== 'string' || !value.trim() || value.length > 100))) return 'Select fields need 2 to 30 valid options.';
+      seen.add(field.id);
+    }
+    return null;
+  };
+  const validateCareerJob = (body) => {
+    if (!body || typeof body !== 'object') return 'Enter the job details.';
+    if (typeof body.title !== 'string' || body.title.trim().length < 3 || body.title.length > 140) return 'Enter a job title between 3 and 140 characters.';
+    if (typeof body.department !== 'string' || body.department.length > 100) return 'Keep the department to 100 characters or fewer.';
+    if (!['Full-time','Part-time','Contract','Temporary'].includes(body.employmentType)) return 'Choose a supported employment type.';
+    if (body.city !== undefined && (typeof body.city !== 'string' || body.city.trim().length < 2 || body.city.length > 100)) return 'Enter a valid city.';
+    if (typeof body.subCity !== 'string' || body.subCity.length > 80) return 'Check the location sub-city.';
+    if (typeof body.description !== 'string' || body.description.trim().length < 20 || body.description.length > 10000) return 'Enter a job description between 20 and 10,000 characters.';
+    if (typeof body.requirements !== 'string' || body.requirements.length > 5000) return 'Keep requirements to 5,000 characters or fewer.';
+    if (!['draft','open','closed'].includes(body.status)) return 'Choose draft, open, or closed status.';
+    return validateCareerFields(body.applicationFields);
+  };
+  const careerSlug = (title) => `${title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,70) || 'career'}-${randomUUID().slice(0,8)}`;
+
+  app.get('/api/career-jobs', asyncRoute(async (_req,res) => {
+    const demoFilter = process.env.NODE_ENV === 'production' ? "AND slug NOT LIKE 'demo-%'" : '';
+    const { rows } = await pool.query(`SELECT ${careerJobSelect} FROM career_jobs WHERE status='open' ${demoFilter} ORDER BY published_at DESC,title`);
+    res.set('Cache-Control','public, max-age=60, stale-while-revalidate=300').json({ jobs: rows });
+  }));
+  app.get('/api/career-jobs/:slug', asyncRoute(async (req,res) => {
+    const demoFilter = process.env.NODE_ENV === 'production' ? "AND slug NOT LIKE 'demo-%'" : '';
+    const job = (await pool.query(`SELECT ${careerJobSelect} FROM career_jobs WHERE slug=$1 AND status='open' ${demoFilter}`,[req.params.slug])).rows[0];
+    if (!job) return apiError(res,404,'This job listing is not available.');
+    res.set('Cache-Control','public, max-age=60, stale-while-revalidate=300').json({ job });
+  }));
+  app.post('/api/career-jobs/:slug/applications', publicLimit, asyncRoute(async (req,res) => {
+    const demoFilter = process.env.NODE_ENV === 'production' ? "AND slug NOT LIKE 'demo-%'" : '';
+    const job = (await pool.query(`SELECT id,application_fields FROM career_jobs WHERE slug=$1 AND status='open' ${demoFilter}`,[req.params.slug])).rows[0];
+    if (!job) return apiError(res,404,'This job listing is not accepting applications.');
+    const body=req.body||{},fields={};
+    if(typeof body.fullName!=='string'||body.fullName.trim().length<2||body.fullName.trim().length>120)fields.fullName='Enter your full name.';
+    if(typeof body.phone!=='string'||!phonePattern.test(body.phone.trim())||body.phone.trim().replace(/\D/g,'').length<9)fields.phone='Enter an active phone number.';
+    if(typeof body.subCity!=='string'||body.subCity.trim().length<2||body.subCity.trim().length>80)fields.subCity='Choose your sub-city.';
+    const fieldError=validateCareerFields(job.application_fields);
+    if(fieldError)return apiError(res,500,'The application form for this listing needs to be corrected.');
+    const answers=body.answers&&typeof body.answers==='object'&&!Array.isArray(body.answers)?body.answers:{};
+    for(const field of job.application_fields){
+      const value=answers[field.id];
+      if(field.required&&(typeof value!=='string'||!value.trim()))fields[field.id]='This field is required.';
+      if(value!==undefined&&typeof value!=='string')fields[field.id]='Enter a valid response.';
+      if(typeof value==='string'&&value.length>4000)fields[field.id]='Keep your response to 4,000 characters or fewer.';
+      if(field.type==='email'&&typeof value==='string'&&value&&!emailPattern.test(value.trim()))fields[field.id]='Enter a valid email address.';
+      if(field.type==='number'&&typeof value==='string'&&value&&(!Number.isFinite(Number(value))||value.length>30))fields[field.id]='Enter a valid number.';
+      if(field.type==='select'&&typeof value==='string'&&value&&!field.options.includes(value))fields[field.id]='Choose one of the listed options.';
+    }
+    if(Object.keys(fields).length)return apiError(res,400,'Please check your application details.',fields,'CAREER_APPLICATION_INVALID');
+    const { rows }=await pool.query(`INSERT INTO career_applications(job_id,full_name,phone,sub_city,answers) VALUES($1,$2,$3,$4,$5::jsonb) RETURNING id,submitted_at AS "submittedAt"`,[job.id,body.fullName.trim(),body.phone.trim(),body.subCity.trim(),JSON.stringify(Object.fromEntries(job.application_fields.filter(f=>answers[f.id]!==undefined).map(f=>[f.id,String(answers[f.id]).trim()]))) ]);
+    res.status(201).json({application:{id:rows[0].id,submittedAt:rows[0].submittedAt,message:'Your application has been received.'}});
+  }));
+  app.get('/api/management/career-jobs',staffAuth('careers.manage'),asyncRoute(async(_req,res)=>{
+    const {rows}=await pool.query(`SELECT j.id,j.slug,j.title,j.department,j.employment_type AS "employmentType",j.city,j.sub_city AS "subCity",j.description,j.requirements,j.application_fields AS "applicationFields",j.status,j.created_at AS "createdAt",j.updated_at AS "updatedAt",j.published_at AS "publishedAt",count(a.id)::int AS "applicationCount" FROM career_jobs j LEFT JOIN career_applications a ON a.job_id=j.id GROUP BY j.id ORDER BY j.created_at DESC`);
+    res.json({jobs:rows});
+  }));
+  app.post('/api/management/career-jobs',staffAuth('careers.manage'),asyncRoute(async(req,res)=>{
+    const body=req.body||{},error=validateCareerJob(body);if(error)return apiError(res,400,error);
+    const slug=careerSlug(body.title),status=body.status;
+    const {rows}=await pool.query(`INSERT INTO career_jobs(slug,title,department,employment_type,city,sub_city,description,requirements,application_fields,status,created_by,published_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,CASE WHEN $10='open' THEN now() END) RETURNING ${careerJobSelect}`,[slug,body.title.trim(),body.department.trim(),body.employmentType,(body.city||'Addis Ababa').trim(),body.subCity.trim(),body.description.trim(),body.requirements.trim(),JSON.stringify(body.applicationFields),status,req.staff.id]);
+    await pool.query("INSERT INTO audit_logs(actor,action,entity_type,entity_id,reason) VALUES($1,'career_job.created','career_job',$2,$3)",[req.staff.email,rows[0].id,`Career listing ${rows[0].title} created as ${status}`]);
+    res.status(201).json({job:rows[0]});
+  }));
+  app.patch('/api/management/career-jobs/:id',staffAuth('careers.manage'),asyncRoute(async(req,res)=>{
+    const body=req.body||{},error=validateCareerJob(body);if(error)return apiError(res,400,error);
+    const {rows}=await pool.query(`UPDATE career_jobs SET title=$1,department=$2,employment_type=$3,sub_city=$4,description=$5,requirements=$6,application_fields=$7::jsonb,status=$8,published_at=CASE WHEN $8='open' THEN COALESCE(published_at,now()) ELSE published_at END,updated_at=now() WHERE id=$9 RETURNING ${careerJobSelect}`,[body.title.trim(),body.department.trim(),body.employmentType,body.subCity.trim(),body.description.trim(),body.requirements.trim(),JSON.stringify(body.applicationFields),body.status,req.params.id]);
+    if(!rows.length)return apiError(res,404,'Career listing not found.');
+    await pool.query("INSERT INTO audit_logs(actor,action,entity_type,entity_id,reason) VALUES($1,'career_job.updated','career_job',$2,$3)",[req.staff.email,rows[0].id,`Career listing ${rows[0].title} set to ${rows[0].status}`]);
+    res.json({job:rows[0]});
+  }));
+  app.get('/api/management/career-jobs/:id/applications',staffAuth('careers.manage'),asyncRoute(async(req,res)=>{
+    const {rows}=await pool.query(`SELECT id,job_id AS "jobId",full_name AS "fullName",phone,sub_city AS "subCity",answers,status,submitted_at AS "submittedAt",updated_at AS "updatedAt" FROM career_applications WHERE job_id=$1 ORDER BY submitted_at DESC`,[req.params.id]);
+    res.json({applications:rows});
+  }));
+  app.patch('/api/management/career-applications/:id',staffAuth('careers.manage'),asyncRoute(async(req,res)=>{
+    const {status}=req.body||{};if(!['new','reviewing','shortlisted','rejected','hired'].includes(status))return apiError(res,400,'Choose a valid applicant status.');
+    const {rows}=await pool.query(`UPDATE career_applications SET status=$1,updated_at=now() WHERE id=$2 RETURNING id,status`,[status,req.params.id]);
+    if(!rows.length)return apiError(res,404,'Application not found.');
+    await pool.query("INSERT INTO audit_logs(actor,action,entity_type,entity_id,reason) VALUES($1,'career_application.updated','career_application',$2,$3)",[req.staff.email,rows[0].id,`Application status set to ${status}`]);
+    res.json({application:rows[0]});
+  }));
+
+  const faqColumns = 'id,question,answer,question_am AS "questionAm",answer_am AS "answerAm",is_active AS "isActive",display_order AS "displayOrder",created_at AS "createdAt",updated_at AS "updatedAt"';
+  const validateFaq = (body) => {
+    if (typeof body.question !== 'string' || body.question.trim().length < 3 || body.question.length > 240) return 'Enter a question between 3 and 240 characters.';
+    if (typeof body.answer !== 'string' || body.answer.trim().length < 3 || body.answer.length > 4000) return 'Enter an answer between 3 and 4,000 characters.';
+    if (body.questionAm !== undefined && (typeof body.questionAm !== 'string' || body.questionAm.length > 240)) return 'Keep the Amharic question to 240 characters or fewer.';
+    if (body.answerAm !== undefined && (typeof body.answerAm !== 'string' || body.answerAm.length > 4000)) return 'Keep the Amharic answer to 4,000 characters or fewer.';
+    if (typeof body.isActive !== 'boolean' || !Number.isInteger(body.displayOrder) || body.displayOrder < 0) return 'Choose visibility and a whole-number display order.';
+    return null;
+  };
+  app.get('/api/faqs', asyncRoute(async (_req,res) => {
+    const {rows}=await pool.query(`SELECT ${faqColumns} FROM faqs WHERE is_active=TRUE ORDER BY display_order,id`);
+    res.set('Cache-Control','public, max-age=60, stale-while-revalidate=300').json({faqs:rows});
+  }));
+  app.get('/api/management/faqs', staffAuth('faqs.manage'), asyncRoute(async (_req,res) => {
+    const {rows}=await pool.query(`SELECT ${faqColumns} FROM faqs ORDER BY display_order,id`); res.json({faqs:rows});
+  }));
+  app.post('/api/management/faqs', staffAuth('faqs.manage'), asyncRoute(async (req,res) => {
+    const body=req.body||{},error=validateFaq(body); if(error)return apiError(res,400,error);
+    const id=String(body.id||`faq-${randomUUID()}`).slice(0,80);
+    const {rows}=await pool.query(`INSERT INTO faqs(id,question,answer,question_am,answer_am,is_active,display_order) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(id) DO NOTHING RETURNING ${faqColumns}`,[id,body.question.trim(),body.answer.trim(),String(body.questionAm||'').trim(),String(body.answerAm||'').trim(),body.isActive,body.displayOrder]);
+    if(!rows.length)return apiError(res,409,'An FAQ with this ID already exists.');
+    await pool.query("INSERT INTO audit_logs(actor,action,entity_type,entity_id,reason) VALUES($1,'faq.created','faq',$2,'FAQ created by staff')",[req.staff.email,id]);
+    res.status(201).json({faq:rows[0]});
+  }));
+  app.patch('/api/management/faqs/:id', staffAuth('faqs.manage'), asyncRoute(async (req,res) => {
+    const body=req.body||{},error=validateFaq(body); if(error)return apiError(res,400,error);
+    const {rows}=await pool.query(`UPDATE faqs SET question=$1,answer=$2,question_am=$3,answer_am=$4,is_active=$5,display_order=$6,updated_at=now() WHERE id=$7 RETURNING ${faqColumns}`,[body.question.trim(),body.answer.trim(),String(body.questionAm||'').trim(),String(body.answerAm||'').trim(),body.isActive,body.displayOrder,req.params.id]);
+    if(!rows.length)return apiError(res,404,'FAQ not found.');
+    await pool.query("INSERT INTO audit_logs(actor,action,entity_type,entity_id,reason) VALUES($1,'faq.updated','faq',$2,'FAQ updated by staff')",[req.staff.email,req.params.id]); res.json({faq:rows[0]});
+  }));
+  app.delete('/api/management/faqs/:id', staffAuth('faqs.manage'), asyncRoute(async (req,res) => {
+    const result=await pool.query('DELETE FROM faqs WHERE id=$1',[req.params.id]); if(!result.rowCount)return apiError(res,404,'FAQ not found.');
+    await pool.query("INSERT INTO audit_logs(actor,action,entity_type,entity_id,reason) VALUES($1,'faq.deleted','faq',$2,'FAQ deleted by staff')",[req.staff.email,req.params.id]); res.json({ok:true});
+  }));
+
   app.get(
     '/api/home-promotions',
     asyncRoute(async (req, res) => {
@@ -1059,7 +1214,7 @@ export function createApp({
       } = row;
       const packages = (
         await pool.query(
-          `SELECT p.id,p.name,p.name_am,p.description,p.description_am,p.base_price,p.currency,p.estimated_duration_minutes FROM service_packages p WHERE p.service_id=$1 AND ${LIVE_PACKAGE_SQL} ORDER BY p.base_price,p.name`,
+          `SELECT p.id,p.name,p.name_am,p.description,p.description_am,p.base_price,p.currency,p.estimated_duration_minutes,p.image,p.features,p.display_order FROM service_packages p WHERE p.service_id=$1 AND ${LIVE_PACKAGE_SQL} ORDER BY p.display_order,p.base_price,p.name`,
           [service.id],
         )
       ).rows.map(({ name_am, description_am, ...p }) => ({
@@ -1877,7 +2032,7 @@ ${JSON.stringify(serviceContext)}`;
         ['city', 2, 100],
         ['subCity', 1, 100],
         ['area', 1, 120],
-        ['streetBuilding', 2, 240],
+        ['streetBuilding', 0, 240],
         ['landmark', 0, 160],
         ['directions', 0, 500],
       ])
@@ -1955,7 +2110,7 @@ ${JSON.stringify(serviceContext)}`;
           city: [2, 100],
           subCity: [1, 100],
           area: [1, 120],
-          streetBuilding: [2, 240],
+          streetBuilding: [0, 240],
           landmark: [0, 160],
           directions: [0, 500],
         };
@@ -2086,7 +2241,7 @@ ${JSON.stringify(serviceContext)}`;
       for (const item of items) item.workers = workersByItem.get(item.id) || [];
       const payments = (
         await pool.query(
-          `SELECT provider AS "paymentMethod",payment_stage AS "paymentType",transaction_reference AS "receiptNumber",amount::numeric,created_at AS "paidAt" FROM payments WHERE booking_id=$1 AND status='verified' AND is_simulated=TRUE ORDER BY created_at DESC`,
+          `SELECT provider AS "paymentMethod",payment_stage AS "paymentType",transaction_reference AS "transactionReference",amount::numeric,currency,verified_at AS "paidAt" FROM payments WHERE booking_id=$1 AND status='verified' AND is_simulated=FALSE ORDER BY verified_at ASC`,
           [booking.id],
         )
       ).rows;
@@ -2103,9 +2258,64 @@ ${JSON.stringify(serviceContext)}`;
           status: amountPaid >= total && total > 0 ? 'paid' : amountPaid > 0 ? 'partial' : 'unpaid',
           onlinePaymentEnabled: false,
         },
+        receiptAvailable: booking.status === 'completed',
       });
     }),
   );
+
+  const issueCustomerReceipt = async (bookingId, customerId) => {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const booking = (await client.query(
+        `SELECT id,reference,status,customer_name_snapshot AS "customerName",service_name_snapshot AS "serviceName",package_name_snapshot AS "packageName",address_snapshot AS address,neighborhood,nearby_landmark AS "nearbyLandmark",requested_start AS "requestedStart",currency,COALESCE(agreed_amount,starting_estimate,0)::numeric AS total
+         FROM bookings WHERE id=$1 AND customer_id=$2 FOR UPDATE`, [bookingId, customerId],
+      )).rows[0];
+      if (!booking) { await client.query('ROLLBACK'); return { status: 404 }; }
+      if (booking.status !== 'completed') { await client.query('ROLLBACK'); return { status: 409 }; }
+      let receipt = (await client.query('SELECT receipt_number AS "receiptNumber",snapshot,issued_at AS "issuedAt" FROM customer_receipts WHERE booking_id=$1', [bookingId])).rows[0];
+      if (!receipt) {
+        const [items, payments] = await Promise.all([
+          client.query(`SELECT service_name_snapshot AS "serviceName",package_name_snapshot AS "packageName",COALESCE(approved_amount,estimated_amount)::numeric AS amount,currency FROM booking_items WHERE booking_id=$1 ORDER BY item_number`, [bookingId]),
+          client.query(`SELECT p.provider AS "paymentMethod",p.transaction_reference AS "transactionReference",p.amount::numeric AS amount,p.currency,p.verified_at AS "paidAt" FROM payments p WHERE p.booking_id=$1 AND p.status='verified' AND p.is_simulated=FALSE ORDER BY p.verified_at,p.id`, [bookingId]),
+        ]);
+        const paid = payments.rows.reduce((sum,row)=>sum+Number(row.amount),0);
+        const total = Number(booking.total);
+        const receiptNumber = `MH-${new Date().getUTCFullYear()}-${randomBytes(6).toString('hex').toUpperCase()}`;
+        const snapshot = { company:{name:'Meraki Homes',website:'merakihomes.com'},receiptNumber,bookingReference:booking.reference,customerName:booking.customerName,serviceName:booking.serviceName,packageName:booking.packageName,items:items.rows,address:booking.address,neighborhood:booking.neighborhood,nearbyLandmark:booking.nearbyLandmark,requestedStart:booking.requestedStart,currency:booking.currency.trim(),payments:payments.rows.map(row=>({paymentMethod:row.paymentMethod,transactionReference:row.transactionReference,amount:Number(row.amount),currency:row.currency.trim(),paidAt:row.paidAt})),totalAmount:total,amountReceived:paid,outstandingBalance:Math.max(0,total-paid) };
+        receipt = (await client.query(`INSERT INTO customer_receipts(booking_id,receipt_number,snapshot) VALUES($1,$2,$3::jsonb) ON CONFLICT(booking_id) DO NOTHING RETURNING receipt_number AS "receiptNumber",snapshot,issued_at AS "issuedAt"`, [bookingId,receiptNumber,JSON.stringify(snapshot)])).rows[0];
+        if (!receipt) receipt = (await client.query('SELECT receipt_number AS "receiptNumber",snapshot,issued_at AS "issuedAt" FROM customer_receipts WHERE booking_id=$1', [bookingId])).rows[0];
+      }
+      await client.query('COMMIT');
+      return { status: 200, receipt };
+    } catch (error) { await client.query('ROLLBACK').catch(()=>{}); throw error; }
+    finally { client.release(); }
+  };
+  app.get('/api/customers/me/bookings/:reference/receipt', customerAuth, asyncRoute(async(req,res)=>{
+    const booking=(await pool.query('SELECT id FROM bookings WHERE reference=$1 AND customer_id=$2',[req.params.reference.toUpperCase(),req.customer.id])).rows[0];
+    if(!booking)return apiError(res,404,'Booking not found.');
+    const result=await issueCustomerReceipt(booking.id,req.customer.id);
+    if(result.status===409)return apiError(res,409,'A receipt is available after the booking is completed.');
+    if(result.status!==200)return apiError(res,404,'Booking not found.');
+    res.set('Cache-Control','private, no-store');res.json({receipt:result.receipt.snapshot,issuedAt:result.receipt.issuedAt});
+  }));
+  app.get('/api/customers/me/bookings/:reference/receipt.pdf', customerAuth, asyncRoute(async(req,res)=>{
+    const booking=(await pool.query('SELECT id FROM bookings WHERE reference=$1 AND customer_id=$2',[req.params.reference.toUpperCase(),req.customer.id])).rows[0];
+    if(!booking)return apiError(res,404,'Booking not found.');
+    const result=await issueCustomerReceipt(booking.id,req.customer.id);
+    if(result.status===409)return apiError(res,409,'A receipt is available after the booking is completed.');
+    if(result.status!==200)return apiError(res,404,'Booking not found.');
+    const d=result.receipt.snapshot;
+    const clean=(v)=>String(v??'').normalize('NFKD').replace(/[^\x20-\x7E]/g,'?').replace(/[\\()]/g,'\\$&');
+    const lines=[
+      'MERAKI HOMES','CUSTOMER PAYMENT RECEIPT','',`Receipt number: ${d.receiptNumber}`,`Booking reference: ${d.bookingReference}`,`Customer: ${d.customerName}`,`Service address: ${d.address}`,`Neighborhood: ${d.neighborhood}`,`Booking date: ${new Date(d.requestedStart).toLocaleString('en-GB',{timeZone:'Africa/Nairobi'})}`,'','SERVICE / PACKAGE',...d.items.map(x=>`${x.serviceName} / ${x.packageName||'No package'} - ${x.amount??'Pending'} ${x.currency}`),'','VERIFIED PAYMENTS',...(d.payments.length?d.payments.map(x=>`${new Date(x.paidAt).toLocaleString('en-GB',{timeZone:'Africa/Nairobi'})} | ${x.paymentMethod} | Payment transaction reference: ${x.transactionReference} | ${x.amount} ${x.currency}`):['No verified payments recorded']),'',`Booking total: ${d.totalAmount} ${d.currency}`,`Verified amount received: ${d.amountReceived} ${d.currency}`,`Outstanding balance: ${d.outstandingBalance} ${d.currency}`,'','Booking reference and payment transaction references are separate identifiers.','Meraki Homes | merakihomes.com'];
+    const commands=['BT','/F1 11 Tf','50 790 Td',...lines.flatMap((line,index)=>[...(index?['0 -17 Td']:[]),`(${clean(line)}) Tj`]),'ET'].join('\n');
+    const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>','<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',`<< /Length ${Buffer.byteLength(commands)} >>\nstream\n${commands}\nendstream`];
+    let pdf='%PDF-1.4\n',offsets=[0];
+    for(let i=0;i<objects.length;i++){offsets.push(Buffer.byteLength(pdf,'latin1'));pdf+=`${i+1} 0 obj\n${objects[i]}\nendobj\n`;}
+    const xref=Buffer.byteLength(pdf,'latin1');pdf+=`xref\n0 ${objects.length+1}\n0000000000 65535 f \n${offsets.slice(1).map(offset=>`${String(offset).padStart(10,'0')} 00000 n \n`).join('')}trailer\n<< /Size ${objects.length+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+    res.set('Cache-Control','private, no-store');res.set('Content-Type','application/pdf');res.set('Content-Disposition',`attachment; filename="${result.receipt.receiptNumber}.pdf"`);res.send(Buffer.from(pdf,'latin1'));
+  }));
 
   app.post(
     '/api/bookings',
@@ -2166,6 +2376,23 @@ ${JSON.stringify(serviceContext)}`;
           fields,
           'BOOKING_INVALID_INPUT',
         );
+      const claims = customerClaims(req);
+      let selectedAddress = null;
+      if (b.addressId !== undefined && b.addressId !== null && b.addressId !== '') {
+        if (!claims) return apiError(res, 401, 'Sign in to use a saved address.', null, 'AUTH_REQUIRED');
+        selectedAddress = (await pool.query(
+          `SELECT label,city,sub_city,area,street_building,landmark,directions,latitude,longitude
+           FROM customer_addresses WHERE id=$1 AND customer_id=$2`,
+          [b.addressId, claims.sub],
+        )).rows[0];
+        if (!selectedAddress) return apiError(res, 404, 'Saved address not found.');
+      }
+      const bookingAddress = selectedAddress ? [selectedAddress.street_building, selectedAddress.area, selectedAddress.sub_city, selectedAddress.city].filter(Boolean).join(', ') : (typeof b.address==='string'?b.address.trim():'');
+      const bookingNeighborhood = selectedAddress ? selectedAddress.area : (typeof b.neighborhood==='string'?b.neighborhood.trim():'');
+      const bookingLandmark = selectedAddress ? selectedAddress.landmark : b.nearbyLandmark?.trim() || '';
+      const bookingLatitude = selectedAddress ? selectedAddress.latitude : lat;
+      const bookingLongitude = selectedAddress ? selectedAddress.longitude : lon;
+      const bookingLocationMethod = selectedAddress ? (selectedAddress.latitude !== null ? 'map' : 'manual') : locationMethod;
 
       const configured = [];
       for (let index = 0; index < b.items.length; index++) {
@@ -2245,8 +2472,8 @@ ${JSON.stringify(serviceContext)}`;
           serviceId: service.id,
           requestedStart,
           durationMinutes: duration,
-          latitude: lat,
-          longitude: lon,
+          latitude: bookingLatitude,
+          longitude: bookingLongitude,
         });
         let preferred = null,
           suggested = null;
@@ -2312,7 +2539,6 @@ ${JSON.stringify(serviceContext)}`;
         }
       }
       const first = configured[0],
-        claims = customerClaims(req),
         client = await pool.connect();
       let booking, items;
       try {
@@ -2333,8 +2559,8 @@ ${JSON.stringify(serviceContext)}`;
               b.name.trim(),
               b.phone.trim(),
               b.email?.trim() || null,
-              b.address.trim(),
-              b.neighborhood.trim(),
+              bookingAddress,
+              bookingNeighborhood,
               new Date(first.requestedStart),
               first.duration,
               String(b.details || '').trim(),
@@ -2342,11 +2568,11 @@ ${JSON.stringify(serviceContext)}`;
               first.currency,
               key,
               first.answers,
-              b.nearbyLandmark?.trim() || '',
-              lat,
-              lon,
-              locationMethod,
-              b.locationConfirmed === true,
+              bookingLandmark,
+              bookingLatitude,
+              bookingLongitude,
+              bookingLocationMethod,
+              selectedAddress ? selectedAddress.latitude !== null : b.locationConfirmed === true,
               'pending',
               first.package?.id || null,
               first.package?.name || null,
@@ -2532,6 +2758,24 @@ ${JSON.stringify(serviceContext)}`;
           b.longitude === undefined || b.longitude === null || b.longitude === ''
             ? null
             : Number(b.longitude);
+      const locationMethod = b.locationMethod || 'manual';
+      const customerClaimsForAddress = customerClaims(req);
+      let selectedAddress = null;
+      if (b.addressId !== undefined && b.addressId !== null && b.addressId !== '') {
+        if (!customerClaimsForAddress) return apiError(res, 401, 'Sign in to use a saved address.', null, 'AUTH_REQUIRED');
+        selectedAddress = (await pool.query(
+          `SELECT city,sub_city,area,street_building,landmark,directions,latitude,longitude
+           FROM customer_addresses WHERE id=$1 AND customer_id=$2`,
+          [b.addressId, customerClaimsForAddress.sub],
+        )).rows[0];
+        if (!selectedAddress) return apiError(res, 404, 'Saved address not found.');
+      }
+      const bookingAddress = selectedAddress ? [selectedAddress.street_building, selectedAddress.area, selectedAddress.sub_city, selectedAddress.city].filter(Boolean).join(', ') : (typeof b.address==='string'?b.address.trim():'');
+      const bookingNeighborhood = selectedAddress ? selectedAddress.area : (typeof b.neighborhood==='string'?b.neighborhood.trim():'');
+      const bookingLandmark = selectedAddress ? selectedAddress.landmark : b.nearbyLandmark?.trim() || '';
+      const bookingLatitude = selectedAddress ? selectedAddress.latitude : lat;
+      const bookingLongitude = selectedAddress ? selectedAddress.longitude : lon;
+      const bookingLocationMethod = selectedAddress ? (selectedAddress.latitude !== null ? 'map' : 'manual') : locationMethod;
       if (
         (lat === null) !== (lon === null) ||
         (lat !== null && (!Number.isFinite(lat) || lat < -90 || lat > 90)) ||
@@ -2540,7 +2784,6 @@ ${JSON.stringify(serviceContext)}`;
         fields.coordinates = 'Choose a valid map location.';
       if (b.locationConfirmed === true && lat === null)
         fields.locationConfirmed = 'Add a map pin before confirming it.';
-      const locationMethod = b.locationMethod || 'manual';
       if (!['manual', 'search', 'map'].includes(locationMethod))
         fields.locationMethod = 'Choose a supported location method.';
       if (
@@ -2621,8 +2864,8 @@ ${JSON.stringify(serviceContext)}`;
         serviceId: service.id,
         requestedStart: b.requestedStart,
         durationMinutes: bookingDuration,
-        latitude: lat,
-        longitude: lon,
+        latitude: bookingLatitude,
+        longitude: bookingLongitude,
       });
       let preferredWorkerId = null,
         suggestedWorkerId = null;
@@ -2693,8 +2936,8 @@ ${JSON.stringify(serviceContext)}`;
               b.name.trim(),
               b.phone.trim(),
               b.email?.trim() || null,
-              b.address.trim(),
-              b.neighborhood.trim(),
+              bookingAddress,
+              bookingNeighborhood,
               new Date(b.requestedStart),
               bookingDuration,
               b.details.trim(),
@@ -2702,11 +2945,11 @@ ${JSON.stringify(serviceContext)}`;
               bookingCurrency,
               key || null,
               b.serviceAnswers || {},
-              b.nearbyLandmark?.trim() || '',
-              lat,
-              lon,
-              locationMethod,
-              b.locationConfirmed === true,
+              bookingLandmark,
+              bookingLatitude,
+              bookingLongitude,
+              bookingLocationMethod,
+              selectedAddress ? selectedAddress.latitude !== null : b.locationConfirmed === true,
               'pending',
               selectedPackage?.id || null,
               selectedPackage?.name || null,
@@ -2814,7 +3057,7 @@ ${JSON.stringify(serviceContext)}`;
     '/api/bookings/lookup',
     lookupLimit,
     asyncRoute(async (req, res) => {
-      const { mode, reference, phone } = req.body || {};
+      const { mode = 'reference', reference, phone } = req.body || {};
       const normalized = normalizedPhone(phone);
       if (
         (mode !== undefined && mode !== 'reference') ||
@@ -2826,7 +3069,7 @@ ${JSON.stringify(serviceContext)}`;
         return apiError(
           res,
           400,
-          'Enter your booking reference and the phone number used for the request.',
+          mode === 'phone' ? 'Enter the phone number used for your request.' : 'Enter a valid booking reference.',
           null,
           'LOOKUP_DETAILS_REQUIRED',
         );
@@ -2838,7 +3081,7 @@ ${JSON.stringify(serviceContext)}`;
       const paymentSummary = `COALESCE(b.agreed_amount,b.starting_estimate)::numeric AS "totalAmount",b.currency,COALESCE((SELECT sum(p.amount) FROM payments p WHERE p.booking_id=b.id AND p.status='verified'),0)::numeric AS "amountPaid",GREATEST(COALESCE(b.agreed_amount,b.starting_estimate,0)-COALESCE((SELECT sum(p.amount) FROM payments p WHERE p.booking_id=b.id AND p.status='verified'),0),0)::numeric AS "remainingBalance"`;
       const found = (
         await pool.query(
-          `SELECT b.id AS "bookingId",b.reference,b.status,COALESCE((SELECT string_agg(i.service_name_snapshot, ', ' ORDER BY i.item_number) FROM booking_items i WHERE i.booking_id=b.id),b.service_name_snapshot) AS "serviceName",b.requested_start AS "requestedStart",b.created_at AS "createdAt",${paymentSummary} FROM bookings b WHERE b.reference=$1 AND regexp_replace(b.customer_phone_snapshot,'[^0-9]','','g')=$2`,
+          `SELECT b.id AS "bookingId",b.reference,b.status,COALESCE((SELECT string_agg(i.service_name_snapshot, ', ' ORDER BY i.item_number) FROM booking_items i WHERE i.booking_id=b.id),b.service_name_snapshot) AS "serviceName",b.package_name_snapshot AS "packageName",b.address_snapshot AS address,b.neighborhood,b.nearby_landmark AS "nearbyLandmark",b.requested_start AS "requestedStart",b.created_at AS "createdAt",${paymentSummary} FROM bookings b WHERE b.reference=$1 AND regexp_replace(b.customer_phone_snapshot,'[^0-9]','','g')=$2`,
           [reference.trim().toUpperCase(), normalized],
         )
       ).rows[0];
@@ -4998,7 +5241,7 @@ ${JSON.stringify(serviceContext)}`;
   const SERVICE_COLUMNS =
     'id,name,name_am,description,description_am,pricing_type,base_price,currency,unit,estimated_duration_minutes,image,is_active,category_id,display_order';
   const PACKAGE_COLUMNS =
-    'id,name,name_am,description,description_am,base_price,currency,estimated_duration_minutes,is_active';
+    'id,name,name_am,description,description_am,base_price,currency,estimated_duration_minutes,is_active,image,features,display_order';
   const CHOOSE_CATEGORY = 'Choose an existing category.';
   const isValidDisplayOrder = (v) => Number.isInteger(v) && v >= 0 && v <= 9999;
   const categoryExists = async (id) =>
@@ -5124,7 +5367,7 @@ ${JSON.stringify(serviceContext)}`;
     '/api/management/services/:id/packages',
     staffAuth('services.manage'),
     asyncRoute(async (req, res) => {
-      const { name, description, basePrice, currency, durationMinutes, active } = req.body || {};
+      const { name, description, basePrice, currency, durationMinutes, active, image='', features=[], displayOrder=0 } = req.body || {};
       if (
         typeof name !== 'string' ||
         name.trim().length < 2 ||
@@ -5136,7 +5379,7 @@ ${JSON.stringify(serviceContext)}`;
         !['ETB', 'USD'].includes(currency) ||
         !Number.isInteger(Number(durationMinutes)) ||
         Number(durationMinutes) < 1 ||
-        typeof active !== 'boolean'
+        typeof active !== 'boolean' || typeof image !== 'string' || image.length>1000 || !Array.isArray(features) || features.length>30 || features.some(x=>typeof x!=='string'||x.length>240) || !Number.isInteger(displayOrder) || displayOrder<0
       )
         return apiError(
           res,
@@ -5163,7 +5406,7 @@ ${JSON.stringify(serviceContext)}`;
           return apiError(res, 404, 'Service not found.');
         }
         const { rows } = await client.query(
-          `INSERT INTO service_packages(service_id,name,description,base_price,currency,estimated_duration_minutes,is_active,name_am,description_am) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING ${PACKAGE_COLUMNS}`,
+          `INSERT INTO service_packages(service_id,name,description,base_price,currency,estimated_duration_minutes,is_active,name_am,description_am,image,features,display_order) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12) RETURNING ${PACKAGE_COLUMNS}`,
           [
             req.params.id,
             name.trim(),
@@ -5174,6 +5417,7 @@ ${JSON.stringify(serviceContext)}`;
             active,
             am.name_am,
             am.description_am,
+            image.trim(),JSON.stringify(features.map(x=>x.trim()).filter(Boolean)),displayOrder,
           ],
         );
         await client.query(
@@ -5194,7 +5438,7 @@ ${JSON.stringify(serviceContext)}`;
     '/api/management/services/:id/packages/:packageId',
     staffAuth('services.manage'),
     asyncRoute(async (req, res) => {
-      const { name, description, basePrice, currency, durationMinutes, active } = req.body || {};
+      const { name, description, basePrice, currency, durationMinutes, active, image='', features=[], displayOrder=0 } = req.body || {};
       if (
         typeof name !== 'string' ||
         name.trim().length < 2 ||
@@ -5206,7 +5450,7 @@ ${JSON.stringify(serviceContext)}`;
         !['ETB', 'USD'].includes(currency) ||
         !Number.isInteger(Number(durationMinutes)) ||
         Number(durationMinutes) < 1 ||
-        typeof active !== 'boolean'
+        typeof active !== 'boolean' || typeof image !== 'string' || image.length>1000 || !Array.isArray(features) || features.length>30 || features.some(x=>typeof x!=='string'||x.length>240) || !Number.isInteger(displayOrder) || displayOrder<0
       )
         return apiError(
           res,
@@ -5233,7 +5477,7 @@ ${JSON.stringify(serviceContext)}`;
         },
       );
       const { rows } = await pool.query(
-        `UPDATE service_packages SET name=$1,description=$2,base_price=$3,currency=$4,estimated_duration_minutes=$5,is_active=$6,name_am=$7,description_am=$8 WHERE id=$9 AND service_id=$10 RETURNING ${PACKAGE_COLUMNS}`,
+        `UPDATE service_packages SET name=$1,description=$2,base_price=$3,currency=$4,estimated_duration_minutes=$5,is_active=$6,name_am=$7,description_am=$8,image=$9,features=$10::jsonb,display_order=$11 WHERE id=$12 AND service_id=$13 RETURNING ${PACKAGE_COLUMNS}`,
         [
           name.trim(),
           description.trim(),
@@ -5243,6 +5487,7 @@ ${JSON.stringify(serviceContext)}`;
           active,
           am.name_am,
           am.description_am,
+          image.trim(),JSON.stringify(features.map(x=>x.trim()).filter(Boolean)),displayOrder,
           req.params.packageId,
           req.params.id,
         ],

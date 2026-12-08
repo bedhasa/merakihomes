@@ -45,14 +45,14 @@ test('migrations seed catalogue and guest requests persist as pending without ag
   assert.deepEqual(
     services.services.map((s) => s.name),
     [
+      'Laundry & Ironing',
+      'Office & Commercial Cleaning',
+      'Premium Home Cleaning',
+      'Gardening & Outdoor',
+      'Minor Home Repairs',
       'Childcare & Babysitting',
       'Elder Companion Care',
-      'Gardening & Outdoor',
-      'Laundry & Ironing',
-      'Minor Home Repairs',
-      'Office & Commercial Cleaning',
       'Personal Cooking',
-      'Premium Home Cleaning',
     ],
   );
   assert.ok(services.services.every((s) => s.image.startsWith('https://images.unsplash.com/')));
@@ -86,6 +86,12 @@ test('migrations seed catalogue and guest requests persist as pending without ag
     phone: payload.phone,
   }).then((r) => r.json());
   assert.equal(lookup.booking.status, 'pending');
+  const byReference=await post(base,'/api/bookings/lookup',{mode:'reference',reference:data.booking.reference,phone:payload.phone}).then(r=>r.json());
+  assert.equal(byReference.booking.reference,data.booking.reference);
+  const secondRequest=await post(base,'/api/bookings',{...payload,requestedStart:new Date(Date.now()+2*86400000).toISOString()},{'Idempotency-Key':'second-phone-search'});
+  assert.equal(secondRequest.status,201);
+  const byPhoneResponse=await post(base,'/api/bookings/lookup',{mode:'phone',phone:payload.phone});
+  assert.equal(byPhoneResponse.status,400); // Phone-only lookup is not allowed.
   assert.equal(
     (
       await post(base, '/api/bookings/lookup', {
@@ -242,11 +248,23 @@ test('customer registration/login uses separate own-booking auth and no staff pr
   const cookie = response.headers.get('set-cookie').split(';')[0];
   assert.equal((await fetch(base + '/api/customers/me', { headers: { Cookie: cookie } })).status, 200);
   assert.equal((await fetch(base + '/api/management/bookings', { headers: { Cookie: cookie } })).status, 401);
+  const session = await fetch(base + '/api/customers/me', { headers: { Cookie: cookie } }).then((r) => r.json());
+  assert.equal(session.customer.email, 'one@example.test');
   const login = await post(base, '/api/customers/login', {
-    email: 'one@example.test',
+    email: 'ONE@example.test',
     password: 'CustomerPassword1',
   });
   assert.equal(login.status, 200);
+  const loginCookie = login.headers.get('set-cookie').split(';')[0];
+  assert.equal((await fetch(base + '/api/customers/me', { headers: { Cookie: loginCookie } })).status, 200);
+  const duplicate = await post(base, '/api/customers/register', {
+    name: 'Duplicate Customer',
+    email: 'ONE@example.test',
+    phone: '+251 911 222 333',
+    password: 'CustomerPassword1',
+  });
+  assert.equal(duplicate.status, 409);
+  assert.equal((await duplicate.json()).error.code, 'AUTH_EMAIL_IN_USE');
 });
 
 test('staff login is provisioned separately and protected cancellation writes audit history', async (t) => {
@@ -291,7 +309,7 @@ test('service creation is staff-authorized, validated, and recorded in the publi
   const { base } = await fixture(t);
   const payload = {
     id: 'window_care',
-    categoryId: 'legacy',
+    categoryId: 'cleaning',
     name: 'Window Care',
     description: 'Interior and exterior window cleaning.',
     pricingType: 'quotation',
@@ -798,10 +816,15 @@ test('mobile bearer auth can access account, save addresses, submit booking and 
     { Authorization: `Bearer ${accessToken}` },
   );
   assert.equal(saved.status, 201);
-  assert.equal((await saved.json()).address.isDefault, true);
+  const savedAddress = (await saved.json()).address;
+  assert.equal(savedAddress.isDefault, true);
   const listed = await fetch(base + '/api/customers/me/addresses', { headers: auth }).then((r) => r.json());
   assert.equal(listed.addresses.length, 1);
   assert.equal(listed.addresses[0].area, 'Bole Atlas');
+  const otherResponse = await post(base, '/api/customers/register', { name:'Another Customer', email:'another-address@example.test', phone:'+251 911 555 666', password:'CustomerPassword123' });
+  const otherCookie = otherResponse.headers.get('set-cookie').split(';')[0];
+  const forbiddenAddress = await fetch(`${base}/api/customers/me/addresses/${savedAddress.id}`, { headers:{Cookie:otherCookie} });
+  assert.equal(forbiddenAddress.status,404);
   const time = new Date(Date.now() + 3 * 86400000).toISOString();
   const request = await post(
     base,
@@ -812,6 +835,7 @@ test('mobile bearer auth can access account, save addresses, submit booking and 
       email: customer.email,
       neighborhood: 'Bole',
       address: 'Building 4B, Apt 402, Bole Atlas',
+      addressId: savedAddress.id,
       requestedStart: time,
       items: [
         {
@@ -828,6 +852,12 @@ test('mobile bearer auth can access account, save addresses, submit booking and 
   assert.equal(request.status, 201);
   const created = (await request.json()).booking;
   assert.equal(created.status, 'pending');
+  const snapshot=(await db.query('SELECT address_snapshot,nearby_landmark FROM bookings WHERE id=$1',[created.id])).rows[0];
+  assert.match(snapshot.address_snapshot,/Building 4B, Apt 402, Bole Atlas, Bole, Addis Ababa/);
+  assert.equal(snapshot.nearby_landmark,'Edna Mall');
+  const changedAddress=await fetch(`${base}/api/customers/me/addresses/${savedAddress.id}`,{method:'PATCH',headers:{...auth},body:JSON.stringify({...savedAddress,streetBuilding:'Changed building'})});
+  assert.equal(changedAddress.status,200);
+  assert.equal((await db.query('SELECT address_snapshot FROM bookings WHERE id=$1',[created.id])).rows[0].address_snapshot,snapshot.address_snapshot);
   const mine = await fetch(base + '/api/customers/me/bookings', { headers: auth }).then((r) => r.json());
   assert.equal(mine.bookings.length, 1);
   assert.equal(mine.bookings[0].reference, created.reference);
@@ -836,6 +866,25 @@ test('mobile bearer auth can access account, save addresses, submit booking and 
   }).then((r) => r.json());
   assert.equal(detail.items[0].serviceName, 'Premium Home Cleaning');
   assert.equal(detail.payment.status, 'unpaid');
+  const unavailableReceipt=await fetch(`${base}/api/customers/me/bookings/${created.reference}/receipt`,{headers:auth});
+  assert.equal(unavailableReceipt.status,409);
+  assert.equal((await fetch(`${base}/api/customers/me/bookings/${created.reference}/receipt.pdf`,{headers:{Cookie:otherCookie}})).status,404);
+  await db.query("UPDATE bookings SET status='completed' WHERE id=$1",[created.id]);
+  const transaction=await db.query("INSERT INTO payments(booking_id,amount,currency,payment_stage,status,provider,verified_at,is_simulated,transaction_reference) VALUES($1,25,'ETB','partial','verified','chapa',now(),FALSE,'verified-reference-1') RETURNING id",[created.id]);
+  await db.query("INSERT INTO payments(booking_id,amount,currency,payment_stage,status,provider,verified_at,is_simulated,transaction_reference) VALUES($1,5,'ETB','partial','verified','chapa',now(),TRUE,'demo-reference')",[created.id]);
+  const receiptResponse=await fetch(`${base}/api/customers/me/bookings/${created.reference}/receipt`,{headers:auth});
+  assert.equal(receiptResponse.status,200);
+  const receipt=(await receiptResponse.json()).receipt;
+  assert.equal(receipt.bookingReference,created.reference);
+  assert.equal(receipt.amountReceived,25);
+  assert.equal(receipt.payments.length,1);
+  assert.equal(receipt.payments[0].transactionReference,'verified-reference-1');
+  const repeated=await fetch(`${base}/api/customers/me/bookings/${created.reference}/receipt`,{headers:auth}).then(r=>r.json());
+  assert.equal(repeated.receipt.receiptNumber,receipt.receiptNumber);
+  assert.equal((await db.query('SELECT count(*)::int AS count FROM customer_receipts WHERE booking_id=$1',[created.id])).rows[0].count,1);
+  const pdf=await fetch(`${base}/api/customers/me/bookings/${created.reference}/receipt.pdf`,{headers:auth});
+  assert.equal(pdf.headers.get('content-type'),'application/pdf');
+  assert.ok((await pdf.arrayBuffer()).byteLength>200);
   assert.equal(
     (
       await fetch(`${base}/api/customers/me/bookings/${created.reference}`, {
