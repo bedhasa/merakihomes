@@ -52,6 +52,9 @@ export interface ServicePackage {
   basePrice: number;
   currency: Currency;
   durationMinutes: number;
+  image?: string;
+  features?: string[];
+  displayOrder?: number;
 }
 
 export interface ServiceQuestion {

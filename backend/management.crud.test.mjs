@@ -123,6 +123,63 @@ test('unpublished promotions stay off the public home feed', async (t) => {
   );
 });
 
+test('career listings publish publicly and applicant details stay behind staff authorization', async (t) => {
+  const { base, auth } = await fixture(t);
+  const hidden = await fetch(`${base}/api/career-jobs`).then((response) => response.json());
+  assert.equal(hidden.jobs.length, 0);
+  const payload = {
+    title: 'Home Care Specialist',
+    department: 'Home Services',
+    employmentType: 'Full-time',
+    city: 'Addis Ababa',
+    subCity: 'Bole',
+    description: 'Provide careful, reliable home cleaning services to Meraki Homes customers.',
+    requirements: 'Relevant experience and two references are preferred.',
+    applicationFields: [
+      { id: 'experience', label: 'Relevant experience', type: 'textarea', required: true, options: [] },
+      { id: 'shift', label: 'Preferred shift', type: 'select', required: true, options: ['Day', 'Evening'] },
+    ],
+    status: 'open',
+  };
+  const createdResponse = await fetch(`${base}/api/management/career-jobs`, {
+    method: 'POST', headers: auth, body: JSON.stringify(payload),
+  });
+  assert.equal(createdResponse.status, 201);
+  const { job } = await createdResponse.json();
+  assert.equal(job.status, 'open');
+  assert.match(job.slug, /^home-care-specialist-/);
+  const managementJobs = await fetch(`${base}/api/management/career-jobs`, { headers: auth }).then((response) => response.json());
+  assert.ok(managementJobs.jobs.some((row) => row.id === job.id && row.applicationCount === 0));
+  assert.ok(!managementJobs.jobs.some((row) => row.slug.startsWith('demo-')));
+  const publicJobs = await fetch(`${base}/api/career-jobs`).then((response) => response.json());
+  assert.equal(publicJobs.jobs.length, 1);
+  assert.ok(publicJobs.jobs.some((row) => row.id === job.id));
+  const invalid = await fetch(`${base}/api/career-jobs/${job.slug}/applications`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fullName: 'Applicant Name', phone: '123', subCity: 'Bole', answers: { experience: '3 years', shift: 'Day' } }),
+  });
+  assert.equal(invalid.status, 400);
+  const submitted = await fetch(`${base}/api/career-jobs/${job.slug}/applications`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fullName: 'Applicant Name', phone: '+251 911 222 333', subCity: 'Bole', answers: { experience: '3 years', shift: 'Day' } }),
+  });
+  assert.equal(submitted.status, 201);
+  const applications = await fetch(`${base}/api/management/career-jobs/${job.id}/applications`, { headers: auth }).then((response) => response.json());
+  assert.equal(applications.applications.length, 1);
+  assert.equal(applications.applications[0].phone, '+251 911 222 333');
+  const updated = await fetch(`${base}/api/management/career-applications/${applications.applications[0].id}`, {
+    method: 'PATCH', headers: auth, body: JSON.stringify({ status: 'shortlisted' }),
+  });
+  assert.equal(updated.status, 200);
+  const closed = await fetch(`${base}/api/management/career-jobs/${job.id}`, {
+    method: 'PATCH', headers: auth, body: JSON.stringify({ ...payload, status: 'closed' }),
+  });
+  assert.equal(closed.status, 200);
+  assert.equal((await fetch(`${base}/api/career-jobs`).then((response) => response.json())).jobs.length, 0);
+  const forbidden = await fetch(`${base}/api/management/career-jobs`);
+  assert.equal(forbidden.status, 401);
+});
+
 test('customer deactivation keeps bookings and published questions reach the public service payload', async (t) => {
   const { base, db, auth } = await fixture(t);
   const customer = (

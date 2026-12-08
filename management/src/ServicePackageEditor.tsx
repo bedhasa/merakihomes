@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
+import { ImageUploadField } from './ImageUploadField';
 import {
   ApiError,
   createManagementServicePackage,
@@ -236,6 +237,9 @@ const PackagePanel: React.FC<{
       price: pkg ? String(Number(pkg.base_price)) : '',
       currency: (pkg?.currency ?? 'ETB') as 'ETB' | 'USD',
       duration: String(pkg?.estimated_duration_minutes ?? 60),
+      image: pkg?.image ?? '',
+      features: (pkg?.features ?? []).join('\n'),
+      displayOrder: String(pkg?.display_order ?? 0),
     }),
     [pkg],
   );
@@ -277,6 +281,9 @@ const PackagePanel: React.FC<{
         base_price: Number(form.price),
         currency: form.currency,
         estimated_duration_minutes: minutes,
+        image: form.image,
+        features: form.features.split('\n').map(value=>value.trim()).filter(Boolean),
+        display_order: Number(form.displayOrder),
       };
       if (editing) {
         await saveManagementServicePackage(serviceId, { ...pkg, ...values });
@@ -347,6 +354,8 @@ const PackagePanel: React.FC<{
             className={textareaClass}
           />
         </Field>
+        <ImageUploadField label="Package image" value={form.image} onChange={image=>set({image})} hint="Upload or replace the public package image." />
+        <Field label="Features and inclusions" htmlFor="package-features" optional hint="One feature per line."><textarea id="package-features" rows={4} value={form.features} onChange={e=>set({features:e.target.value})} className={textareaClass}/></Field>
         <div className="grid gap-5 sm:grid-cols-[1fr_110px_1fr]">
           <Field label="Price" htmlFor="package-price" error={errors.price}>
             <input
@@ -386,6 +395,7 @@ const PackagePanel: React.FC<{
             />
           </Field>
         </div>
+        <Field label="Display order" htmlFor="package-order"><input id="package-order" type="number" min="0" value={form.displayOrder} onChange={e=>set({displayOrder:e.target.value})} className={inputClass}/></Field>
         <p className="text-xs leading-5 text-slate-500">
           Customers are always charged the price saved here, even if they opened the booking form earlier.
         </p>
