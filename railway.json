@@ -4,7 +4,7 @@
     "buildCommand": "echo 'No backend build step required'"
   },
   "deploy": {
-    "startCommand": "npm start",
+    "startCommand": "npm run start:production",
     "healthcheckPath": "/api/health",
     "healthcheckTimeout": 300
   }

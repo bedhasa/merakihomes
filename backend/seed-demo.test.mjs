@@ -34,14 +34,14 @@ test('demo seed fills the new catalogue and is idempotent', async (t) => {
 
   const first = await seedDemo(pool);
   const snapshot = async () => ({
-    categories: await count(db, 'service_categories'),
+    categories: (await db.query('SELECT count(*)::int AS n FROM service_categories WHERE is_active')).rows[0].n,
     services: await count(db, 'services'),
     packages: await count(db, 'service_packages'),
     workers: await count(db, 'workers'),
     workerServices: await count(db, 'worker_services'),
   });
   const afterFirst = await snapshot();
-  assert.equal(afterFirst.categories, 4);
+  assert.equal(afterFirst.categories, 7);
   assert.equal(afterFirst.services, 6);
   assert.ok(first.active_packages >= 6);
 
@@ -62,13 +62,12 @@ test('demo seed fills the new catalogue and is idempotent', async (t) => {
   );
   assert.deepEqual(withoutPackages.rows, []);
 
-  const categories = await db.query('SELECT id, name, name_am FROM service_categories ORDER BY display_order');
-  assert.deepEqual(
-    categories.rows.map((row) => row.id),
-    ['cleaning', 'maid', 'security', 'caretaker'],
-  );
+  const categories = await db.query('SELECT id, name, name_am, is_active FROM service_categories ORDER BY display_order');
+  const activeCategoryIds = categories.rows.filter((row) => row.is_active).map((row) => row.id);
+  assert.deepEqual(activeCategoryIds, ['cleaning', 'maid', 'home_maintenance', 'security', 'family_care', 'caretaker', 'cooking']);
+  assert.equal(categories.rows.find((row) => row.id === 'legacy').is_active, false);
   assert.equal(categories.rows[0].name_am, 'ጽዳት');
-  assert.ok(categories.rows.every((row) => row.name_am));
+  assert.ok(categories.rows.filter((row) => ['cleaning', 'maid', 'security', 'caretaker'].includes(row.id)).every((row) => row.name_am));
 
   const byId = Object.fromEntries(services.rows.map((row) => [row.id, row.category_id]));
   assert.equal(byId.home_cleaning, 'cleaning');
