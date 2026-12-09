@@ -418,7 +418,7 @@
     "track": {
       "eyebrow": "Booking status",
       "title": "Check a service request",
-      "intro": "Enter your booking reference and the phone number used for the request. Both must match.",
+      "intro": "Search with a booking reference to find one request, or enter your phone number to see all requests linked to it.",
       "byReference": "By reference",
       "byPhone": "By phone",
       "referenceLabel": "Booking reference",

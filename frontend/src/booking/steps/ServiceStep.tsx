@@ -277,6 +277,7 @@ const PackagePanel: React.FC<Props> = ({
                   onClick={() => onPackageChange(option.id)}
                   className={`block w-full rounded-lg border bg-white px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] focus-visible:ring-offset-2 motion-reduce:transition-none ${selected ? 'booking-selected border-[#102A43] ring-1 ring-[#102A43]' : 'border-slate-200 hover:border-[#102A43]/40'}`}
                 >
+                  {option.image ? <img src={option.image} alt="" loading="lazy" className="mb-2 h-24 w-full rounded-md object-cover" /> : null}
                   <span className="flex items-center gap-2.5">
                     <span
                       aria-hidden="true"
@@ -296,6 +297,7 @@ const PackagePanel: React.FC<Props> = ({
                     </span>
                     {option.description && <span className="min-w-0 truncate">{option.description}</span>}
                   </span>
+                  {option.features?.length ? <span className="mt-2 block pl-[1.875rem] text-xs leading-5 text-slate-600">{option.features.join(' · ')}</span> : null}
                 </button>
               );
             })}

@@ -21,9 +21,9 @@ export const HowItWorks: React.FC<HowItWorksProps> = ({ onBookNow }) => {
   ] as const;
 
   return (
-    <section className="py-20 lg:py-28 bg-[#F8FAFC] dark:bg-[#0b1724] transition-colors duration-300">
+    <section className="py-14 sm:py-16 lg:py-28 bg-[#F8FAFC] dark:bg-[#0b1724] transition-colors duration-300">
       <div className="mx-auto max-w-7xl px-5 lg:px-8">
-        <div className="text-center max-w-3xl mx-auto mb-16 lg:mb-20">
+        <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-16 lg:mb-20">
           <div className="inline-flex items-center gap-2 rounded-full bg-[#102A43]/5 dark:bg-white/10 px-3.5 py-1 text-xs font-bold uppercase tracking-[.2em] text-[#102A43] dark:text-white">
             <span>{t('eyebrow')}</span>
           </div>
@@ -41,7 +41,7 @@ export const HowItWorks: React.FC<HowItWorksProps> = ({ onBookNow }) => {
             className="hidden lg:block absolute top-1/2 left-16 right-16 -translate-y-8 h-0.5 bg-gradient-to-r from-[#D4A853]/20 via-[#D4A853] to-[#D4A853]/20 -z-0"
           />
 
-          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4 relative z-10">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 sm:gap-6 lg:gap-8 relative z-10">
             {steps.map((step, index) => {
               const Icon = step.icon;
               return (
@@ -52,7 +52,7 @@ export const HowItWorks: React.FC<HowItWorksProps> = ({ onBookNow }) => {
                   viewport={{ once: true, margin: '-50px' }}
                   transition={{ duration: reduceMotion ? 0 : 0.35, delay: reduceMotion ? 0 : index * 0.08 }}
                   whileHover={reduceMotion ? undefined : { y: -6 }}
-                  className="group relative flex flex-col items-center text-center rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-[#14283b] p-7 shadow-sm transition-all duration-300 hover:border-[#D4A853] hover:shadow-xl hover:shadow-[#102A43]/08"
+                  className="group relative flex flex-col items-center text-center rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-[#14283b] p-5 shadow-sm transition-all duration-300 hover:border-[#D4A853] hover:shadow-xl hover:shadow-[#102A43]/08 sm:p-7"
                 >
                   <span className="absolute top-4 right-4 text-xs font-black tracking-widest text-slate-300 dark:text-slate-600 group-hover:text-[#D4A853] transition-colors">
                     {step.number}

@@ -5,7 +5,6 @@ import { useLocale, useTranslations } from 'next-intl';
 import { formatNumber } from '@shared/utils/formatters';
 
 interface WhoWeAreProps {
-  image?: string;
   onAboutClick: () => void;
 }
 
@@ -37,7 +36,7 @@ const AnimatedMetric: React.FC<{ value: number; suffix: string; decimals?: numbe
   return <motion.span ref={ref}>{display}</motion.span>;
 };
 
-export const WhoWeAre: React.FC<WhoWeAreProps> = ({ image, onAboutClick }) => {
+export const WhoWeAre: React.FC<WhoWeAreProps> = ({ onAboutClick }) => {
   const t = useTranslations('whoWeAre');
   const reduceMotion = useReducedMotion();
 
@@ -52,7 +51,7 @@ export const WhoWeAre: React.FC<WhoWeAreProps> = ({ image, onAboutClick }) => {
   return (
     <section
       aria-labelledby="who-we-are-title"
-      className="bg-white py-20 transition-colors duration-300 dark:bg-[#0b1724] lg:py-28"
+      className="bg-white py-14 transition-colors duration-300 dark:bg-[#0b1724] sm:py-16 lg:py-28"
     >
       <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 lg:grid-cols-[.95fr_1.05fr] lg:gap-16 lg:px-8">
         <div className="group relative">
@@ -61,15 +60,18 @@ export const WhoWeAre: React.FC<WhoWeAreProps> = ({ image, onAboutClick }) => {
             className="absolute -bottom-4 -left-4 h-1/2 w-1/2 rounded-[2rem] bg-[#D4A853]/15"
           />
           <div className="relative overflow-hidden rounded-[1.75rem] shadow-[0_24px_60px_rgba(16,42,67,0.18)]">
-            <img
-              src={
-                image ||
-                'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=1400&q=85'
-              }
-              alt={t('imageAlt')}
-              loading="lazy"
-              className="h-[320px] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.035] motion-reduce:transition-none sm:h-[420px] lg:h-[500px]"
-            />
+            <video
+              aria-label={t('imageAlt')}
+              autoPlay={!reduceMotion}
+              muted
+              loop
+              playsInline
+              controls={reduceMotion}
+              preload="metadata"
+              className="h-[260px] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.035] motion-reduce:transition-none sm:h-[420px] lg:h-[500px]"
+            >
+              <source src="/videos/who-we-are.mp4" type="video/mp4" />
+            </video>
           </div>
         </div>
 
@@ -118,7 +120,7 @@ export const WhoWeAre: React.FC<WhoWeAreProps> = ({ image, onAboutClick }) => {
           <div
             role="group"
             aria-label={t('metricsLabel')}
-            className="mt-9 grid grid-cols-2 gap-4 border-t border-slate-200 pt-6 dark:border-slate-700 sm:grid-cols-4 lg:gap-3"
+            className="mt-8 grid grid-cols-2 gap-4 border-t border-slate-200 pt-6 dark:border-slate-700 sm:grid-cols-4 lg:gap-3"
           >
             {metrics.map(({ value, suffix, decimals, text, labelKey, icon: Icon }, index) => (
               <motion.div

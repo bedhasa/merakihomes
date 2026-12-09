@@ -91,7 +91,8 @@ test('migrations seed catalogue and guest requests persist as pending without ag
   const secondRequest=await post(base,'/api/bookings',{...payload,requestedStart:new Date(Date.now()+2*86400000).toISOString()},{'Idempotency-Key':'second-phone-search'});
   assert.equal(secondRequest.status,201);
   const byPhoneResponse=await post(base,'/api/bookings/lookup',{mode:'phone',phone:payload.phone});
-  assert.equal(byPhoneResponse.status,400); // Phone-only lookup is not allowed.
+  assert.equal(byPhoneResponse.status,200);
+  assert.equal((await byPhoneResponse.json()).bookings.length, 2);
   assert.equal(
     (
       await post(base, '/api/bookings/lookup', {

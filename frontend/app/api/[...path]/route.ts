@@ -1,3 +1,4 @@
+import path from 'node:path';
 import type { NextRequest } from 'next/server';
 import { loadEnvConfig } from '@next/env';
 
@@ -6,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 // Route workers need to load the workspace .env themselves; Next is launched
 // with frontend/ as its project root while the backend settings stay at repo root.
-loadEnvConfig(process.cwd());
+loadEnvConfig(path.resolve(process.cwd(), '..'));
 
 type Context = { params: Promise<{ path: string[] }> };
 
@@ -21,7 +22,7 @@ async function forward(request: NextRequest, context: Context): Promise<Response
   if (path.some((segment) => segment === '.' || segment === '..')) {
     return Response.json({ error: { message: 'Not found.', code: 'NOT_FOUND' } }, { status: 404 });
   }
-  const backend = process.env.API_BASE_URL || `http://127.0.0.1:${process.env.API_PORT || '5000'}`;
+  const backend = process.env.API_BASE_URL || `http://127.0.0.1:${process.env.API_PORT || '5002'}`;
   const upstreamUrl = new URL(
     `/api/${path.map((segment) => encodeURIComponent(segment)).join('/')}${request.nextUrl.search}`,
     backend,
@@ -30,6 +31,7 @@ async function forward(request: NextRequest, context: Context): Promise<Response
   headers.delete('host');
   headers.delete('connection');
   headers.delete('content-length');
+  headers.delete('expect');
   // Node's fetch transparently decompresses responses; asking for identity avoids
   // returning a decoded body that still carries a content-encoding header.
   headers.delete('accept-encoding');

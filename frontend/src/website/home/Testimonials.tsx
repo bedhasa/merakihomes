@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Star, Quote } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useTranslations } from 'next-intl';
@@ -10,6 +10,21 @@ const testimonialMeta = [
     avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
   },
   {
+    prefix: 's2',
+    rating: 5,
+    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80',
+  },
+  {
+    prefix: 's3',
+    rating: 5,
+    avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=200&q=80',
+  },
+  {
+    prefix: 's4',
+    rating: 5,
+    avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80',
+  },
+  {
     prefix: 's5',
     rating: 5,
     avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=200&q=80',
@@ -19,8 +34,28 @@ const testimonialMeta = [
 export const Testimonials: React.FC = () => {
   const t = useTranslations('stories');
   const reduceMotion = useReducedMotion();
+  const trackRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+
+    const handleWheel = (event: WheelEvent) => {
+      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX) || track.scrollWidth <= track.clientWidth) return;
+      const maxScroll = track.scrollWidth - track.clientWidth;
+      const nextScroll = track.scrollLeft + Math.abs(event.deltaY);
+      if (track.scrollLeft < maxScroll) {
+        event.preventDefault();
+        track.scrollLeft = Math.max(0, Math.min(maxScroll, nextScroll));
+      }
+    };
+
+    track.addEventListener('wheel', handleWheel, { passive: false });
+    return () => track.removeEventListener('wheel', handleWheel);
+  }, []);
+
   return (
-    <section className="border-b border-slate-200/80 bg-white py-20 transition-colors duration-300 dark:border-slate-800 dark:bg-[#0d1e2e] lg:py-28">
+    <section className="border-b border-slate-200/80 bg-white py-14 transition-colors duration-300 dark:border-slate-800 dark:bg-[#0d1e2e] sm:py-16 lg:py-28">
       <div className="mx-auto max-w-7xl px-5 lg:px-8">
         <div className="text-center max-w-3xl mx-auto mb-14">
           <div className="inline-flex items-center gap-2 rounded-full bg-[#102A43]/5 dark:bg-white/10 px-3.5 py-1 text-xs font-bold uppercase tracking-[.2em] text-[#102A43] dark:text-white">
@@ -34,7 +69,13 @@ export const Testimonials: React.FC = () => {
           </p>
         </div>
 
-        <div className="mx-auto grid max-w-5xl gap-5 md:grid-cols-2">
+        <div
+          ref={trackRef}
+          role="region"
+          aria-label={t('ariaRegion')}
+          tabIndex={0}
+          className="testimonials-scroll-track mx-auto flex w-full max-w-5xl snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain pb-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] focus-visible:ring-offset-4 dark:focus-visible:ring-offset-[#0d1e2e] sm:gap-5"
+        >
           {testimonialMeta.map((item, index) => {
             const name = t(`${item.prefix}Name`);
             const location = t(`${item.prefix}Location`);
@@ -47,7 +88,7 @@ export const Testimonials: React.FC = () => {
                 whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: '-35px' }}
                 transition={{ duration: reduceMotion ? 0 : 0.35, delay: reduceMotion ? 0 : index * 0.06 }}
-                className="flex flex-col rounded-3xl border border-slate-200/90 bg-[#F8FAFC] p-7 dark:border-slate-700/80 dark:bg-[#14283b] sm:p-9"
+                className="flex min-h-[340px] w-full max-w-3xl shrink-0 snap-center flex-col rounded-3xl border border-slate-200/90 bg-[#F8FAFC] p-5 shadow-sm transition-shadow duration-300 hover:shadow-lg dark:border-slate-700/80 dark:bg-[#14283b] sm:min-h-[360px] sm:p-8 lg:p-10"
               >
                 <div className="mb-5 flex items-start justify-between gap-3">
                   <Quote size={30} className="shrink-0 text-[#D4A853]/60" aria-hidden="true" />

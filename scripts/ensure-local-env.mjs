@@ -12,7 +12,7 @@ if (existsSync('.env')) {
     `POSTGRES_PASSWORD=${password}`,
     'POSTGRES_HOST_PORT=5432',
     `DATABASE_URL=postgres://meraki_app:${password}@localhost:5432/meraki_homes`,
-    'API_PORT=5000',
+    'API_PORT=5002',
     `SESSION_SECRET=${secret}`,
     'BOOTSTRAP_STAFF_NAME=',
     'BOOTSTRAP_STAFF_EMAIL=',

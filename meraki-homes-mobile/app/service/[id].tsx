@@ -59,6 +59,7 @@ export default function ServiceDetailScreen() {
       pathname: '/booking',
       params: {
         serviceId: id,
+        ...(service?.category?.id ? { categoryId: service.category.id } : {}),
         source: selectedPackage ? 'package' : 'service',
         ...(selectedPackage ? { packageId: selectedPackage.id } : {}),
       },

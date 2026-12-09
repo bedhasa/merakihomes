@@ -1,6 +1,5 @@
 import React from 'react';
 import { CatalogueService } from '@shared/types';
-import { groupByCategory } from '@shared/utils/catalogue';
 import { HeroSection } from './HeroSection';
 import { CategoryGrid } from './CategoryGrid';
 import { WhyChooseUs } from './WhyChooseUs';
@@ -41,10 +40,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       <CategoryGrid services={services} servicesState={servicesState} onCategory={onCategory} />
 
       {/* 3. Who we are and existing trust metrics */}
-      <WhoWeAre
-        image={groupByCategory(services)[0]?.category.image || undefined}
-        onAboutClick={onAboutClick}
-      />
+      <WhoWeAre onAboutClick={onAboutClick} />
 
       {/* Existing booking guidance */}
       <HowItWorks onBookNow={() => onBookNow()} />

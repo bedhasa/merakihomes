@@ -27,11 +27,11 @@ export const Footer: React.FC<FooterProps> = ({ onPageChange, onBookNow, categor
   const t = useTranslations('footer');
   const tNav = useTranslations('nav');
   return (
-    <footer className="bg-[#102A43] text-white border-t border-white/10 pt-16 pb-12">
-      <div className="mx-auto max-w-7xl px-5 lg:px-8">
-        <div className="grid gap-12 sm:grid-cols-2 lg:grid-cols-5">
+    <footer className="border-t border-white/10 bg-[#102A43] pt-12 pb-8 text-white sm:pt-16 sm:pb-12">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-2 gap-x-5 gap-y-9 sm:gap-12 lg:grid-cols-5">
           {/* Brand Info & Mission (Col 1 & 2) */}
-          <div className="lg:col-span-2 space-y-4">
+          <div className="col-span-2 space-y-4 lg:col-span-2">
             <button
               onClick={() => onPageChange('home')}
               className="inline-flex rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853]"
@@ -89,7 +89,7 @@ export const Footer: React.FC<FooterProps> = ({ onPageChange, onBookNow, categor
                       if (onCategorySelect) onCategorySelect(category.id);
                       else onPageChange('services');
                     }}
-                    className="hover:text-[#D4A853] transition-colors text-left"
+                    className="inline-flex min-h-10 items-center py-1 text-left transition-colors hover:text-[#D4A853]"
                   >
                     {category.name}
                   </button>
@@ -103,21 +103,26 @@ export const Footer: React.FC<FooterProps> = ({ onPageChange, onBookNow, categor
             <h3 className="text-xs font-bold tracking-[.18em] uppercase text-[#D4A853] mb-4">
               {t('company')}
             </h3>
-            <ul className="space-y-2.5 text-sm text-white/75">
+            <ul className="space-y-1 text-sm text-white/75">
               {companyLinks.map((c) => (
                 <li key={c.id}>
                   <button
                     onClick={() => onPageChange(c.id)}
-                    className="hover:text-[#D4A853] transition-colors text-left"
+                    className="inline-flex min-h-10 items-center py-1 text-left transition-colors hover:text-[#D4A853]"
                   >
                     {'labelKey' in c ? tNav(c.labelKey) : t(c.footerKey)}
                   </button>
                 </li>
               ))}
+              <li>
+                <Link href="/careers" className="inline-flex min-h-10 items-center py-1 text-left transition-colors hover:text-[#D4A853]">
+                  Careers
+                </Link>
+              </li>
               <li className="pt-2">
                 <Link
                   href="/track-booking"
-                  className="hover:text-[#D4A853] transition-colors text-white font-medium"
+                  className="inline-flex min-h-10 items-center py-1 font-medium text-white transition-colors hover:text-[#D4A853]"
                 >
                   {t('trackExisting')}
                 </Link>
@@ -126,24 +131,24 @@ export const Footer: React.FC<FooterProps> = ({ onPageChange, onBookNow, categor
           </div>
 
           {/* Direct Contact & Staff Access (Col 5) */}
-          <div className="space-y-4">
+          <div className="col-span-2 space-y-4 sm:col-span-2 lg:col-span-1">
             <h3 className="text-xs font-bold tracking-[.18em] uppercase text-[#D4A853] mb-4">
               {t('contactSupport')}
             </h3>
 
             <div className="space-y-2 text-sm text-white/80">
               <p className="font-semibold text-white">{t('directDispatch')}</p>
-              <a href="tel:+251936259142" className="block hover:text-[#D4A853] transition-colors">
+              <a href="tel:+251936259142" className="inline-flex min-h-10 items-center py-1 hover:text-[#D4A853] transition-colors">
                 +251 936 259 142
               </a>
-              <a href="tel:+251913394404" className="block hover:text-[#D4A853] transition-colors">
+              <a href="tel:+251913394404" className="inline-flex min-h-10 items-center py-1 hover:text-[#D4A853] transition-colors">
                 +251 913 394 404
               </a>
             </div>
 
             <div className="space-y-1 text-sm text-white/80 pt-2">
               <p className="font-semibold text-white">{t('emailInquiries')}</p>
-              <a href="mailto:bdhsane@gmail.com" className="block hover:text-[#D4A853] transition-colors">
+              <a href="mailto:bdhsane@gmail.com" className="inline-flex min-h-10 items-center py-1 hover:text-[#D4A853] transition-colors">
                 bdhsane@gmail.com
               </a>
             </div>
@@ -164,7 +169,7 @@ export const Footer: React.FC<FooterProps> = ({ onPageChange, onBookNow, categor
         </div>
 
         {/* Bottom Bar */}
-        <div className="mt-14 pt-8 border-t border-white/10 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-white/60">
+        <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 text-center text-xs text-white/70 sm:mt-14 sm:flex-row sm:pt-8 sm:text-left">
           <p>{t('copyright', { year: new Date().getFullYear() })}</p>
 
           <p className="text-center md:text-right text-white/50 max-w-md">{t('disclaimer')}</p>

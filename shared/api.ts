@@ -150,6 +150,8 @@ export async function getServiceDetails(
       unit: string;
       durationMinutes: number;
       image: string;
+      displayOrder: number;
+      category: CatalogueCategory;
       pricing_type?: 'fixed' | 'quotation';
     };
     packages: Array<{

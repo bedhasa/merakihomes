@@ -1,32 +1,48 @@
 import React, { useMemo, useState } from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import { Image, ImageBackground, Pressable, ScrollView, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { api } from '../../src/lib/api';
 import type { Service } from '../../src/lib/types';
 import { fromPriceLabel } from '../../src/lib/price';
 import { C, Empty, Field, Loading, Page, Title, Card, Button } from '../../src/components/ui';
+import { mobileCategoryGroups } from '../../src/lib/mobileCategories';
 
 export default function ServicesScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ category?: string }>();
   const [search, setSearch] = useState('');
+  const [categoryId, setCategoryId] = useState<string | null>(params.category || null);
   const query = useQuery({
     queryKey: ['services'],
     queryFn: () => api<{ services: Service[] }>('/services', {}, false),
   });
-  const filtered = useMemo(
-    () =>
-      query.data?.services.filter((s) =>
-        `${s.name} ${s.description}`.toLowerCase().includes(search.toLowerCase()),
-      ) || [],
-    [query.data, search],
-  );
+  const groups = useMemo(() => mobileCategoryGroups(query.data?.services || []), [query.data]);
+  const filtered = useMemo(() => {
+    const text = search.trim().toLowerCase();
+    return (categoryId ? groups.filter((group) => group.id === categoryId) : groups)
+      .flatMap((group) => group.services)
+      .filter((service) => !text || `${service.name} ${service.description}`.toLowerCase().includes(text));
+  }, [groups, categoryId, search]);
+  const selectedCategory = groups.find((group) => group.id === categoryId);
   return (
     <Page>
-      <Title subtitle="Choose one or more services. Pricing comes from the live catalogue.">
+      <Title subtitle="Explore our home services by category. Choose a service to see details and pricing.">
         Service catalogue
       </Title>
+      {selectedCategory ? (
+        <Pressable
+          onPress={() => {
+            setCategoryId(null);
+            router.setParams({ category: undefined });
+          }}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+        >
+          <Feather name="arrow-left" size={16} color={C.navy} />
+          <Text style={{ color: C.navy, fontSize: 13, fontWeight: '800' }}>All categories</Text>
+        </Pressable>
+      ) : null}
       <Field
         label="Search services"
         value={search}
@@ -34,6 +50,42 @@ export default function ServicesScreen() {
         placeholder="Cleaning, gardening, repairs…"
         returnKeyType="search"
       />
+      {!selectedCategory && !search.trim() ? (
+        <View style={{ gap: 10 }}>
+          {query.isLoading ? <Loading /> : query.isError ? (
+            <Empty
+              title="Catalogue unavailable"
+              body="The app could not reach the service catalogue."
+              action={<Button title="Retry" variant="outline" onPress={() => void query.refetch()} />}
+            />
+          ) : groups.map((group) => (
+            <Pressable key={group.id} onPress={() => setCategoryId(group.id)}>
+              <Card style={{ padding: 0, overflow: 'hidden' }}>
+                <ImageBackground
+                  source={group.record?.image || group.services[0]?.image
+                    ? { uri: group.record?.image || group.services[0]?.image || undefined }
+                    : undefined}
+                  resizeMode="cover"
+                  style={{ height: 142, justifyContent: 'flex-end', backgroundColor: C.navy }}
+                >
+                  <View style={{ ...({ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 } as const), backgroundColor: 'rgba(4,24,43,0.42)' }} />
+                  <View style={{ padding: 14, gap: 4 }}>
+                    <Text style={{ color: C.white, fontSize: 18, fontWeight: '900' }}>{group.label}</Text>
+                    <Text numberOfLines={2} style={{ color: '#F2F5F7', fontSize: 12, lineHeight: 18 }}>{group.record?.description || `${group.services.length} home services`}</Text>
+                    <Text style={{ color: '#FFE0A0', fontSize: 11, fontWeight: '800' }}>{group.services.length} services  ·  View services  ›</Text>
+                  </View>
+                </ImageBackground>
+              </Card>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      {selectedCategory ? (
+        <Title subtitle={selectedCategory.record?.description || `${selectedCategory.services.length} available services`}>
+          {selectedCategory.label}
+        </Title>
+      ) : null}
+      {selectedCategory || search.trim() ? <>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
         <Feather name="search" size={15} color={C.muted} />
         <Text style={{ fontSize: 11, color: C.muted }}>{filtered.length} available services</Text>
@@ -47,7 +99,14 @@ export default function ServicesScreen() {
           action={<Button title="Retry" variant="outline" onPress={() => void query.refetch()} />}
         />
       ) : filtered.length === 0 ? (
-        <Empty title="No matching services" body="Try another search or clear the field." />
+        <Empty
+          title={search.trim() ? 'No matching services' : 'No services listed yet'}
+          body={
+            search.trim()
+              ? 'Try another search or clear the field.'
+              : 'There are no active services in this category right now.'
+          }
+        />
       ) : (
         <View style={{ gap: 12 }}>
           {filtered.map((s) => (
@@ -95,6 +154,7 @@ export default function ServicesScreen() {
           ))}
         </View>
       )}
+      </> : null}
     </Page>
   );
 }

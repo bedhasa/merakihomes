@@ -20,6 +20,22 @@ export function LanguageSwitcher({ className = '', compact = false }: Props) {
     am: t('amharic'),
   };
 
+  if (compact) {
+    return (
+      <label className={`inline-flex items-center ${className}`}>
+        <span className="sr-only">{t('language')}</span>
+        <select
+          aria-label={t('language')}
+          value={locale}
+          onChange={(event) => router.replace(pathname, { locale: event.target.value as UiLocale })}
+          className="min-h-10 w-[4.25rem] rounded-lg border border-slate-200 bg-white px-1.5 text-center text-xs font-semibold text-[#102A43] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] dark:border-slate-600 dark:bg-[#173A58] dark:text-white"
+        >
+          {uiLocales.map((code) => <option key={code} value={code}>{code === 'en' ? 'EN' : 'አማ'}</option>)}
+        </select>
+      </label>
+    );
+  }
+
   return (
     <div role="group" aria-label={t('language')} className={`inline-flex items-center gap-1 ${className}`}>
       {uiLocales.map((code) => {

@@ -18,6 +18,7 @@ import {
   type ConfirmedCustomerLocation,
 } from '../src/components/CustomerLocationPicker';
 import { locationFromParams } from '../src/lib/serviceLocation';
+import { mobileCategoryGroups } from '../src/lib/mobileCategories';
 
 type Detail = { service: Service; packages: ServicePackage[]; questions: ServiceQuestion[] };
 const contactSchema = z.object({
@@ -27,7 +28,7 @@ const contactSchema = z.object({
 });
 type Contact = z.infer<typeof contactSchema>;
 type Selection = { mode: 'meraki_matched' | 'customer_selected'; workerId?: string };
-type BookingStep = 0 | 1 | 2 | 3 | 4;
+type BookingStep = 0 | 1 | 2;
 const initialDate = () => {
   const d = new Date(Date.now() + 48 * 60 * 60 * 1000);
   d.setHours(9, 0, 0, 0);
@@ -43,7 +44,6 @@ export default function BookingScreen() {
     packageId,
     workerId,
     requestedStart,
-    source,
     latitude,
     longitude,
     formattedAddress,
@@ -58,7 +58,6 @@ export default function BookingScreen() {
     packageId?: string;
     workerId?: string;
     requestedStart?: string;
-    source?: string;
     latitude?: string;
     longitude?: string;
     formattedAddress?: string;
@@ -93,7 +92,8 @@ export default function BookingScreen() {
   });
   const demoPayments = publicConfig.data?.demoPayments === true;
   const [selectedIds, setSelectedIds] = useState<string[]>(serviceId ? [serviceId] : []);
-  const [step, setStep] = useState<BookingStep>(serviceId ? (packageId ? 1 : 0) : 0);
+  const [step, setStep] = useState<BookingStep>(0);
+  const [activeCategory, setActiveCategory] = useState(categoryId || '');
   const [date, setDate] = useState(() =>
     requestedStart && Number.isFinite(Date.parse(requestedStart)) ? new Date(requestedStart) : initialDate(),
   );
@@ -160,6 +160,13 @@ export default function BookingScreen() {
     })),
   });
   const services = catalog.data?.services || [];
+  const categoryGroups = useMemo(() => mobileCategoryGroups(services), [services]);
+  const selectedCategoryId =
+    activeCategory ||
+    services.find((item) => item.id === selectedIds[0])?.category?.id ||
+    categoryGroups[0]?.id ||
+    '';
+  const categoryServices = categoryGroups.find((group) => group.id === selectedCategoryId)?.services || [];
   const workerQueries = useQueries({
     queries: selectedIds.map((id, i) => {
       const item = services.find((s) => s.id === id);
@@ -209,15 +216,7 @@ export default function BookingScreen() {
   const setAnswer = (service: string, key: string, value: string) =>
     setAnswers((old) => ({ ...old, [service]: { ...old[service], [key]: value } }));
   const toggleService = (id: string) => {
-    setSelectedIds((old) =>
-      old.includes(id)
-        ? old.length > 1
-          ? old.filter((x) => x !== id)
-          : old
-        : old.length < 8
-          ? [...old, id]
-          : old,
-    );
+    setSelectedIds([id]);
     setCheckWorkers(false);
   };
   const submit = handleSubmit(async (contact) => {
@@ -345,7 +344,7 @@ export default function BookingScreen() {
       submitLock.current = false;
     }
   });
-  const visibleSteps = ['Service', 'Details', 'Location', 'Professional', 'Review'];
+  const visibleSteps = ['Service', 'Location & time', 'Review & send'];
   const goNext = () => {
     setError('');
     if (step === 0 && !selectedIds.length) {
@@ -356,7 +355,7 @@ export default function BookingScreen() {
       setError('Wait for the selected service details to load.');
       return;
     }
-    if (step === 1) {
+    if (step === 0) {
       for (const { id, service, detail } of chosen) {
         if (!detail) {
           setError(`Could not load ${service.name} questions. Retry the service details.`);
@@ -375,7 +374,7 @@ export default function BookingScreen() {
         }
       }
     }
-    if (step === 2 && (!area.trim() || !address.trim() || date.getTime() <= Date.now())) {
+    if (step === 1 && (!area.trim() || !address.trim() || date.getTime() <= Date.now())) {
       setError(
         date.getTime() <= Date.now()
           ? 'Choose a future preferred visit time.'
@@ -383,14 +382,7 @@ export default function BookingScreen() {
       );
       return;
     }
-    if (
-      step === 3 &&
-      chosen.some(({ id }) => selections[id]?.mode === 'customer_selected' && !selections[id]?.workerId)
-    ) {
-      setError('Select an available professional or choose “Let Meraki Homes choose”.');
-      return;
-    }
-    setStep((s) => Math.min(4, s + 1) as BookingStep);
+    setStep((s) => Math.min(2, s + 1) as BookingStep);
   };
   const simulatePayment = async (outcome: 'success' | 'failed' | 'cancelled') => {
     if (!success || !success.total) return;
@@ -733,14 +725,11 @@ export default function BookingScreen() {
           </Card>
         ) : null}
         <Button
-          title="View booking details"
+          title={customer ? 'View booking details' : 'View request details'}
           variant="navy"
-          onPress={() =>
-            router.push({
-              pathname: '/booking-details/[reference]',
-              params: { reference: success.reference },
-            })
-          }
+          onPress={() => customer
+            ? router.push({ pathname: '/booking-details/[reference]', params: { reference: success.reference } })
+            : router.push({ pathname: '/guest-booking', params: { reference: success.reference } })}
         />
         <Button title="Back to home" variant="outline" onPress={() => router.replace('/(tabs)')} />
       </Page>
@@ -749,14 +738,21 @@ export default function BookingScreen() {
     <>
       <Card>
         <Text style={{ fontWeight: '900', color: C.navy }}>Choose a service</Text>
-        {categoryId ? (
-          <Text style={{ fontSize: 12, color: C.slate }}>Category preference: {categoryId}</Text>
-        ) : null}
         <Text style={{ fontSize: 12, color: C.slate }}>
-          Select one or more services. We’ll only ask the questions configured for each service.
+          Choose a service. We’ll ask only the questions needed for that service.
         </Text>
-        {services.map((s) => {
-          const active = selectedIds.includes(s.id);
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          {categoryGroups.map((group) => (
+            <Chip
+              key={group.id}
+              title={group.label}
+              active={selectedCategoryId === group.id}
+              onPress={() => setActiveCategory(group.id)}
+            />
+          ))}
+        </ScrollView>
+        {categoryServices.map((s) => {
+          const active = selectedIds[0] === s.id;
           return (
             <Pressable
               key={s.id}
@@ -770,17 +766,24 @@ export default function BookingScreen() {
                 gap: 10,
               }}
             >
-              {active ? (
-                <Feather name="check-circle" size={19} color={C.gold} />
+              {s.image ? (
+                <Image
+                  source={{ uri: s.image }}
+                  style={{ width: 48, height: 48, borderRadius: 10, backgroundColor: C.canvas }}
+                />
               ) : (
-                <Feather name="circle" size={19} color={C.muted} />
+                <View style={{ width: 48, height: 48, borderRadius: 10, backgroundColor: C.canvas }} />
               )}
               <View style={{ flex: 1 }}>
                 <Text style={{ color: C.navy, fontWeight: '800', fontSize: 13 }}>{s.name}</Text>
+                <Text numberOfLines={2} style={{ fontSize: 11, color: C.slate }}>
+                  {s.description}
+                </Text>
                 <Text style={{ fontSize: 11, color: C.muted }}>
                   {fromPriceLabel(s, 'Custom quote after review')} · {s.durationMinutes} min
                 </Text>
               </View>
+              <Feather name={active ? 'check-circle' : 'circle'} size={19} color={active ? C.gold : C.muted} />
             </Pressable>
           );
         })}
@@ -1083,7 +1086,7 @@ export default function BookingScreen() {
             title="Change"
             variant="outline"
             style={{ minHeight: 36, paddingHorizontal: 10 }}
-            onPress={() => setStep(2)}
+            onPress={() => setStep(1)}
           />
         </View>
         <Text style={{ fontSize: 12, color: C.slate }}>
@@ -1092,25 +1095,10 @@ export default function BookingScreen() {
         <Text style={{ fontSize: 12, color: C.slate }}>Preferred: {date.toLocaleString()}</Text>
       </Card>
       <Card>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text style={{ fontWeight: '900', color: C.navy }}>Professional</Text>
-          <Button
-            title="Change"
-            variant="outline"
-            style={{ minHeight: 36, paddingHorizontal: 10 }}
-            onPress={() => setStep(3)}
-          />
-        </View>
-        {chosen.map(({ id, service }) => (
-          <Text key={id} style={{ fontSize: 12, color: C.slate }}>
-            {service.name}:{' '}
-            {selections[id]?.mode === 'customer_selected'
-              ? workerQueries[selectedIds.indexOf(id)]?.data?.workers.find(
-                  (w) => w.id === selections[id]?.workerId,
-                )?.name || 'Preferred professional'
-              : 'Let Meraki Homes choose'}
-          </Text>
-        ))}
+        <Text style={{ fontWeight: '900', color: C.navy }}>Professional match</Text>
+        <Text style={{ fontSize: 12, color: C.slate, lineHeight: 18 }}>
+          Meraki Homes will match your request with a suitable professional. Our team confirms the appointment after review.
+        </Text>
       </Card>
       <Card>
         <Text style={{ fontWeight: '900', color: C.navy }}>Your contact details</Text>
@@ -1168,7 +1156,7 @@ export default function BookingScreen() {
       </Card>
     </>
   );
-  const stepContent = [serviceStep, detailStep, locationStep, professionalStep, reviewStep][step];
+  const stepContent = [<>{serviceStep}{detailStep}</>, locationStep, reviewStep, professionalStep][step];
   return (
     <Page>
       <Title subtitle="A few quick steps. Your request stays pending until Operations reviews it.">
@@ -1216,16 +1204,12 @@ export default function BookingScreen() {
             style={{ flex: 1 }}
           />
         ) : null}
-        {step < 4 ? (
+        {step < 2 ? (
           <Button title="Continue" onPress={goNext} style={{ flex: 2 }} />
         ) : (
           <Button title="Submit request" onPress={submit} loading={isSubmitting} style={{ flex: 2 }} />
         )}
       </View>
-      <Text style={{ fontSize: 10, color: C.muted, textAlign: 'center' }}>
-        Started from: {source || (serviceId ? 'service' : 'bookings')}
-        {categoryId ? ` · category ${categoryId}` : ''}
-      </Text>
       <CustomerLocationPicker
         visible={locationPickerOpen}
         initial={selectedLocation || undefined}

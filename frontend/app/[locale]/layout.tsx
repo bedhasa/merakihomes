@@ -4,6 +4,7 @@ import { NextIntlClientProvider, hasLocale } from 'next-intl';
 import { getMessages, getTranslations, setRequestLocale } from 'next-intl/server';
 import { Noto_Sans_Ethiopic } from 'next/font/google';
 import { ThemeProvider } from '../../src/contexts/ThemeContext';
+import { LocaleDocument } from '../../src/contexts/LocaleDocument';
 import { routing } from '../../src/i18n/routing';
 
 const notoSansEthiopic = Noto_Sans_Ethiopic({
@@ -61,7 +62,11 @@ export default async function LocaleLayout({ children, params }: Props) {
       </head>
       <body className={`${notoSansEthiopic.variable} font-sans antialiased`}>
         <NextIntlClientProvider locale={locale} messages={messages}>
-          <ThemeProvider>{children}</ThemeProvider>
+          <ThemeProvider>
+            <LocaleDocument locale={locale} className={`${notoSansEthiopic.variable} min-h-screen`}>
+              {children}
+            </LocaleDocument>
+          </ThemeProvider>
         </NextIntlClientProvider>
       </body>
     </html>

@@ -20,18 +20,19 @@ import {
 import { useAuth } from '../../src/context/AuthContext';
 
 type BookingTab = 'new' | 'track';
+type LookupMode = 'reference' | 'phone';
 type LookupBooking = {
   reference: string;
   status: string;
   serviceName: string;
   requestedStart: string;
   createdAt: string;
-  totalAmount: number | string | null;
-  currency: string;
-  amountPaid: number | string;
-  remainingBalance: number | string;
+  totalAmount?: number | string | null;
+  currency?: string;
+  amountPaid?: number | string;
+  remainingBalance?: number | string;
 };
-type LookupResponse = { booking?: LookupBooking };
+type LookupResponse = { booking?: LookupBooking; bookings?: LookupBooking[] };
 
 export default function BookingsScreen() {
   const { customer } = useAuth();
@@ -39,6 +40,7 @@ export default function BookingsScreen() {
   const [tab, setTab] = useState<BookingTab>('new');
   const [reference, setReference] = useState('');
   const [phone, setPhone] = useState('');
+  const [lookupMode, setLookupMode] = useState<LookupMode>('reference');
   const [results, setResults] = useState<LookupBooking[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -49,25 +51,37 @@ export default function BookingsScreen() {
     enabled: !!customer && tab === 'track',
   });
 
-  // Guest lookup needs both the booking reference and the phone used for the request (phone-only search was removed).
   const lookup = async () => {
     setError('');
     setResults([]);
     setSelected(null);
+    if (lookupMode === 'reference' && !/^MRK-[A-Z0-9]{12}$/i.test(reference.trim())) {
+      setError('Enter the booking reference shown after submission.');
+      return;
+    }
+    if (lookupMode === 'phone' && (phone.replace(/\D/g, '').length < 7 || phone.replace(/\D/g, '').length > 15)) {
+      setError('Enter the phone number used when booking.');
+      return;
+    }
     setLooking(true);
     try {
       const data = await api<LookupResponse>(
         '/bookings/lookup',
-        postJson({ mode: 'reference', reference: reference.trim().toUpperCase(), phone: phone.trim() }),
+        postJson(
+          lookupMode === 'reference'
+            ? { mode: 'reference', reference: reference.trim().toUpperCase() }
+            : { mode: 'phone', phone: phone.trim() },
+        ),
         false,
       );
       if (data.booking) setResults([data.booking]);
-      else setError('No booking matches that reference and phone number.');
+      else if (data.bookings?.length) setResults(data.bookings);
+      else setError('No booking matched. Check the information and try again.');
     } catch (e) {
       setError(
         e instanceof ApiError
           ? e.message
-          : 'Could not look up the booking. Check the reference and phone number and try again.',
+          : 'Could not look up the booking. Check the information and try again.',
       );
     } finally {
       setLooking(false);
@@ -86,8 +100,8 @@ export default function BookingsScreen() {
           <Card>
             <Text style={{ color: C.navy, fontSize: 17, fontWeight: '900' }}>Book a home service</Text>
             <Text style={{ color: C.slate, fontSize: 13, lineHeight: 20 }}>
-              Choose a service, tell us what you need, pick a preferred specialist, and send your request. You
-              can choose a full or partial demo payment after submission.
+              Choose a service, add your location and preferred time, then send your request. Meraki Homes
+              will match a suitable professional.
             </Text>
             <Button
               title="Start a new booking"
@@ -99,8 +113,7 @@ export default function BookingsScreen() {
           ) : (
             <>
               <Text style={{ color: C.muted, fontSize: 12, lineHeight: 18 }}>
-                Already submitted a request? Open Track booking to find it with your booking reference and
-                phone number.
+                Already submitted a request? Open Track booking and search by reference or phone number.
               </Text>
               <Button
                 title="Guest lookup screen"
@@ -114,21 +127,31 @@ export default function BookingsScreen() {
         <>
           <Card>
             <Text style={{ color: C.navy, fontWeight: '900', fontSize: 15 }}>Find your booking</Text>
-            <Field
-              label="Booking reference"
-              value={reference}
-              onChangeText={(v) => setReference(v.toUpperCase())}
-              autoCapitalize="characters"
-              placeholder="MRK-XXXXXXXXXXXX"
-            />
-            <Field
-              label="Phone number used when booking"
-              value={phone}
-              onChangeText={setPhone}
-              keyboardType="phone-pad"
-              placeholder="+251…"
-            />
-            <Button title="Track booking" onPress={() => void lookup()} loading={looking} />
+            <Text style={{ color: C.slate, fontSize: 12, lineHeight: 18 }}>
+              Choose one way to search. You do not need both details.
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Chip title="Reference number" active={lookupMode === 'reference'} onPress={() => setLookupMode('reference')} />
+              <Chip title="Phone number" active={lookupMode === 'phone'} onPress={() => setLookupMode('phone')} />
+            </View>
+            {lookupMode === 'reference' ? (
+              <Field
+                label="Booking reference"
+                value={reference}
+                onChangeText={(v) => setReference(v.toUpperCase())}
+                autoCapitalize="characters"
+                placeholder="MRK-XXXXXXXXXXXX"
+              />
+            ) : (
+              <Field
+                label="Phone number used when booking"
+                value={phone}
+                onChangeText={setPhone}
+                keyboardType="phone-pad"
+                placeholder="+251…"
+              />
+            )}
+            <Button title="Find booking" onPress={() => void lookup()} loading={looking} />
             {error ? <ErrorBanner message={error} /> : null}
           </Card>
           {customer ? (
@@ -186,8 +209,9 @@ export default function BookingsScreen() {
               requestedAt={b.requestedStart}
               total={b.totalAmount}
               currency={b.currency || 'ETB'}
-              paid={Number(b.amountPaid)}
-              balance={Number(b.remainingBalance)}
+              paid={Number(b.amountPaid || 0)}
+              balance={Number(b.remainingBalance || 0)}
+              showFinancial={Boolean(b.currency)}
               expanded={selected === b.reference}
               onPress={() => setSelected(selected === b.reference ? null : b.reference)}
             >
@@ -216,6 +240,7 @@ function BookingReceiptCard({
   onPress,
   expanded,
   children,
+  showFinancial = true,
 }: {
   reference: string;
   serviceName: string;
@@ -228,6 +253,7 @@ function BookingReceiptCard({
   onPress: () => void;
   expanded?: boolean;
   children?: React.ReactNode;
+  showFinancial?: boolean;
 }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress}>
@@ -250,23 +276,25 @@ function BookingReceiptCard({
           <ReceiptLine label="Service" value={serviceName} />
           <ReceiptLine label="Preferred visit" value={new Date(requestedAt).toLocaleString()} />
           <ReceiptLine label="Request status" value={status.replaceAll('_', ' ')} />
-          <View
-            style={{ borderTopWidth: 1, borderStyle: 'dashed', borderColor: C.border, marginVertical: 2 }}
-          />
-          <ReceiptLine
-            label="Estimate"
-            value={total == null ? 'Quote after review' : `${Number(total).toLocaleString()} ${currency}`}
-          />
-          <ReceiptLine
-            label="Paid"
-            value={`${paid.toLocaleString()} ${currency}`}
-            valueColor={paid > 0 ? C.green : C.muted}
-          />
-          <ReceiptLine
-            label="Outstanding"
-            value={total == null ? 'Pending quote' : `${balance.toLocaleString()} ${currency}`}
-            valueColor={balance > 0 ? C.red : C.green}
-          />
+          {showFinancial ? (
+            <>
+              <View style={{ borderTopWidth: 1, borderStyle: 'dashed', borderColor: C.border, marginVertical: 2 }} />
+              <ReceiptLine
+                label="Estimate"
+                value={total == null ? 'Quote after review' : `${Number(total).toLocaleString()} ${currency}`}
+              />
+              <ReceiptLine
+                label="Paid"
+                value={`${paid.toLocaleString()} ${currency}`}
+                valueColor={paid > 0 ? C.green : C.muted}
+              />
+              <ReceiptLine
+                label="Outstanding"
+                value={total == null ? 'Pending quote' : `${balance.toLocaleString()} ${currency}`}
+                valueColor={balance > 0 ? C.red : C.green}
+              />
+            </>
+          ) : null}
           {children}
           {expanded ? (
             <Text style={{ fontSize: 10, color: C.muted }}>

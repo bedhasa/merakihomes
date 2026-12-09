@@ -12,6 +12,8 @@ export type Service = {
   rating?: number;
   reviewsCount?: number;
   fromPrice?: { amount: number; currency: string } | null;
+  category?: { id: string; name: string; description?: string; image?: string; displayOrder?: number };
+  displayOrder?: number;
 };
 export type ServicePackage = {
   id: string;

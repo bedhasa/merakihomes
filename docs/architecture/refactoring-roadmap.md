@@ -35,7 +35,7 @@ The project owner made these decisions. They supersede the 🔒 markers on the m
 | Production build | **Done:** catch-all page set to `force-dynamic`. Every page returned 500 under `next start` before this. | — |
 | Hero WebM | Re-encode VP9 at a higher CRF (about 38) so the WebM is smaller than the MP4. | — |
 | Client IP for rate limits | **Approved:** the website proxy passes the visitor IP in a header signed with a shared secret; the API trusts Railway's single hop for direct (mobile) traffic. **First step:** temporary header logging, deployed once to confirm Railway's forwarding headers. | 1.11, 6.6 / TD-010 |
-| Booking lookup | **Approved:** reference + phone only. Phone-only lookup is removed, and receipts no longer include the customer's name or phone. | 1.12 / TD-011 |
+| Booking lookup | Guest tracking accepts a reference or phone search. Phone searches are rate-limited and return limited booking summaries without address or neighborhood. | Updated 2026-12-09 / TD-011 |
 | Demo payments | **Approved:** `DEMO_PAYMENTS_ENABLED`, off by default in production. The live site shows "our team will confirm payment with you" instead. | 1.12 / TD-011 |
 | Professional location | **Approved:** public endpoints return coordinates rounded to about 100 m plus distance. Exact location stays limited to consented booking sharing. | 1.13 / TD-012 |
 | Item cancellation | **Approved:** cancelling an item also cancels its active worker assignments. | 1.14 / TD-002 |
@@ -238,7 +238,7 @@ Kept deliberately:
 
 | Change | Where |
 |---|---|
-| Lookup needs reference **and** phone. Phone-only and reference-only modes return 400 `LOOKUP_DETAILS_REQUIRED`; a mismatch returns 404 `LOOKUP_NOT_FOUND`. Response shapes are unchanged. | `backend/index.mjs`, `shared/api.ts`, `frontend/src/booking/RequestStatusLookup.tsx`, `meraki-homes-mobile/app/(tabs)/bookings.tsx` |
+| Guest lookup accepts reference-only or phone-only searches. Phone search returns up to 10 limited summaries; existing reference-plus-phone clients remain supported. | `backend/index.mjs`, `meraki-homes-mobile/app/guest-booking.tsx`, `meraki-homes-mobile/app/(tabs)/bookings.tsx` |
 | Receipts (payment, idempotent replay, receipt lookup) no longer return `customerName` / `customerPhone`. | `backend/index.mjs`, `shared/api.ts`, `DemoPaymentStep.tsx` |
 | `DEMO_PAYMENTS_ENABLED` switch: unset means on outside production and **off when `NODE_ENV=production`**. When off, the demo-payment route returns 403 `DEMO_PAYMENTS_DISABLED`. New `GET /api/public-config` returns `{demoPayments}`. Website and mobile hide the payment step and show "our team will confirm payment with you". | `backend/index.mjs`, `RequestFlow.tsx`, `meraki-homes-mobile/app/booking.tsx`, `.env.example` |
 | Cancelling an item cancels its `assigned`/`confirmed` worker assignments (mirrors booking-level cancel). | `backend/index.mjs` |

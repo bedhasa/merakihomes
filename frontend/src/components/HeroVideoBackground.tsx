@@ -43,6 +43,8 @@ export type HeroVideoBackgroundProps = {
   className?: string;
   /** Classes for the readability scrim between the media and the content. */
   overlayClassName?: string;
+  /** Responsive object-position classes shared by the poster and video frame. */
+  mediaClassName?: string;
   children?: React.ReactNode;
 };
 
@@ -60,6 +62,7 @@ export function HeroVideoBackground({
   mp4Src = '/media/hero.mp4',
   className = '',
   overlayClassName = 'bg-gradient-to-r from-[#0b1724]/85 via-[#0b1724]/60 to-[#0b1724]/25',
+  mediaClassName = 'object-center',
   children,
 }: HeroVideoBackgroundProps) {
   // Start with "poster only" so server and first client render match; decide after mount.
@@ -110,7 +113,7 @@ export function HeroVideoBackground({
         aria-hidden="true"
         fetchPriority="high"
         decoding="async"
-        className="pointer-events-none absolute inset-0 -z-20 h-full w-full select-none object-cover"
+        className={`pointer-events-none absolute inset-0 -z-20 h-full w-full select-none object-cover ${mediaClassName}`}
       />
 
       {showVideo && (
@@ -128,7 +131,7 @@ export function HeroVideoBackground({
           disableRemotePlayback
           onPlaying={() => setVideoPlaying(true)}
           onError={handleFailure}
-          className={`pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover transition-opacity duration-700 ${videoPlaying ? 'opacity-100' : 'opacity-0'}`}
+          className={`pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover transition-opacity duration-700 ${mediaClassName} ${videoPlaying ? 'opacity-100' : 'opacity-0'}`}
         >
           <source src={webmSrc} type="video/webm" />
           {/* With <source> children, load failures fire on the sources, not on <video>; the last one failing means none worked. */}

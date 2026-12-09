@@ -35,7 +35,7 @@ Line numbers refer to `backend/index.mjs` unless another file is named. That fil
 | TD-008 | `payments.status` default violates its own CHECK | Low | Confirmed (latent) | Needs approval (migration) |
 | TD-009 | Invalid UUIDs and unique violations return HTTP 500 | Medium | Confirmed | Fixed (2026-11-25) |
 | TD-010 | Rate limiting is ineffective behind the proxy (`trust proxy` unset) | Critical | Confirmed in code; impact depends on topology | Needs approval |
-| TD-011 | Unverified phone lookup exposes bookings; reference + phone enables payments and receipts | Critical | Confirmed | Fixed (2026-11-27): reference + phone only, no PII on receipts, demo payments off in production |
+| TD-011 | Unverified phone lookup exposes bookings; reference + phone enables payments and receipts | Critical | Confirmed | Updated (2026-12-09): phone lookup returns rate-limited summaries without location data; payment ownership checks remain separate |
 | TD-012 | Public professional endpoints expose exact live coordinates | High | Confirmed | Fixed (2026-11-27) |
 | TD-013 | Next.js API proxy: header pass-through, no timeout, `content-encoding`, `..` segments | Medium | Confirmed | Partly fixed (2026-11-25): timeout, encoding, `..` segments; header allow-list open |
 | TD-014 | Worker-change proposal can create several proposals per request | Medium | Potential | Open |

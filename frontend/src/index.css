@@ -21,6 +21,127 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+.testimonials-scroll-track {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.testimonials-scroll-track::-webkit-scrollbar {
+  display: none;
+}
+
+/* Keep the full public site inside the viewport on narrow phones. */
+#public-site {
+  width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+}
+#public-site main,
+#public-site main > *,
+#public-site footer {
+  min-width: 0;
+  max-width: 100%;
+}
+#public-site img,
+#public-site video,
+#public-site iframe {
+  max-width: 100%;
+}
+@media (max-width: 380px) {
+  #public-site main > section,
+  #public-site footer {
+    scroll-margin-top: 4rem;
+  }
+  #public-site .testimonials-scroll-track {
+    padding-inline: 0.25rem;
+  }
+}
+
+@keyframes meraki-auth-enter {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes meraki-auth-panel-in {
+  from { opacity: 0; transform: translate3d(20px, 0, 0); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes meraki-auth-visual-in {
+  from { opacity: .72; transform: translate3d(-18px, 0, 0) scale(.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes meraki-auth-cleaner-in {
+  from { opacity: 0; transform: translate3d(0, 22px, 0) scale(.97); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes meraki-auth-copy-in {
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes meraki-auth-float {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -14px, 0); }
+}
+@keyframes meraki-auth-glow {
+  0%, 100% { opacity: .38; transform: scale(.96); }
+  50% { opacity: .72; transform: scale(1.04); }
+}
+.meraki-auth-shell { animation: meraki-auth-enter .45s cubic-bezier(.22,.75,.25,1) both; }
+.meraki-auth-form { animation: meraki-auth-panel-in .48s .06s cubic-bezier(.22,.75,.25,1) both; }
+.meraki-auth-visual { isolation: isolate; }
+.meraki-auth-visual { animation: meraki-auth-visual-in .55s .04s cubic-bezier(.22,.75,.25,1) both; }
+.meraki-auth-copy { animation: meraki-auth-copy-in .42s .12s ease-out both; }
+.meraki-auth-copy { max-width: 78%; }
+.meraki-auth-cleaner-wrap { position:absolute; z-index:1; right:-4%; bottom:-5%; width:55%; height:77%; display:flex; align-items:flex-end; justify-content:center; pointer-events:none; animation:meraki-auth-cleaner-in .65s .12s cubic-bezier(.22,.75,.25,1) both; }
+.meraki-auth-cleaner { display:block; width:100%; height:100%; object-fit:contain; object-position:center bottom; filter:drop-shadow(0 16px 24px rgba(4,16,29,.24)); }
+.meraki-auth-image-glow { position:absolute; z-index:0; right:5%; bottom:5%; width:48%; height:45%; border-radius:50%; background:radial-gradient(ellipse,rgba(212,168,83,.27),rgba(212,168,83,0) 72%); }
+.meraki-auth-orb { position:absolute; z-index:0; border:1px solid rgba(229,200,131,.28); border-radius:9999px; pointer-events:none; }
+.meraki-auth-orb-one { width:360px; height:360px; right:-160px; top:12%; background:radial-gradient(circle,rgba(212,168,83,.2),rgba(212,168,83,0) 68%); animation:meraki-auth-float 8s ease-in-out infinite; }
+.meraki-auth-orb-two { width:210px; height:210px; right:-92px; bottom:-78px; border-color:rgba(255,255,255,.14); box-shadow:0 0 0 24px rgba(255,255,255,.025),0 0 0 48px rgba(255,255,255,.02); animation:meraki-auth-glow 7s ease-in-out infinite; }
+.meraki-auth-dots { position:absolute; left:40px; bottom:38px; display:flex; gap:7px; }
+.meraki-auth-dots i { width:7px; height:7px; border-radius:99px; background:#D4A853; opacity:.48; }
+.meraki-auth-dots i:first-child { width:24px; opacity:1; }
+.meraki-auth-input { border-color:#dbe3eb; border-radius:12px; transition:border-color .2s,box-shadow .2s,background-color .2s; }
+.meraki-auth-input:focus { border-color:#D4A853; background:#fff; box-shadow:0 0 0 4px rgba(212,168,83,.16); }
+.meraki-auth-submit { min-height:52px; margin-top:6px; border-radius:12px; background:linear-gradient(110deg,#102A43,#173A58); box-shadow:0 10px 22px -12px rgba(16,42,67,.8); transition:transform .2s,box-shadow .2s,background .2s; }
+.meraki-auth-submit:hover { transform:translateY(-2px); box-shadow:0 16px 26px -14px rgba(16,42,67,.85); background:linear-gradient(110deg,#173A58,#214d72); }
+.meraki-auth-submit:disabled { transform:none; }
+@media (max-width:767px) {
+ .meraki-auth { min-height:calc(100dvh - 4rem); }
+ .meraki-auth-shell { max-width:520px; }
+ .meraki-auth-visual { min-height:245px; }
+ .meraki-auth-copy { max-width:64%; }
+ .meraki-auth-cleaner-wrap { right:-2%; bottom:-3%; width:48%; height:80%; }
+ .meraki-auth-cleaner { object-position:center bottom; }
+ .meraki-auth-dots { display:none; }
+ .meraki-auth-register .meraki-auth-visual { order:1; }
+ .meraki-auth-register .meraki-auth-form { animation-delay:.15s; }
+}
+@media (max-width:380px) {
+ .meraki-auth { padding-inline:10px; }
+ .meraki-auth-shell { border-radius:18px; }
+ .meraki-auth-visual { min-height:230px; padding:20px; }
+ .meraki-auth-copy { max-width:68%; }
+ .meraki-auth-cleaner-wrap { right:-6%; width:47%; height:72%; }
+ .meraki-auth-shell > div { padding:24px 18px; }
+ .meraki-auth-form h1 { font-size:1.45rem; }
+}
+@media (min-width:768px) and (max-width:950px) {
+ .meraki-auth-copy { max-width:100%; }
+ .meraki-auth-cleaner-wrap { right:-8%; width:52%; height:66%; opacity:.88; }
+ .meraki-auth-shell { min-height:620px; }
+}
+@media (min-width:768px) and (max-height:760px) {
+ .meraki-auth { padding-block:20px; }
+ .meraki-auth-shell { min-height:560px; }
+ .meraki-auth-visual,.meraki-auth-shell > div { padding-block:32px; }
+ .meraki-auth-visual > .relative.z-10:first-of-type > div:first-child { margin-bottom:22px; }
+}
+@media (prefers-reduced-motion:reduce) {
+ .meraki-auth-shell,.meraki-auth-form,.meraki-auth-visual,.meraki-auth-copy,.meraki-auth-cleaner-wrap,.meraki-auth-orb { animation:none !important; }
+ .meraki-auth-input,.meraki-auth-submit { transition:none !important; }
+ .meraki-auth-submit:hover { transform:none; }
+}
+
 @layer components {
   .meraki-button {
     @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-[#102A43] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#173A58] focus:outline-none focus:ring-2 focus:ring-[#D4A853] focus:ring-offset-2;
@@ -52,6 +173,17 @@
   }
   html {
     scroll-behavior: smooth;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  [id] {
+    scroll-margin-top: 6rem;
   }
   html.dark {
     color-scheme: dark;

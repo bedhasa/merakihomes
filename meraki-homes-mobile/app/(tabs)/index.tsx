@@ -14,31 +14,16 @@ import { Feather } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { API_BASE_URL, api, ApiError } from '../../src/lib/api';
-import type { Address, Booking, Service } from '../../src/lib/types';
-import { fromPriceLabel } from '../../src/lib/price';
+import type { Booking, Service } from '../../src/lib/types';
 import { Button, C, Card, Empty, Loading, Page } from '../../src/components/ui';
 import { useAuth } from '../../src/context/AuthContext';
+import { mobileCategoryGroups } from '../../src/lib/mobileCategories';
 import { loadWorkerDirectory } from '../../src/lib/workerDirectory';
 import {
   HOME_PROMOTIONS_QUERY_KEY,
   fetchHomePromotions,
   type PromotionSummary,
 } from '../../src/lib/promotions';
-
-function serviceIcon(name: string): ComponentProps<typeof Feather>['name'] {
-  const value = name.toLowerCase();
-  if (/clean|maid|laundry/.test(value)) return 'wind';
-  if (/plumb|water/.test(value)) return 'tool';
-  if (/electric|solar/.test(value)) return 'zap';
-  if (/cook|food/.test(value)) return 'coffee';
-  if (/garden|outdoor/.test(value)) return 'feather';
-  if (/child|nanny/.test(value)) return 'smile';
-  return 'home';
-}
-
-function servicePrice(service: Service) {
-  return fromPriceLabel(service, 'Price after review');
-}
 
 const teamPromo = require('../../assets/meraki-team-promo.jpg');
 type PromoOffer = {
@@ -249,11 +234,6 @@ export default function HomeScreen() {
     queryFn: () => api<{ bookings: Booking[] }>('/customers/me/bookings'),
     enabled: !!customer,
   });
-  const addresses = useQuery({
-    queryKey: ['addresses'],
-    queryFn: () => api<{ addresses: Address[] }>('/customers/me/addresses'),
-    enabled: !!customer,
-  });
   const catalog = services.data?.services ?? [];
   const promotionQuery = useQuery({ queryKey: HOME_PROMOTIONS_QUERY_KEY, queryFn: fetchHomePromotions });
   const matchingWorkers = useQuery({
@@ -264,11 +244,10 @@ export default function HomeScreen() {
   const active = bookings.data?.bookings.find(
     (item) => !['completed', 'cancelled', 'rejected'].includes(item.status),
   );
-  const defaultAddress =
-    addresses.data?.addresses.find((item) => item.isDefault) ?? addresses.data?.addresses[0];
   const topWorkers = matchingWorkers.data?.workers.slice(0, 4) ?? [];
   const firstName = customer?.name?.trim().split(/\s+/)[0];
   const carouselWidth = Math.min(width, 640) - 40;
+  const categoryGroups = mobileCategoryGroups(catalog);
 
   const openService = (service: Service) =>
     router.push({ pathname: '/service/[id]', params: { id: service.id } });
@@ -291,37 +270,12 @@ export default function HomeScreen() {
         >
           <View style={{ flex: 1 }}>
             <Text style={{ color: C.muted, fontSize: 14 }}>
-              {customer ? 'Welcome back,' : 'Welcome to Meraki,'}
+              Welcome to Meraki,
             </Text>
             <Text style={{ color: C.navy, fontSize: 25, lineHeight: 31, fontWeight: '800' }}>
-              {customer ? firstName : 'Find home care'}
+              {customer ? firstName || 'Guest' : 'Guest'}
             </Text>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Choose a service location"
-            onPress={() => router.push(customer && defaultAddress ? '/(tabs)/profile' : '/(tabs)/nearby')}
-            style={{
-              minHeight: 42,
-              maxWidth: '60%',
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 8,
-              paddingHorizontal: 13,
-              borderRadius: 24,
-              backgroundColor: C.white,
-              borderColor: C.border,
-              borderWidth: 1,
-            }}
-          >
-            <Feather name="map-pin" size={15} color="#8B5E00" />
-            <Text numberOfLines={1} style={{ flexShrink: 1, color: C.ink, fontSize: 12, fontWeight: '600' }}>
-              {defaultAddress
-                ? `${defaultAddress.area || defaultAddress.subCity}, ${defaultAddress.city}`
-                : 'Choose location'}
-            </Text>
-            <Feather name="chevron-down" size={15} color={C.muted} />
-          </Pressable>
         </View>
 
         {!API_BASE_URL ? (
@@ -418,10 +372,10 @@ export default function HomeScreen() {
             <View
               style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}
             >
-              {catalog.slice(0, 4).map((service) => (
+              {categoryGroups.map((category) => (
                 <Pressable
-                  key={service.id}
-                  onPress={() => openService(service)}
+                  key={category.id}
+                  onPress={() => router.push({ pathname: '/(tabs)/services', params: { category: category.id } })}
                   style={{
                     width: '48%',
                     minHeight: 86,
@@ -446,17 +400,29 @@ export default function HomeScreen() {
                       backgroundColor: '#FFF2DB',
                     }}
                   >
-                    <Feather name={serviceIcon(service.name)} size={20} color="#8B5E00" />
+                    <Feather
+                      name={
+                        category.id === 'security'
+                          ? 'shield'
+                          : category.id === 'care-taker'
+                            ? 'heart'
+                            : category.id === 'maid'
+                              ? 'user'
+                              : 'wind'
+                      }
+                      size={20}
+                      color="#8B5E00"
+                    />
                   </View>
                   <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
                     <Text
                       numberOfLines={2}
                       style={{ color: C.ink, fontSize: 11, lineHeight: 14, fontWeight: '700' }}
                     >
-                      {service.name}
+                      {category.label}
                     </Text>
                     <Text numberOfLines={1} style={{ color: C.muted, fontSize: 10 }}>
-                      {servicePrice(service)}
+                      {category.services.length} services · Explore
                     </Text>
                   </View>
                 </Pressable>

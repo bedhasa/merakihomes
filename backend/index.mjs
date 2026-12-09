@@ -3051,38 +3051,48 @@ ${JSON.stringify(serviceContext)}`;
       });
     }),
   );
-  // TD-011: lookups need both the booking reference and the phone number used for it. Phone-only search
-  // (which listed every booking for any phone number) was removed. Response shapes are unchanged.
+  // Guest tracking accepts either the high-entropy booking reference or a phone-number search.
+  // Phone results intentionally contain summary fields only and are rate-limited above.
   app.post(
     '/api/bookings/lookup',
     lookupLimit,
     asyncRoute(async (req, res) => {
-      const { mode = 'reference', reference, phone } = req.body || {};
+      const { mode, reference, phone } = req.body || {};
+      const hasReference = typeof reference === 'string' && Boolean(reference.trim());
+      const hasPhone = typeof phone === 'string' && Boolean(phone.trim());
+      const lookupMode = mode || (hasReference ? 'reference' : 'phone');
       const normalized = normalizedPhone(phone);
       if (
-        (mode !== undefined && mode !== 'reference') ||
-        typeof reference !== 'string' ||
-        !reference.trim() ||
-        typeof phone !== 'string' ||
-        !phone.trim()
+        !['reference', 'phone'].includes(lookupMode) ||
+        (lookupMode === 'reference' && (!hasReference || (hasPhone && mode === 'phone'))) ||
+        (lookupMode === 'phone' && (!hasPhone || hasReference))
       )
         return apiError(
           res,
           400,
-          mode === 'phone' ? 'Enter the phone number used for your request.' : 'Enter a valid booking reference.',
+          'Enter either a booking reference or phone number, not both.',
           null,
           'LOOKUP_DETAILS_REQUIRED',
         );
       const notFound = () =>
-        apiError(res, 404, 'No request matches that reference and phone number.', null, 'LOOKUP_NOT_FOUND');
-      // Both are filled in. One that can't exist (a made-up reference, a too-short phone) is simply not found.
-      if (!/^MRK-[A-Z0-9]{12}$/i.test(reference.trim()) || normalized.length < 7 || normalized.length > 15)
-        return notFound();
+        apiError(res, 404, 'No request matches those details.', null, 'LOOKUP_NOT_FOUND');
       const paymentSummary = `COALESCE(b.agreed_amount,b.starting_estimate)::numeric AS "totalAmount",b.currency,COALESCE((SELECT sum(p.amount) FROM payments p WHERE p.booking_id=b.id AND p.status='verified'),0)::numeric AS "amountPaid",GREATEST(COALESCE(b.agreed_amount,b.starting_estimate,0)-COALESCE((SELECT sum(p.amount) FROM payments p WHERE p.booking_id=b.id AND p.status='verified'),0),0)::numeric AS "remainingBalance"`;
+      if (lookupMode === 'phone') {
+        if (normalized.length < 7 || normalized.length > 15) return notFound();
+        const bookings = (
+          await pool.query(
+            `SELECT b.reference,b.status,COALESCE((SELECT string_agg(i.service_name_snapshot, ', ' ORDER BY i.item_number) FROM booking_items i WHERE i.booking_id=b.id),b.service_name_snapshot) AS "serviceName",b.requested_start AS "requestedStart",b.created_at AS "createdAt" FROM bookings b WHERE regexp_replace(b.customer_phone_snapshot,'[^0-9]','','g')=$1 ORDER BY b.created_at DESC LIMIT 10`,
+            [normalized],
+          )
+        ).rows;
+        if (!bookings.length) return notFound();
+        return res.json({ mode: 'phone', bookings });
+      }
+      if (!/^MRK-[A-Z0-9]{12}$/i.test(reference.trim())) return notFound();
       const found = (
         await pool.query(
-          `SELECT b.id AS "bookingId",b.reference,b.status,COALESCE((SELECT string_agg(i.service_name_snapshot, ', ' ORDER BY i.item_number) FROM booking_items i WHERE i.booking_id=b.id),b.service_name_snapshot) AS "serviceName",b.package_name_snapshot AS "packageName",b.address_snapshot AS address,b.neighborhood,b.nearby_landmark AS "nearbyLandmark",b.requested_start AS "requestedStart",b.created_at AS "createdAt",${paymentSummary} FROM bookings b WHERE b.reference=$1 AND regexp_replace(b.customer_phone_snapshot,'[^0-9]','','g')=$2`,
-          [reference.trim().toUpperCase(), normalized],
+          `SELECT b.id AS "bookingId",b.reference,b.status,COALESCE((SELECT string_agg(i.service_name_snapshot, ', ' ORDER BY i.item_number) FROM booking_items i WHERE i.booking_id=b.id),b.service_name_snapshot) AS "serviceName",b.package_name_snapshot AS "packageName",b.address_snapshot AS address,b.neighborhood,b.nearby_landmark AS "nearbyLandmark",b.requested_start AS "requestedStart",b.created_at AS "createdAt",${paymentSummary} FROM bookings b WHERE b.reference=$1 AND ($2::text IS NULL OR regexp_replace(b.customer_phone_snapshot,'[^0-9]','','g')=$2)`,
+          [reference.trim().toUpperCase(), hasPhone ? normalized : null],
         )
       ).rows[0];
       if (!found)
@@ -3095,7 +3105,7 @@ ${JSON.stringify(serviceContext)}`;
         ...bookingFields,
         workers: summarizeClientWorkers(itemIds, await clientWorkersByItem(pool, itemIds, res.locals.uiLocale)),
       };
-      res.json(mode === 'reference' ? { mode, booking } : { booking });
+      res.json({ mode: 'reference', booking });
     }),
   );
   app.post(

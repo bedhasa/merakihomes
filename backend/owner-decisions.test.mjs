@@ -78,18 +78,22 @@ function withEnv(t, values) {
   });
 }
 
-test('booking tracking supports exact reference search and lists all requests for a matching phone', async (t) => {
+test('booking tracking supports reference-only search and limited phone search', async (t) => {
   const { base } = await fixture(t);
   const { booking } = await post(base, '/api/bookings', guestRequest()).then((r) => r.json());
   const { booking: secondBooking } = await post(base, '/api/bookings', guestRequest({ details: 'Second request' })).then((r) => r.json());
 
   const phoneOnly = await post(base, '/api/bookings/lookup', { mode: 'phone', phone: '+251 911 222 333' });
-  assert.equal(phoneOnly.status, 400);
+  assert.equal(phoneOnly.status, 200);
+  const phoneResults = await phoneOnly.json();
+  assert.equal(phoneResults.mode, 'phone');
+  assert.deepEqual(phoneResults.bookings.map((item) => item.reference), [secondBooking.reference, booking.reference]);
+  assert.equal(phoneResults.bookings[0].address, undefined);
+  assert.equal(phoneResults.bookings[0].neighborhood, undefined);
 
   const referenceOnly = await post(base, '/api/bookings/lookup', {
     mode: 'reference',
     reference: booking.reference,
-    phone: '+251 911 222 333',
   });
   assert.equal(referenceOnly.status, 200);
   const detail = (await referenceOnly.json()).booking;
@@ -98,31 +102,22 @@ test('booking tracking supports exact reference search and lists all requests fo
   assert.equal(detail.neighborhood, 'Bole');
   assert.equal(detail.serviceName, 'Minor Home Repairs');
 
-  const wrongPhone = await post(base, '/api/bookings/lookup', {
-    mode: 'reference',
-    reference: booking.reference,
-    phone: '+251 911 000 111',
-  });
-  assert.equal(wrongPhone.status, 404);
-  assert.equal((await wrongPhone.json()).error.code, 'LOOKUP_NOT_FOUND');
-
-  // Both fields filled in, but with a reference or phone that can't exist: "not found", not "fill in both".
+  // Invalid standalone values do not distinguish a missing record from a valid one.
   for (const details of [
-    { reference: 'ABC-12345', phone: '+251 911 222 333' },
-    { reference: booking.reference, phone: '123' },
+    { mode: 'reference', reference: 'ABC-12345' },
+    { mode: 'phone', phone: '123' },
   ]) {
     const madeUp = await post(base, '/api/bookings/lookup', { mode: 'reference', ...details });
     assert.equal(madeUp.status, 404, JSON.stringify(details));
     assert.equal((await madeUp.json()).error.code, 'LOOKUP_NOT_FOUND');
   }
-  const blank = await post(base, '/api/bookings/lookup', { mode: 'reference', reference: '  ', phone: '+251911222333' });
+  const blank = await post(base, '/api/bookings/lookup', { mode: 'reference', reference: '  ' });
   assert.equal(blank.status, 400);
   assert.equal((await blank.json()).error.code, 'LOOKUP_DETAILS_REQUIRED');
 
   const found = await post(base, '/api/bookings/lookup', {
     mode: 'reference',
     reference: booking.reference.toLowerCase(),
-    phone: '+251911222333',
   });
   assert.equal(found.status, 200);
   const body = await found.json();
@@ -131,7 +126,7 @@ test('booking tracking supports exact reference search and lists all requests fo
   assert.equal(body.bookings, undefined);
   assert.notEqual(body.booking.reference, secondBooking.reference);
 
-  // The legacy body (no mode) keeps its response shape.
+  // The legacy two-field body still works for already installed clients.
   const legacy = await post(base, '/api/bookings/lookup', {
     reference: booking.reference,
     phone: '+251 911 222 333',
