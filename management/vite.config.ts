@@ -24,6 +24,6 @@ export default defineConfig(({ mode }) => {
       },
       fs: { allow: [workspaceRoot] },
     },
-    build: { outDir: path.resolve(workspaceRoot, 'dist-management'), emptyOutDir: true },
+    build: { outDir: path.resolve(managementRoot, 'dist'), emptyOutDir: true },
   };
 });
