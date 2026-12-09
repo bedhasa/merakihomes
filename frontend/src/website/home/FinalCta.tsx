@@ -10,6 +10,7 @@ interface FinalCtaProps {
 
 export const FinalCta: React.FC<FinalCtaProps> = ({ onBookNow, onContactUs }) => {
   const t = useTranslations('finalCta');
+  const tCommon = useTranslations('common');
   const reduceMotion = useReducedMotion();
 
   return (
@@ -51,7 +52,7 @@ export const FinalCta: React.FC<FinalCtaProps> = ({ onBookNow, onContactUs }) =>
                 onClick={onBookNow}
                 className="w-full sm:w-auto inline-flex min-h-12 items-center justify-center gap-3 rounded-xl bg-[#D4A853] px-7 py-3 text-sm font-bold text-[#102A43] shadow-xl shadow-[#D4A853]/25 hover:bg-[#e0b764] hover:shadow-2xl hover:scale-[1.02] active:scale-[0.98] transition-all motion-reduce:transform-none motion-reduce:transition-none sm:min-h-14 sm:rounded-2xl sm:px-9 sm:py-4 sm:text-base"
               >
-                <span>{t('bookNow')}</span>
+                <span>{tCommon('bookNow')}</span>
                 <ArrowRight size={18} />
               </button>
 

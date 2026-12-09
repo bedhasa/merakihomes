@@ -10,21 +10,6 @@ const testimonialMeta = [
     avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
   },
   {
-    prefix: 's2',
-    rating: 5,
-    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80',
-  },
-  {
-    prefix: 's3',
-    rating: 5,
-    avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=200&q=80',
-  },
-  {
-    prefix: 's4',
-    rating: 5,
-    avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80',
-  },
-  {
     prefix: 's5',
     rating: 5,
     avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=200&q=80',
@@ -72,7 +57,7 @@ export const Testimonials: React.FC = () => {
         <div
           ref={trackRef}
           role="region"
-          aria-label={t('ariaRegion')}
+          aria-label={t('title')}
           tabIndex={0}
           className="testimonials-scroll-track mx-auto flex w-full max-w-5xl snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain pb-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] focus-visible:ring-offset-4 dark:focus-visible:ring-offset-[#0d1e2e] sm:gap-5"
         >
