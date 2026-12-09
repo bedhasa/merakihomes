@@ -95,7 +95,7 @@ export default function App({
   const [servicesState, setServicesState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [bookingSelection, setBookingSelection] = useState(() => {
     const query = new URLSearchParams(initialQuery);
-    return { serviceId: query.get('service'), packageId: query.get('package'), categoryId: query.get('category') };
+    return { serviceId: query.get('service'), packageId: query.get('package'), categoryId: query.get('category'), requestDetails: query.get('request') };
   });
   const [path, setPath] = useState(() => stripLocalePrefix(initialPath));
   const { isDarkMode, toggleTheme } = useTheme();
@@ -126,6 +126,7 @@ export default function App({
       serviceId: query.get('service'),
       packageId: query.get('package'),
       categoryId: query.get('category'),
+      requestDetails: query.get('request'),
     });
   }, [initialPath, initialQuery]);
 
@@ -138,6 +139,7 @@ export default function App({
       serviceId: query.get('service'),
       packageId: query.get('package'),
       categoryId: query.get('category'),
+      requestDetails: query.get('request'),
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -226,13 +228,14 @@ export default function App({
           onServiceDetails={(id) => navigate(`/services/${encodeURIComponent(id)}`)}
           onCategory={(id) => navigate('/categories/' + encodeURIComponent(id))}
           onBookCategory={(id) => navigate('/booking?category=' + encodeURIComponent(id))}
-          onBookService={(id, packageId) =>
-            navigate(
-              id
-                ? `/booking?service=${encodeURIComponent(id)}${packageId ? `&package=${encodeURIComponent(packageId)}` : ''}`
-                : '/booking',
-            )
-          }
+          onBookService={(id, packageId, requestDetails) => {
+            const query = new URLSearchParams();
+            if (id) query.set('service', id);
+            if (packageId) query.set('package', packageId);
+            if (requestDetails) query.set('request', requestDetails);
+            const search = query.toString();
+            navigate(search ? `/booking?${search}` : '/booking');
+          }}
           initialSubPage={marketingPage}
           onSubPageChange={(page) => navigate(pathByPage[page] || '/')}
         />
@@ -251,6 +254,7 @@ export default function App({
         presetServiceId={bookingSelection.serviceId}
         presetPackageId={bookingSelection.packageId}
         presetCategoryId={bookingSelection.categoryId}
+        presetRequestDetails={bookingSelection.requestDetails}
         onSubmit={submitBooking}
         onViewBookings={() => navigate('/track-booking')}
         onBack={() => navigate('/services')}

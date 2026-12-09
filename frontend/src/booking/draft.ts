@@ -119,7 +119,11 @@ export function restoreDraft(stored: BookingDraft | null, options: RestoreOption
     draft.workerMode = 'meraki_matched';
     draft.preferredWorkerId = '';
     draft.step = 1;
-  } else if (preset && options.presetPackageId) draft.packageId = options.presetPackageId;
+  } else if (preset && options.presetPackageId) {
+    draft.packageId = options.presetPackageId;
+    // A package chosen from its service detail is a fresh booking intent: reopen step one with it selected.
+    draft.step = 1;
+  }
   if (draft.visitAt && !isFutureVisit(draft.visitAt, options.now)) {
     draft.visitAt = '';
     draft.preferredWorkerId = '';

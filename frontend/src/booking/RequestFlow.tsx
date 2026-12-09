@@ -47,6 +47,8 @@ type Props = {
   presetPackageId?: string | null;
   /** `?category=` from a category page: the tab step 1 opens on. */
   presetCategoryId?: string | null;
+  /** Pricing selection from the public pricing page; stored with the request scope for staff review. */
+  presetRequestDetails?: string | null;
   onSubmit: (payload: BookingRequestPayload, key: string) => Promise<Booking>;
   onViewBookings: () => void;
   onBack: () => void;
@@ -101,6 +103,7 @@ export const RequestFlow: React.FC<Props> = ({
   presetServiceId,
   presetPackageId,
   presetCategoryId,
+  presetRequestDetails,
   onSubmit,
   onViewBookings,
   onBack,
@@ -119,7 +122,7 @@ export const RequestFlow: React.FC<Props> = ({
   // The draft from this tab's sessionStorage, merged with the link the customer came in on. Client only (ssr: false).
   const [initial] = useState(() => {
     const draft = restoreDraft(readStoredDraft(), { presetServiceId, presetPackageId, now: new Date() });
-    return { draft, requestedStep: presetServiceId ? draft.step : (stepFromSearch(window.location.search) ?? draft.step) };
+    return { draft, requestedStep: presetServiceId ? 1 : (stepFromSearch(window.location.search) ?? draft.step) };
   });
   const d = initial.draft;
   const urlPackage = useRef(presetPackageId || '');
@@ -588,7 +591,7 @@ export const RequestFlow: React.FC<Props> = ({
       expectedPackagePrice: selectedPackage?.basePrice,
       expectedPackageCurrency: selectedPackage?.currency,
       expectedPackageDuration: selectedPackage?.durationMinutes,
-      details,
+      details: [details.trim(), presetRequestDetails?.trim()].filter(Boolean).join('\n\n'),
       serviceAnswers: answers,
       neighborhood: place.area,
       // The API needs an address; the optional landmark is it, or else the area's name.
@@ -776,6 +779,13 @@ export const RequestFlow: React.FC<Props> = ({
       <div id="customer-request" className="bg-[#F7F8FA] px-4 pt-4 sm:px-6 lg:pb-14 lg:pt-6">
         <div className="mx-auto max-w-6xl">
           <BookingProgressBar currentStep={step} onStepClick={goTo} />
+          {presetRequestDetails ? (
+            <aside className="mt-4 rounded-xl border border-[#D4A853]/60 bg-[#F4E9D2]/50 p-4" aria-label="Selected pricing option">
+              <p className="text-xs font-bold uppercase tracking-wide text-[#8C6A2F]">Pricing option selected</p>
+              <p className="mt-1 text-sm leading-6 text-[#102A43]">{presetRequestDetails.split('. Starting price')[0]}</p>
+              <p className="mt-1 text-xs leading-5 text-slate-600">The team will review the scope and confirm your final quote before anything is booked.</p>
+            </aside>
+          ) : null}
 
           <div className="mt-5 grid items-start gap-10 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:gap-12">
             <div className="min-w-0">

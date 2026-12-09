@@ -27,11 +27,12 @@ import AboutPage from './AboutPage';
 import { useFormatters } from '../i18n/useFormatters';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { CareersPage } from './CareersPage';
+import { PricingPage } from '../pricing/PricingPage';
 
 interface MarketingViewProps {
   services: CatalogueService[];
   servicesState: 'loading' | 'ready' | 'error';
-  onBookService: (serviceId?: string, packageId?: string) => void;
+  onBookService: (serviceId?: string, packageId?: string, requestDetails?: string) => void;
   selectedServiceId?: string;
   onServiceDetails?: (serviceId: string) => void;
   selectedCategoryId?: string;
@@ -65,8 +66,7 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
   const tBlog = useTranslations('blogPage');
   const tFaq = useTranslations('faqPage');
   const tContact = useTranslations('contact');
-  const tPricing = useTranslations('pricingPage');
-  const { formatFromPrice, formatMoney } = useFormatters();
+  const { formatFromPrice } = useFormatters();
 
   const [page, setPage] = useState(initialSubPage);
   const [query, setQuery] = useState('');
@@ -74,7 +74,6 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
   const [detailPackages, setDetailPackages] = useState<ServicePackage[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
-  const [selectedPackageId, setSelectedPackageId] = useState('');
   const [packageRetry, setPackageRetry] = useState(0);
 
   const trustCommitments = [
@@ -102,7 +101,6 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
     setDetailLoading(true);
     setDetailError('');
     setDetailPackages([]);
-    setSelectedPackageId('');
     getServiceDetails(selectedServiceId)
       .then((data) => {
         if (live) setDetailPackages(data.packages);
@@ -129,7 +127,6 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
   );
   const serviceGroups = useMemo(() => groupByCategory(services), [services]);
   const allGroups = useMemo(() => groupByCategory(allServices), [allServices]);
-  const btn = 'meraki-button';
 
   const renderDemoPackageCard = (service: CatalogueService, showPrototypeNote: boolean) => (
     <div className="mt-4 rounded-md border border-[#D4A853]/70 bg-white p-4">
@@ -286,7 +283,6 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
         {page === 'service-detail' &&
           (() => {
             const service = allServices.find((s) => s.id === selectedServiceId);
-            const selectedPackage = detailPackages.find((p) => p.id === selectedPackageId);
             if (!service) {
               return (
                 <section className="mx-auto max-w-3xl px-5 py-16">
@@ -360,19 +356,23 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
                 </section>
                 <section className="border-y border-slate-200 bg-white">
                   <div className="mx-auto max-w-7xl px-5 py-10 lg:px-8">
-                    <aside className="h-fit max-w-2xl rounded-md border border-slate-200 bg-[#F7F8FA] p-5">
-                      <h2 className="text-lg font-semibold text-[#102A43]">
-                        {detailPackages.length ? tDetail('availablePackages') : tDetail('pricing')}
-                      </h2>
+                    <div className="mx-auto max-w-6xl">
+                      <div className="mx-auto max-w-2xl text-center">
+                        <p className="text-xs font-bold uppercase tracking-[.2em] text-[#8C6A2F]">Meraki Homes · {service.name}</p>
+                        <h2 className="mt-2 text-2xl font-bold text-[#102A43] sm:text-3xl">
+                          {detailPackages.length ? tDetail('availablePackages') : tDetail('pricing')}
+                        </h2>
+                        <p className="mt-3 text-sm leading-6 text-slate-600">
+                          Choose the service option that suits your home. We’ll review the details and confirm the final quote with you.
+                        </p>
+                      </div>
                       {detailLoading ? (
-                        <p role="status" className="mt-4 text-sm text-slate-600">
+                        <p role="status" className="mt-8 text-center text-sm text-slate-600">
                           {tDetail('checkingPackages')}
                         </p>
                       ) : detailError ? (
-                        <div className="mt-4">
-                          <p role="alert" className="text-sm text-red-700">
-                            {tDetail('packagesError')}
-                          </p>
+                        <div className="mx-auto mt-8 max-w-2xl rounded-xl border border-amber-200 bg-amber-50 p-5">
+                          <p role="alert" className="text-sm text-amber-900">{tDetail('packagesError')}</p>
                           <button
                             onClick={() => setPackageRetry((value) => value + 1)}
                             className="mt-3 min-h-11 text-sm font-semibold text-[#102A43] underline underline-offset-4"
@@ -382,46 +382,54 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
                           {renderDemoPackageCard(service, false)}
                         </div>
                       ) : detailPackages.length === 0 ? (
-                        renderDemoPackageCard(service, true)
+                        <div className="mx-auto mt-8 max-w-2xl">{renderDemoPackageCard(service, true)}</div>
                       ) : (
-                        <>
-                          <div className="mt-4 flex flex-col gap-3">
-                            {detailPackages.map((pack) => (
-                              <button
+                        <div className={`mt-14 grid items-stretch gap-6 ${detailPackages.length === 1 ? 'mx-auto max-w-md' : detailPackages.length === 2 ? 'md:grid-cols-2' : 'md:grid-cols-2 lg:grid-cols-3'}`}>
+                          {detailPackages.map((pack, index) => {
+                            const features = pack.features || [];
+                            const popular = features.some((feature) => /most booked|most popular|recommended/i.test(feature)) ||
+                              (detailPackages.length === 3 && index === 1);
+                            const recurring = /month|subscription|\b\d+\s*[x×]\s*(?:\/|per)\s*week/i.test(`${pack.name} ${pack.description}`);
+                            const frequency = `${pack.name} ${pack.description}`.match(/\b\d+\s*[x×]\s*(?:\/|per)\s*week\b/i)?.[0];
+                            const price = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(pack.basePrice);
+                            return (
+                              <article
                                 key={pack.id}
                                 style={{ order: pack.displayOrder ?? 0 }}
-                                onClick={() => setSelectedPackageId(pack.id)}
-                                aria-pressed={selectedPackageId === pack.id}
-                                className={`w-full rounded-md border bg-white p-4 text-left ${selectedPackageId === pack.id ? 'border-[#D4A853] ring-1 ring-[#D4A853]' : 'border-slate-200 hover:border-[#102A43]'}`}
+                                className={`relative mt-3 flex min-h-[520px] flex-col rounded-[1.6rem] border p-6 pt-10 shadow-[0_18px_45px_rgba(16,42,67,.08)] sm:p-7 sm:pt-11 ${popular ? 'border-[#D4A853]/80 bg-[#102A43] text-white shadow-[0_0_34px_rgba(212,168,83,.35),0_18px_45px_rgba(16,42,67,.18)] ring-1 ring-[#D4A853]/50 lg:-my-3 lg:py-12' : 'border-slate-200 bg-white text-[#102A43]'}`}
                               >
-                                {pack.image ? <img src={pack.image} alt="" loading="lazy" className="mb-3 h-32 w-full rounded-md object-cover" /> : null}
-                                <span className="flex items-start justify-between gap-3">
-                                  <strong className="text-sm text-[#102A43]">{pack.name}</strong>
-                                  <span className="text-sm font-semibold text-[#102A43]">
-                                    {formatMoney(pack.basePrice, pack.currency)}
-                                  </span>
-                                </span>
-                                {pack.description && (
-                                  <span className="mt-2 block text-xs leading-5 text-slate-600">
-                                    {pack.description}
-                                  </span>
-                                )}
-                                <span className="mt-2 block text-xs text-slate-500">
-                                  {tServices('minutes', { count: pack.durationMinutes })}
-                                </span>
-                              </button>
-                            ))}
-                          </div>
-                          {/* Never a dead button: without a package the form opens on this service to pick one. */}
-                          <PrimaryButton
-                            onClick={() => onBookService(service.id, selectedPackage?.id)}
-                            className="mt-5 w-full"
-                          >
-                            {tCommon('bookNow')}
-                          </PrimaryButton>
-                        </>
+                                <div className={`absolute -top-7 right-6 grid h-[92px] w-[92px] place-content-center rounded-full border-[5px] border-white bg-[#D4A853] text-center text-[#102A43] shadow-lg ${popular ? 'bg-[#102A43] text-white' : ''}`}>
+                                  <span className="text-[10px] font-extrabold uppercase tracking-wide">From</span>
+                                  <strong className="max-w-[78px] text-sm leading-tight">{price}</strong>
+                                  <span className="text-[10px]">{recurring ? 'Birr/mo' : pack.currency === 'ETB' ? 'Birr' : pack.currency}</span>
+                                </div>
+                                {popular ? <span className="absolute -top-3 left-5 rounded-full border-2 border-white bg-[#D4A853] px-4 py-1 text-[10px] font-extrabold uppercase tracking-wide text-[#102A43] shadow-[0_0_18px_rgba(212,168,83,.85)]">★ Most booked</span> : null}
+                                <div className={`rounded-full px-4 py-2 text-xs font-bold uppercase tracking-[.12em] ${popular ? 'bg-white/15 text-white' : 'bg-[#F4E9D2] text-[#8C6A2F]'}`}>
+                                  {frequency || (recurring ? 'Monthly plan' : 'One-time')}
+                                </div>
+                                <h3 className="mt-5 text-2xl font-extrabold leading-tight">{pack.name}</h3>
+                                {pack.description ? <p className={`mt-3 text-sm leading-6 ${popular ? 'text-white/75' : 'text-slate-600'}`}>{pack.description}</p> : null}
+                                {pack.durationMinutes ? <p className={`mt-2 text-xs ${popular ? 'text-white/60' : 'text-slate-500'}`}>{tServices('minutes', { count: pack.durationMinutes })}</p> : null}
+                                <ul className="mt-6 flex-1 space-y-3">
+                                  {(features.length ? features : [pack.description || service.name]).map((feature, featureIndex) => (
+                                    <li key={`${featureIndex}-${feature}`} className={`flex gap-2.5 text-sm leading-5 ${popular ? 'text-white/90' : 'text-slate-700'}`}>
+                                      <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full ${popular ? 'bg-white/20 text-white' : 'bg-[#D4A853]/20 text-[#8C6A2F]'}`}><span aria-hidden="true">✓</span></span>
+                                      <span>{feature}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                                <div className={`mt-6 rounded-xl border p-3.5 text-xs leading-5 ${popular ? 'border-white/30 bg-white/10 text-white/90' : 'border-[#D4A853]/60 bg-[#F4E9D2]/35 text-[#8C6A2F]'}`}>
+                                  <span className="font-bold">ⓘ </span>This is a starting price. Your final quote may vary based on your request.
+                                </div>
+                                <PrimaryButton onClick={() => onBookService(service.id, pack.id)} className="mt-4 min-h-14 w-full justify-center rounded-xl font-extrabold">
+                                  Select this package
+                                </PrimaryButton>
+                              </article>
+                            );
+                          })}
+                        </div>
                       )}
-                    </aside>
+                    </div>
                   </div>
                 </section>
                 <section className="mx-auto max-w-7xl px-5 py-8 lg:px-8">
@@ -579,16 +587,7 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
         )}
 
         {page === 'pricing' && (
-          <section className="mx-auto max-w-7xl px-5 py-14 lg:px-8">
-            <p className="text-xs font-semibold uppercase tracking-[.2em] text-[#102A43]">
-              {tPricing('eyebrow')}
-            </p>
-            <h1 className="mt-3 text-3xl font-semibold">{tPricing('title')}</h1>
-            <p className="mt-4 max-w-2xl text-slate-600">{tPricing('subtitle')}</p>
-            <button className={`${btn} mt-7`} onClick={() => changePage('services')}>
-              {tPricing('browse')} <ArrowRight size={16} />
-            </button>
-          </section>
+          <PricingPage onBookService={(serviceId, requestDetails) => onBookService(serviceId, undefined, requestDetails)} />
         )}
       </main>
 
