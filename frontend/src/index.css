@@ -263,7 +263,7 @@ html.dark #root [class*='bg-slate-100'] {
   background-color: #1d4565 !important;
 }
 
-html.dark #public-site header {
+html.dark #public-site > header {
   background-color: #102a43 !important;
   border-color: #456078 !important;
 }
