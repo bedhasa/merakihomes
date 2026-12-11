@@ -18,6 +18,7 @@ import {
   registerWorkerProfileRoutes,
 } from './worker-profiles.mjs';
 import { BOOKING_STATUS_EVENTS, createNotificationService } from './notifications/index.mjs';
+import { createResendApiTransport } from './notifications/channels/email.mjs';
 import {
   geoapifyReverseUrl,
   geoapifySearchUrl,
@@ -43,6 +44,8 @@ import {
 } from './i18n.mjs';
 import { BOOKABLE_SQL, TRUST_COLUMNS_SQL, displayName, toPublicTrust } from './worker-trust.mjs';
 import { getChapaSecretKey, initializeChapaPayment, preparePaymentInitializationPayload, verifyChapaPayment, verifyChapaWebhookSignature } from './chapa.mjs';
+import { OAuth2Client } from 'google-auth-library';
+import { renderEmail } from './notifications/templates.mjs';
 
 const { Pool } = pg;
 const here = dirname(fileURLToPath(import.meta.url));
@@ -53,6 +56,7 @@ const now = () => new Date().toISOString();
 const geocodeCache = new Map();
 let geoapifyNextRequestAt = 0;
 const agazInFlight = new Set();
+const googleOAuthClient = new OAuth2Client();
 
 export function createPool(connectionString = process.env.DATABASE_URL) {
   if (!connectionString)
@@ -276,11 +280,11 @@ function passwordMatches(password, stored) {
     return false;
   }
 }
-function signToken(type, sub, role = '') {
+function signToken(type, sub, role = '', sessionVersion = 0) {
   const secret = process.env.SESSION_SECRET;
   if (!secret || secret.length < 32) throw new Error('SESSION_SECRET must be at least 32 characters.');
   const payload = Buffer.from(
-    JSON.stringify({ type, sub, role, exp: Math.floor(Date.now() / 1000) + 60 * 60 * 8 }),
+    JSON.stringify({ type, sub, role, ...(type === 'customer' ? { sessionVersion } : {}), exp: Math.floor(Date.now() / 1000) + 60 * 60 * 8 }),
   ).toString('base64url');
   const sig = createHmac('sha256', secret).update(payload).digest('base64url');
   return `${payload}.${sig}`;
@@ -310,9 +314,20 @@ function customerClaims(req) {
   const bearer = /^Bearer\s+(.+)$/i.exec(req.get('Authorization') || '')?.[1];
   return verifyToken(bearer || cookieValue(req, 'meraki_customer_session'), 'customer');
 }
+async function currentCustomerClaims(pool, req) {
+  const claims = customerClaims(req);
+  if (!claims || !Number.isInteger(claims.sessionVersion)) return null;
+  const row = (await pool.query('SELECT session_version FROM customer_auth WHERE customer_id=$1', [claims.sub])).rows[0];
+  return row && Number(row.session_version) === claims.sessionVersion ? claims : null;
+}
+async function customerSessionToken(pool, customerId) {
+  const row = (await pool.query('SELECT session_version FROM customer_auth WHERE customer_id=$1', [customerId])).rows[0];
+  if (!row) throw new Error('Customer authentication record is missing.');
+  return signToken('customer', customerId, '', Number(row.session_version));
+}
 async function resolveAgazActor(pool, req, visitorId) {
   const hasCredential = !!req.get('Authorization') || !!cookieValue(req, 'meraki_customer_session');
-  const claims = customerClaims(req);
+  const claims = await currentCustomerClaims(pool, req);
   if (hasCredential && !claims)
     return { error: [401, 'Please sign in again to continue this conversation.'] };
   if (claims) {
@@ -659,6 +674,9 @@ export function createApp({
   pool = createPool(),
   notifications,
   translateCatalogue = createGeminiTranslator(),
+  googleTokenVerifier = googleOAuthClient,
+  passwordResetEmailSend,
+  passwordResetFetch = fetch,
 } = {}) {
   assertFieldKeys();
   const app = express();
@@ -673,6 +691,13 @@ export function createApp({
     throw new Error('PRIVATE_UPLOAD_DIR must not be the public UPLOAD_DIR or sit inside it');
   const storage = createPrivateStorage({ dir: privateDir });
   const notify = notifications ?? createNotificationService({ pool });
+  const hasResendPasswordResetConfig =
+    !!String(process.env.RESEND_API_KEY || '').trim() && !!String(process.env.PASSWORD_RESET_FROM_EMAIL || '').trim();
+  const sendPasswordResetEmail = passwordResetEmailSend ?? (
+    hasResendPasswordResetConfig
+      ? createResendApiTransport(process.env, { fetchImpl: passwordResetFetch }).send
+      : (message) => notify.transports.email.send(message)
+  );
   app.locals.notifications = notify;
   app.locals.translateCatalogue = translateCatalogue;
   app.disable('x-powered-by');
@@ -744,7 +769,7 @@ export function createApp({
     assistantLimit = createRateLimit(12, 60_000);
 
   const customerAuth = asyncRoute(async (req, res, next) => {
-    const claims = customerClaims(req);
+    const claims = await currentCustomerClaims(pool, req);
     if (!claims) return apiError(res, 401, 'Please sign in to view your account.', null, 'AUTH_REQUIRED');
     const user = (
       await pool.query(
@@ -1512,7 +1537,7 @@ export function createApp({
           locale: res.locals.uiLocale,
         });
         await client.query('COMMIT');
-        writeCookie(res, 'meraki_customer_session', signToken('customer', c.id));
+        writeCookie(res, 'meraki_customer_session', await customerSessionToken(pool, c.id));
         res
           .status(201)
           .json({ customer: { id: c.id, name: b.name.trim(), email: b.email.trim().toLowerCase() } });
@@ -1548,10 +1573,174 @@ export function createApp({
       if (!user || !passwordMatches(password, user.password_hash))
         return apiError(res, 401, 'Email or password is incorrect.', null, 'AUTH_INVALID_CREDENTIALS');
       await notify.rememberLocale(pool, 'customer', user.id, res.locals.explicitLocale);
-      writeCookie(res, 'meraki_customer_session', signToken('customer', user.id));
+      writeCookie(res, 'meraki_customer_session', await customerSessionToken(pool, user.id));
       res.json({ customer: { id: user.id, name: user.name, email: user.email } });
     }),
   );
+  app.post(
+    '/api/customers/google',
+    authLimit,
+    asyncRoute(async (req, res) => {
+      const credential = req.body?.credential;
+      if (typeof credential !== 'string' || credential.length < 1 || credential.length > 12_000)
+        return apiError(res, 400, 'A valid Google credential is required.', null, 'AUTH_GOOGLE_CREDENTIAL_REQUIRED');
+      const audience = process.env.GOOGLE_CLIENT_ID || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+      if (!audience) return apiError(res, 503, 'Google sign-in is not configured.', null, 'AUTH_GOOGLE_NOT_CONFIGURED');
+      let profile;
+      try {
+        const ticket = await googleTokenVerifier.verifyIdToken({ idToken: credential, audience });
+        profile = ticket.getPayload();
+      } catch {
+        return apiError(res, 401, 'Google sign-in could not be verified.', null, 'AUTH_GOOGLE_INVALID');
+      }
+      const subject = String(profile?.sub || ''),
+        email = String(profile?.email || '').trim().toLowerCase();
+      if (!subject || subject.length > 255 || !emailPattern.test(email) || profile?.email_verified !== true)
+        return apiError(res, 401, 'Google sign-in requires a verified email address.', null, 'AUTH_GOOGLE_EMAIL_UNVERIFIED');
+
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        let user = (await client.query(
+          `SELECT c.id,c.full_name AS name,a.email,c.account_status
+           FROM customer_google_auth g JOIN customer_auth a ON a.customer_id=g.customer_id
+           JOIN customers c ON c.id=a.customer_id WHERE g.google_subject=$1`, [subject],
+        )).rows[0];
+        if (user?.account_status !== undefined) {
+          if (user.account_status !== 'active') {
+            await client.query('ROLLBACK');
+            return apiError(res, 403, 'This customer account is not active.', null, 'AUTH_ACCOUNT_INACTIVE');
+          }
+        } else {
+          user = (await client.query(
+            `SELECT c.id,c.full_name AS name,a.email,a.password_hash,c.account_status
+             FROM customer_auth a JOIN customers c ON c.id=a.customer_id
+             WHERE a.email=$1 FOR UPDATE OF a,c`, [email],
+          )).rows[0];
+          if (user) {
+            if (user.account_status !== 'active') {
+              await client.query('ROLLBACK');
+              return apiError(res, 403, 'This customer account is not active.', null, 'AUTH_ACCOUNT_INACTIVE');
+            }
+            const gmail = email.endsWith('@gmail.com'), hosted = typeof profile.hd === 'string' && profile.hd.trim().length > 0;
+            if (!gmail && !hosted) {
+              await client.query('ROLLBACK');
+              return apiError(res, 409, 'Sign in with your existing password before linking Google.', null, 'AUTH_GOOGLE_LINK_REQUIRES_PASSWORD');
+            }
+            await client.query('INSERT INTO customer_google_auth(customer_id,google_subject) VALUES($1,$2)', [user.id, subject]);
+          } else {
+            const name = String(profile.name || email.split('@')[0]).trim().slice(0, 120) || email.split('@')[0];
+            user = (await client.query('INSERT INTO customers(full_name) VALUES($1) RETURNING id,full_name AS name', [name])).rows[0];
+            await client.query('INSERT INTO customer_auth(customer_id,email,password_hash) VALUES($1,$2,NULL)', [user.id, email]);
+            await client.query("INSERT INTO customer_contacts(customer_id,contact_type,contact_value) VALUES($1,'email',$2)", [user.id, email]);
+            await client.query('INSERT INTO customer_google_auth(customer_id,google_subject) VALUES($1,$2)', [user.id, subject]);
+            await notify.rememberLocale(client, 'customer', user.id, res.locals.explicitLocale);
+            await notify.enqueue(client, 'account.welcome', {
+              to: [{ type: 'customer', id: user.id }], data: { name: user.name },
+              entity: { type: 'customer', id: user.id }, locale: res.locals.uiLocale,
+            });
+            user.email = email;
+          }
+        }
+        await client.query('COMMIT');
+        await notify.rememberLocale(pool, 'customer', user.id, res.locals.explicitLocale);
+        writeCookie(res, 'meraki_customer_session', await customerSessionToken(pool, user.id));
+        res.json({ customer: { id: user.id, name: user.name, email: user.email } });
+      } catch (e) {
+        await client.query('ROLLBACK');
+        if (e.code === '23505') return apiError(res, 409, 'This Google account or email is already linked.', null, 'AUTH_GOOGLE_CONFLICT');
+        throw e;
+      } finally {
+        client.release();
+      }
+    }),
+  );
+  const passwordResetRequestLimit = createRateLimit(5, 60 * 60_000),
+    passwordResetCompleteLimit = createRateLimit(10, 15 * 60_000),
+    passwordResetResponse = { message: 'If an active password account matches that email, a reset link will be sent.' };
+  app.post('/api/customers/password-reset/request', passwordResetRequestLimit, asyncRoute(async (req, res) => {
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    if (!emailPattern.test(email) || email.length > 254)
+      return apiError(res, 400, 'Enter a valid email address.', null, 'AUTH_RESET_EMAIL_INVALID');
+    const appUrl = String(process.env.APP_URL || '').replace(/\/+$/, '');
+    if (!appUrl || !/^https:\/\//i.test(appUrl) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(appUrl))
+      return apiError(res, 503, 'Password reset email is not configured.', null, 'AUTH_RESET_EMAIL_NOT_CONFIGURED');
+
+    const client = await pool.connect();
+    let reset;
+    try {
+      await client.query('BEGIN');
+      const user = (await client.query(
+        `SELECT c.id,c.full_name AS name,a.email FROM customer_auth a JOIN customers c ON c.id=a.customer_id
+         WHERE a.email=$1 AND a.password_hash IS NOT NULL AND c.account_status='active' FOR UPDATE OF a,c`, [email],
+      )).rows[0];
+      if (user) {
+        const existing = (await client.query('SELECT created_at FROM customer_password_resets WHERE customer_id=$1 FOR UPDATE', [user.id])).rows[0];
+        if (!existing || Date.now() - new Date(existing.created_at).getTime() >= 60_000) {
+          const token = randomBytes(32).toString('base64url'), tokenHash = createHash('sha256').update(token).digest('hex');
+          const saved = (await client.query(
+            `INSERT INTO customer_password_resets(customer_id,token_hash,expires_at,created_at)
+             VALUES($1,$2,now()+interval '30 minutes',now())
+             ON CONFLICT(customer_id) DO UPDATE SET token_hash=EXCLUDED.token_hash,expires_at=EXCLUDED.expires_at,created_at=EXCLUDED.created_at
+             RETURNING expires_at`, [user.id, tokenHash],
+          )).rows[0];
+          reset = { customerId: user.id, tokenHash, token, name: user.name, email: user.email, expiresAt: saved.expires_at };
+        }
+      }
+      await client.query('COMMIT');
+    } catch (e) {
+      await client.query('ROLLBACK');
+      throw e;
+    } finally {
+      client.release();
+    }
+
+    if (reset) {
+      const url = `${appUrl}/reset-password?token=${encodeURIComponent(reset.token)}`;
+      const message = renderEmail({
+        title: 'Reset your Meraki Homes password',
+        body: 'Use the link below to choose a new password. This link expires in 30 minutes.',
+        name: reset.name, actionUrl: url, locale: res.locals.uiLocale, showPreferencesHint: false,
+      });
+      try {
+        const delivery = await sendPasswordResetEmail({ to: reset.email, ...message });
+        if (delivery?.skipped) throw new Error('Skipped email delivery');
+      } catch {
+        // Provider errors can include the message body or reset URL; never log or expose them.
+        await pool.query('UPDATE customer_password_resets SET expires_at=now() WHERE customer_id=$1 AND token_hash=$2', [reset.customerId, reset.tokenHash]).catch(() => {});
+        await pool.query('DELETE FROM customer_password_resets WHERE customer_id=$1 AND token_hash=$2', [reset.customerId, reset.tokenHash]).catch(() => {});
+      }
+    }
+    res.status(202).json(passwordResetResponse);
+  }));
+  app.post('/api/customers/password-reset/complete', passwordResetCompleteLimit, asyncRoute(async (req, res) => {
+    const { token, password, confirmPassword } = req.body || {};
+    if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token))
+      return apiError(res, 400, 'This reset link is invalid or has expired.', null, 'AUTH_RESET_TOKEN_INVALID');
+    if (!passwordValid(password)) return apiError(res, 400, 'Password must be at least 10 characters.', null, 'AUTH_PASSWORD_INVALID');
+    if (password !== confirmPassword) return apiError(res, 400, 'Passwords do not match.', null, 'AUTH_RESET_PASSWORD_MISMATCH');
+    const tokenHash = createHash('sha256').update(token).digest('hex'), client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const row = (await client.query(
+        'SELECT customer_id FROM customer_password_resets WHERE token_hash=$1 AND expires_at>now() FOR UPDATE', [tokenHash],
+      )).rows[0];
+      if (!row) {
+        await client.query('ROLLBACK');
+        return apiError(res, 400, 'This reset link is invalid or has expired.', null, 'AUTH_RESET_TOKEN_INVALID');
+      }
+      await client.query('UPDATE customer_auth SET password_hash=$1,session_version=session_version+1 WHERE customer_id=$2', [passwordHash(password), row.customer_id]);
+      await client.query('DELETE FROM customer_password_resets WHERE customer_id=$1', [row.customer_id]);
+      await client.query('COMMIT');
+      clearCookie(res, 'meraki_customer_session');
+      res.json({ message: 'Password updated. Please sign in again.' });
+    } catch (e) {
+      await client.query('ROLLBACK');
+      throw e;
+    } finally {
+      client.release();
+    }
+  }));
   app.post(
     '/api/mobile/auth/register',
     authLimit,
@@ -1594,7 +1783,7 @@ export function createApp({
         await client.query('COMMIT');
         res.status(201).json({
           customer: { id: c.id, name: b.name.trim(), email: b.email.trim().toLowerCase() },
-          accessToken: signToken('customer', c.id),
+          accessToken: await customerSessionToken(pool, c.id),
         });
       } catch (e) {
         await client.query('ROLLBACK');
@@ -1630,7 +1819,7 @@ export function createApp({
       await notify.rememberLocale(pool, 'customer', user.id, res.locals.explicitLocale);
       res.json({
         customer: { id: user.id, name: user.name, email: user.email },
-        accessToken: signToken('customer', user.id),
+        accessToken: await customerSessionToken(pool, user.id),
       });
     }),
   );
@@ -2190,7 +2379,7 @@ ${JSON.stringify(serviceContext)}`;
     customerAuth,
     asyncRoute(async (req, res) => {
       const { rows } = await pool.query(
-        `SELECT b.reference,b.service_name_snapshot AS service_name,b.status,b.requested_start,b.created_at,b.starting_estimate AS "startingEstimate",b.agreed_amount AS "agreedAmount",b.currency,COALESCE((SELECT sum(p.amount) FROM payments p WHERE p.booking_id=b.id AND p.status='verified'),0)::numeric AS "amountPaid",GREATEST(COALESCE(b.agreed_amount,b.starting_estimate,0)-COALESCE((SELECT sum(p.amount) FROM payments p WHERE p.booking_id=b.id AND p.status='verified'),0),0)::numeric AS "remainingBalance",CASE WHEN COALESCE(b.agreed_amount,b.starting_estimate,0)>0 AND COALESCE((SELECT sum(p.amount) FROM payments p WHERE p.booking_id=b.id AND p.status='verified'),0)>=COALESCE(b.agreed_amount,b.starting_estimate,0) THEN 'paid' WHEN COALESCE((SELECT sum(p.amount) FROM payments p WHERE p.booking_id=b.id AND p.status='verified'),0)>0 THEN 'partial' ELSE 'unpaid' END AS "paymentStatus",COALESCE((SELECT json_agg(json_build_object('id',i.id,'serviceName',i.service_name_snapshot,'packageName',i.package_name_snapshot,'status',i.item_status,'requestedStart',i.preferred_start_at,'estimate',i.estimated_amount,'currency',i.currency,'reviewSubmitted',EXISTS(SELECT 1 FROM booking_item_reviews r WHERE r.booking_item_id=i.id AND r.customer_id=b.customer_id)) ORDER BY i.item_number) FROM booking_items i WHERE i.booking_id=b.id),'[]'::json) AS items FROM bookings b WHERE b.customer_id=$1 ORDER BY b.created_at DESC`,
+        `SELECT b.reference,b.service_name_snapshot AS service_name,b.status,b.requested_start,b.created_at,b.starting_estimate AS "startingEstimate",b.agreed_amount AS "agreedAmount",b.currency,COALESCE((SELECT sum(p.amount) FROM payments p WHERE p.booking_id=b.id AND p.status='verified'),0)::numeric AS "amountPaid",GREATEST(COALESCE(b.agreed_amount,b.starting_estimate,0)-COALESCE((SELECT sum(p.amount) FROM payments p WHERE p.booking_id=b.id AND p.status='verified'),0),0)::numeric AS "remainingBalance",CASE WHEN COALESCE(b.agreed_amount,b.starting_estimate,0)>0 AND COALESCE((SELECT sum(p.amount) FROM payments p WHERE p.booking_id=b.id AND p.status='verified'),0)>=COALESCE(b.agreed_amount,b.starting_estimate,0) THEN 'paid' WHEN COALESCE((SELECT sum(p.amount) FROM payments p WHERE p.booking_id=b.id AND p.status='verified'),0)>0 THEN 'partial' ELSE 'unpaid' END AS "paymentStatus",COALESCE((SELECT json_agg(json_build_object('id',i.id,'serviceName',i.service_name_snapshot,'packageName',i.package_name_snapshot,'status',i.item_status,'requestedStart',i.preferred_start_at,'estimate',i.estimated_amount,'currency',i.currency,'reviewSubmitted',EXISTS(SELECT 1 FROM booking_item_reviews r WHERE r.booking_item_id=i.id AND r.customer_id=b.customer_id),'workerStatus',(SELECT latest.status FROM booking_assignments a LEFT JOIN LATERAL (SELECT h.status FROM worker_progress_history h WHERE h.booking_item_id=a.booking_item_id AND h.booking_assignment_id=a.id ORDER BY h.created_at DESC,h.id DESC LIMIT 1) latest ON TRUE WHERE a.booking_item_id=i.id AND a.assignment_status IN ('assigned','confirmed','in_progress','completed') ORDER BY a.created_at DESC,a.id DESC LIMIT 1),'workerStatusUpdatedAt',(SELECT latest.created_at FROM booking_assignments a LEFT JOIN LATERAL (SELECT h.created_at FROM worker_progress_history h WHERE h.booking_item_id=a.booking_item_id AND h.booking_assignment_id=a.id ORDER BY h.created_at DESC,h.id DESC LIMIT 1) latest ON TRUE WHERE a.booking_item_id=i.id AND a.assignment_status IN ('assigned','confirmed','in_progress','completed') ORDER BY a.created_at DESC,a.id DESC LIMIT 1)) ORDER BY i.item_number) FROM booking_items i WHERE i.booking_id=b.id),'[]'::json) AS items FROM bookings b WHERE b.customer_id=$1 ORDER BY b.created_at DESC`,
         [req.customer.id],
       );
       const byItem = await clientWorkersByItem(
@@ -2376,7 +2565,7 @@ ${JSON.stringify(serviceContext)}`;
           fields,
           'BOOKING_INVALID_INPUT',
         );
-      const claims = customerClaims(req);
+      const claims = await currentCustomerClaims(pool, req);
       let selectedAddress = null;
       if (b.addressId !== undefined && b.addressId !== null && b.addressId !== '') {
         if (!claims) return apiError(res, 401, 'Sign in to use a saved address.', null, 'AUTH_REQUIRED');
@@ -2759,7 +2948,7 @@ ${JSON.stringify(serviceContext)}`;
             ? null
             : Number(b.longitude);
       const locationMethod = b.locationMethod || 'manual';
-      const customerClaimsForAddress = customerClaims(req);
+      const customerClaimsForAddress = await currentCustomerClaims(pool, req);
       let selectedAddress = null;
       if (b.addressId !== undefined && b.addressId !== null && b.addressId !== '') {
         if (!customerClaimsForAddress) return apiError(res, 401, 'Sign in to use a saved address.', null, 'AUTH_REQUIRED');
@@ -2914,7 +3103,7 @@ ${JSON.stringify(serviceContext)}`;
             duplicate: true,
           });
       }
-      const claims = customerClaims(req);
+      const claims = await currentCustomerClaims(pool, req);
       const customerId = claims?.sub || null;
       const client = await pool.connect();
       let booking;
@@ -3340,7 +3529,7 @@ ${JSON.stringify(serviceContext)}`;
     return reconcileChapaRequest(res,req.body.tx_ref);
   }));
   app.post('/api/payments/receipt-lookup',lookupLimit,asyncRoute(async(req,res)=>{const {reference,phone}=req.body||{};if(typeof reference!=='string'||typeof phone!=='string'||!phonePattern.test(phone.trim()))return apiError(res,400,'Enter the booking reference and contact phone.');const rows=(await pool.query(`SELECT p.transaction_reference AS "receiptNumber",b.reference AS "bookingReference",b.service_name_snapshot AS "serviceName",COALESCE(b.package_name_snapshot,'Approved quote') AS "packageName",COALESCE(b.agreed_amount,b.starting_estimate)::numeric AS "bookingTotal",b.currency,p.provider AS "paymentMethod",p.transaction_reference AS "transactionReference",p.amount::numeric AS "amountPaid",p.total_paid_after::numeric AS "totalPaid",p.remaining_balance::numeric AS "remainingBalance",CASE WHEN p.remaining_balance=0 THEN 'paid' ELSE 'partially_paid' END AS "paymentStatus",p.created_at AS "paidAt",TRUE AS simulated FROM payments p JOIN bookings b ON b.id=p.booking_id WHERE b.reference=$1 AND regexp_replace(b.customer_phone_snapshot,'[^0-9]','','g')=$2 AND p.status='verified' AND p.is_simulated=TRUE ORDER BY p.created_at DESC LIMIT 1`,[reference.trim().toUpperCase(),normalizedPhone(phone)])).rows[0];if(!rows)return apiError(res,404,'No successful demo payment receipt matches those details.');res.json({receipt:rows});}));
-  app.get('/api/bookings/:reference',asyncRoute(async(req,res)=>{const claims=customerClaims(req);if(!claims)return apiError(res,401,'Sign in or use guest booking lookup.');const booking=(await pool.query('SELECT id,reference,status FROM bookings WHERE reference=$1 AND customer_id=$2',[req.params.reference,claims.sub])).rows[0];if(!booking)return apiError(res,404,'Booking not found.');res.json({booking});}));
+  app.get('/api/bookings/:reference',asyncRoute(async(req,res)=>{const claims=await currentCustomerClaims(pool,req);if(!claims)return apiError(res,401,'Sign in or use guest booking lookup.');const booking=(await pool.query('SELECT id,reference,status FROM bookings WHERE reference=$1 AND customer_id=$2',[req.params.reference,claims.sub])).rows[0];if(!booking)return apiError(res,404,'Booking not found.');res.json({booking});}));
 
   app.post(
     '/api/customers/me/reviews',
@@ -3667,6 +3856,24 @@ ${JSON.stringify(serviceContext)}`;
             [item.id],
           )
         ).rows;
+        const progress = (
+          await pool.query(
+            `SELECT latest.status,latest.created_at AS "updatedAt"
+               FROM booking_assignments a
+               LEFT JOIN LATERAL (
+                 SELECT h.status,h.created_at
+                   FROM worker_progress_history h
+                  WHERE h.booking_item_id=a.booking_item_id AND h.booking_assignment_id=a.id
+                  ORDER BY h.created_at DESC,h.id DESC LIMIT 1
+               ) latest ON TRUE
+              WHERE a.booking_item_id=$1
+                AND a.assignment_status IN ('assigned','confirmed','in_progress','completed')
+              ORDER BY a.created_at DESC,a.id DESC LIMIT 1`,
+            [item.id],
+          )
+        ).rows[0];
+        item.workerStatus = progress?.status ?? null;
+        item.workerStatusUpdatedAt = progress?.updatedAt ?? null;
       }
       const workerProposals = (
         await pool.query(
@@ -4455,6 +4662,77 @@ ${JSON.stringify(serviceContext)}`;
         if (e.code === '23505' || e.code === '23P01')
           return apiError(res, 409, 'This worker is already assigned or reserved for an overlapping time.');
         throw e;
+      } finally {
+        client.release();
+      }
+    }),
+  );
+  app.patch(
+    '/api/management/bookings/:id/items/:itemId/worker-progress',
+    staffAuth('bookings.manage'),
+    asyncRoute(async (req, res) => {
+      const { status } = req.body || {};
+      const statuses = ['assigned', 'on_the_way', 'arrived', 'work_started', 'work_completed'];
+      if (!statuses.includes(status)) return apiError(res, 400, 'Choose a supported worker progress status.');
+      if (!UUID_PATTERN.test(req.params.id) || !UUID_PATTERN.test(req.params.itemId))
+        return apiError(res, 404, 'Booking service item not found.');
+
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const item = (
+          await client.query(
+            'SELECT id FROM booking_items WHERE id=$1 AND booking_id=$2 FOR UPDATE',
+            [req.params.itemId, req.params.id],
+          )
+        ).rows[0];
+        if (!item) {
+          await client.query('ROLLBACK');
+          return apiError(res, 404, 'Booking service item not found.');
+        }
+        const assignment = (
+          await client.query(
+            `SELECT id FROM booking_assignments
+              WHERE booking_item_id=$1 AND assignment_status IN ('assigned','confirmed','in_progress')
+              ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE`,
+            [item.id],
+          )
+        ).rows[0];
+        if (!assignment) {
+          await client.query('ROLLBACK');
+          return apiError(res, 409, 'An active worker assignment is required to update progress.');
+        }
+        const latest = (
+          await client.query(
+            `SELECT status FROM worker_progress_history
+              WHERE booking_item_id=$1 AND booking_assignment_id=$2
+              ORDER BY created_at DESC,id DESC LIMIT 1`,
+            [item.id, assignment.id],
+          )
+        ).rows[0];
+        const expectedNext = latest
+          ? statuses[statuses.indexOf(latest.status) + 1]
+          : statuses[0];
+        if (status !== expectedNext) {
+          await client.query('ROLLBACK');
+          return apiError(res, 409, 'Worker progress must follow the supported status sequence.');
+        }
+        const progress = (
+          await client.query(
+            `INSERT INTO worker_progress_history
+              (booking_item_id,worker_id,booking_assignment_id,status,changed_by,staff_name,staff_email)
+             SELECT a.booking_item_id,a.worker_id,a.id,$3,$4,$5,$6
+               FROM booking_assignments a
+              WHERE a.id=$2 AND a.booking_item_id=$1
+             RETURNING status,created_at AS "updatedAt",booking_item_id AS "bookingItemId",booking_assignment_id AS "assignmentId"`,
+            [item.id, assignment.id, status, req.staff.id, req.staff.name, req.staff.email],
+          )
+        ).rows[0];
+        await client.query('COMMIT');
+        res.status(201).json({ progress });
+      } catch (error) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw error;
       } finally {
         client.release();
       }

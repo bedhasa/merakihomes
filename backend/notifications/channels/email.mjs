@@ -74,6 +74,30 @@ export function createBrevoApiTransport(env = process.env, { fetchImpl = fetch }
   };
 }
 
+/** Resend API transport used by direct transactional password-reset emails. */
+export function createResendApiTransport(env = process.env, { fetchImpl = fetch } = {}) {
+  const apiKey = String(env.RESEND_API_KEY || '').trim();
+  const from = String(env.PASSWORD_RESET_FROM_EMAIL || '').trim();
+  if (!apiKey || !from) throw new Error('Resend password-reset email is not configured.');
+
+  return {
+    name: 'resend-api',
+    async send({ to, subject, text, html }) {
+      const response = await fetchImpl('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ from, to: [to], subject, text, html }),
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (!response.ok) throw new Error(`Resend API rejected the email (HTTP ${response.status}).`);
+      const result = await response.json().catch(() => ({}));
+      if (typeof result.id !== 'string' || !result.id.trim())
+        throw new Error('Resend API did not confirm email acceptance.');
+      return { providerReference: result.id };
+    },
+  };
+}
+
 /** Used when no email transport is configured: records the delivery as skipped instead of pretending it was sent. */
 export function createLogEmailTransport(logger = console) {
   return {

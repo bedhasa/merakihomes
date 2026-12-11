@@ -25,6 +25,22 @@ function withEnv(overrides, fn) {
   }
 }
 
+async function prepareRecorded024WithoutWorkerProfileSchema(t, setup = async () => {}) {
+  const db = new PGlite();
+  t.after(() => db.close());
+  const pool = {
+    query: (...args) => db.query(...args),
+    connect: async () => ({ query: (...args) => db.query(...args), release() {} }),
+  };
+  await migrate(pool, {
+    skipBtreeGist: true,
+    skipMigrations: ['024', '032', '033', '034', '035', '036'],
+  });
+  await setup(db);
+  await db.query("INSERT INTO schema_migrations(version) VALUES('024')");
+  return { db, pool };
+}
+
 test('encrypts and decrypts a Fayda number with a fresh IV each time', () => {
   const a = encryptField('123456789012');
   const b = encryptField('123456789012');
@@ -163,4 +179,179 @@ test('migration adds worker profile columns and Fayda uniqueness', async (t) => 
     db.query("INSERT INTO worker_trainings(worker_id, name, year) VALUES($1,'Old',1900)", [worker.id]),
     (error) => error.code === '23514',
   );
+});
+
+test('migration 036 repairs worker profiles when migration 024 is recorded but its schema is absent', async (t) => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  const pool = {
+    query: (...args) => db.query(...args),
+    connect: async () => ({ query: (...args) => db.query(...args), release() {} }),
+  };
+
+  await migrate(pool, {
+    skipBtreeGist: true,
+    skipMigrations: ['024', '032', '033', '034', '035', '036'],
+  });
+  const worker = (
+    await db.query("INSERT INTO workers(full_name) VALUES('Preserved worker') RETURNING id")
+  ).rows[0];
+  const file = (
+    await db.query(
+      "INSERT INTO file_attachments(storage_key,original_filename,mime_type,size_bytes,uploaded_by_worker) VALUES('profile-repair.pdf','profile-repair.pdf','application/pdf',1,$1) RETURNING id",
+      [worker.id],
+    )
+  ).rows[0];
+  const document = (
+    await db.query(
+      "INSERT INTO worker_documents(worker_id,file_id,document_type) VALUES($1,$2,'police_clearance') RETURNING id",
+      [worker.id, file.id],
+    )
+  ).rows[0];
+
+  // Model the reported inconsistency in this disposable database only.
+  await db.query("INSERT INTO schema_migrations(version) VALUES('024')");
+  await migrate(pool, { skipBtreeGist: true });
+
+  const repairedWorker = (
+    await db.query('SELECT first_name,bio,languages FROM workers WHERE id=$1', [worker.id])
+  ).rows[0];
+  assert.deepEqual(repairedWorker, { first_name: '', bio: '', languages: [] });
+  const repairedDocument = (
+    await db.query('SELECT issued_on,review_reason FROM worker_documents WHERE id=$1', [document.id])
+  ).rows[0];
+  assert.deepEqual(repairedDocument, { issued_on: null, review_reason: '' });
+
+  const expectedColumns = [
+    ['workers', 'first_name'], ['workers', 'fathers_name'], ['workers', 'grandfathers_name'],
+    ['workers', 'gender'], ['workers', 'date_of_birth'], ['workers', 'phone'],
+    ['workers', 'address_subcity'], ['workers', 'address_woreda'], ['workers', 'address_kebele'],
+    ['workers', 'address_house_number'], ['workers', 'education_level'], ['workers', 'years_experience'],
+    ['workers', 'languages'], ['workers', 'languages_other'], ['workers', 'live_arrangement'],
+    ['workers', 'work_schedule'], ['workers', 'emergency_name'], ['workers', 'emergency_relationship'],
+    ['workers', 'emergency_phone'], ['workers', 'guarantor_name'], ['workers', 'guarantor_relationship'],
+    ['workers', 'guarantor_phone'], ['workers', 'guarantor_address'], ['workers', 'bio'],
+    ['workers', 'bio_am'], ['workers', 'fayda_number_encrypted'], ['workers', 'fayda_number_hash'],
+    ['workers', 'fayda_last4'], ['workers', 'fayda_verified_at'], ['workers', 'fayda_verified_by'],
+    ['workers', 'consent_recorded_at'], ['workers', 'consent_recorded_by'], ['workers', 'agreement_signed_on'],
+    ['worker_documents', 'issued_on'], ['worker_documents', 'review_reason'],
+  ];
+  const presentColumns = (
+    await db.query(
+      "SELECT c.table_name,c.column_name FROM information_schema.columns c JOIN unnest($1::text[],$2::text[]) expected(table_name,column_name) USING(table_name,column_name) WHERE c.table_schema='public'",
+      [expectedColumns.map(([table]) => table), expectedColumns.map(([, column]) => column)],
+    )
+  ).rows;
+  assert.equal(presentColumns.length, expectedColumns.length);
+
+  const expectedRelations = ['worker_work_history', 'worker_trainings'];
+  const relations = (
+    await db.query(
+      "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_name=ANY($1::text[])",
+      [expectedRelations],
+    )
+  ).rows.map((row) => row.table_name);
+  assert.deepEqual(relations.sort(), expectedRelations.sort());
+  const indexNames = (
+    await db.query(
+      "SELECT indexname FROM pg_indexes WHERE schemaname='public' AND indexname=ANY($1::text[]) ORDER BY indexname",
+      [['workers_fayda_hash_unique', 'idx_worker_work_history_worker', 'idx_worker_trainings_worker']],
+    )
+  ).rows.map((row) => row.indexname);
+  assert.deepEqual(indexNames, [
+    'idx_worker_trainings_worker', 'idx_worker_work_history_worker', 'workers_fayda_hash_unique',
+  ]);
+  const constraint = (
+    await db.query(
+      "SELECT pg_get_constraintdef(oid,true) AS definition FROM pg_constraint WHERE conrelid='worker_documents'::regclass AND conname='worker_documents_type_check'",
+    )
+  ).rows[0];
+  assert.match(constraint.definition, /police_clearance/);
+  assert.equal((await db.query('SELECT count(*)::int AS count FROM workers')).rows[0].count, 1);
+  assert.equal((await db.query('SELECT count(*)::int AS count FROM worker_documents')).rows[0].count, 1);
+  assert.equal((await db.query("SELECT count(*)::int AS count FROM schema_migrations WHERE version='036'")).rows[0].count, 1);
+
+  // Running the repair again is a no-op and does not duplicate migration history.
+  await migrate(pool, { skipBtreeGist: true });
+  assert.equal((await db.query("SELECT count(*)::int AS count FROM schema_migrations WHERE version='036'")).rows[0].count, 1);
+});
+
+test('migration 036 rejects a same-name worker column with the wrong type and rolls back', async (t) => {
+  const { db, pool } = await prepareRecorded024WithoutWorkerProfileSchema(t, (db) =>
+    db.query('ALTER TABLE workers ADD COLUMN first_name INTEGER'),
+  );
+
+  await assert.rejects(migrate(pool, { skipBtreeGist: true }), /missing or conflicting definitions: workers\.first_name/);
+  assert.equal((await db.query("SELECT count(*)::int AS count FROM schema_migrations WHERE version='036'")).rows[0].count, 0);
+  assert.equal((await db.query("SELECT udt_name FROM information_schema.columns WHERE table_schema='public' AND table_name='workers' AND column_name='first_name'")).rows[0].udt_name, 'int4');
+  assert.equal((await db.query("SELECT to_regclass('public.worker_work_history') AS relation")).rows[0].relation, null);
+});
+
+test('migration 036 rejects a same-name worker column with the wrong default', async (t) => {
+  const { db, pool } = await prepareRecorded024WithoutWorkerProfileSchema(t, (db) =>
+    db.query("ALTER TABLE workers ADD COLUMN first_name TEXT NOT NULL DEFAULT 'unexpected'"),
+  );
+
+  await assert.rejects(migrate(pool, { skipBtreeGist: true }), /missing or conflicting definitions: workers\.first_name/);
+  assert.equal((await db.query("SELECT count(*)::int AS count FROM schema_migrations WHERE version='036'")).rows[0].count, 0);
+  assert.equal((await db.query("SELECT column_default FROM information_schema.columns WHERE table_schema='public' AND table_name='workers' AND column_name='first_name'")).rows[0].column_default, "'unexpected'::text");
+});
+
+test('migration 036 rejects a same-name Fayda index with the wrong uniqueness and predicate', async (t) => {
+  const { db, pool } = await prepareRecorded024WithoutWorkerProfileSchema(t, async (db) => {
+    await db.query('ALTER TABLE workers ADD COLUMN fayda_number_hash TEXT');
+    await db.query('CREATE INDEX workers_fayda_hash_unique ON workers(fayda_number_hash)');
+  });
+
+  await assert.rejects(migrate(pool, { skipBtreeGist: true }), /indexes have missing or conflicting definitions: workers_fayda_hash_unique/);
+  assert.equal((await db.query("SELECT count(*)::int AS count FROM schema_migrations WHERE version='036'")).rows[0].count, 0);
+  assert.equal((await db.query("SELECT indisunique FROM pg_index WHERE indexrelid='public.workers_fayda_hash_unique'::regclass")).rows[0].indisunique, false);
+});
+
+test('migration 036 rejects a same-name work-history table with an incorrect column type', async (t) => {
+  const { db, pool } = await prepareRecorded024WithoutWorkerProfileSchema(t, (db) =>
+    db.query('CREATE TABLE worker_work_history(worker_id UUID, display_order INT, role INT)'),
+  );
+
+  await assert.rejects(migrate(pool, { skipBtreeGist: true }), /missing or conflicting definitions: .*worker_work_history\.role/);
+  assert.equal((await db.query("SELECT count(*)::int AS count FROM schema_migrations WHERE version='036'")).rows[0].count, 0);
+  assert.equal((await db.query("SELECT udt_name FROM information_schema.columns WHERE table_schema='public' AND table_name='worker_work_history' AND column_name='role'")).rows[0].udt_name, 'int4');
+});
+
+test('migration 036 rejects an existing document-type check with a conflicting definition', async (t) => {
+  const { db, pool } = await prepareRecorded024WithoutWorkerProfileSchema(t, (db) =>
+    db.query("ALTER TABLE worker_documents ADD CONSTRAINT worker_documents_type_check CHECK(document_type IN ('police_clearance'))"),
+  );
+
+  await assert.rejects(migrate(pool, { skipBtreeGist: true }), /unexpected definition/);
+  assert.equal((await db.query("SELECT count(*)::int AS count FROM schema_migrations WHERE version='036'")).rows[0].count, 0);
+});
+
+test('migration 036 rejects a same-name worker check constraint with a conflicting definition', async (t) => {
+  const { db, pool } = await prepareRecorded024WithoutWorkerProfileSchema(t, async (db) => {
+    await db.query('ALTER TABLE workers ADD COLUMN gender TEXT');
+    await db.query('ALTER TABLE workers ADD CONSTRAINT workers_gender_check CHECK(gender IS NOT NULL)');
+  });
+
+  await assert.rejects(migrate(pool, { skipBtreeGist: true }), /check constraints have missing or conflicting definitions: .*workers_gender_check/);
+  assert.equal((await db.query("SELECT count(*)::int AS count FROM schema_migrations WHERE version='036'")).rows[0].count, 0);
+});
+
+test('migration 036 rejects an existing worker-history foreign key with the wrong delete behavior', async (t) => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  const pool = {
+    query: (...args) => db.query(...args),
+    connect: async () => ({ query: (...args) => db.query(...args), release() {} }),
+  };
+  await migrate(pool, {
+    skipBtreeGist: true,
+    skipMigrations: ['032', '033', '034', '035', '036'],
+  });
+  await db.query('ALTER TABLE worker_work_history DROP CONSTRAINT worker_work_history_worker_id_fkey');
+  await db.query('ALTER TABLE worker_work_history ADD CONSTRAINT worker_work_history_worker_id_fkey FOREIGN KEY(worker_id) REFERENCES workers(id) ON DELETE CASCADE');
+
+  await assert.rejects(migrate(pool, { skipBtreeGist: true }), /foreign keys have missing or conflicting definitions: .*worker_work_history_worker_id_fkey/);
+  assert.equal((await db.query("SELECT count(*)::int AS count FROM schema_migrations WHERE version='036'")).rows[0].count, 0);
+  assert.equal((await db.query("SELECT confdeltype FROM pg_constraint WHERE conname='worker_work_history_worker_id_fkey'")).rows[0].confdeltype, 'c');
 });

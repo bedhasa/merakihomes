@@ -103,6 +103,248 @@ test('migrations seed catalogue and guest requests persist as pending without ag
   );
 });
 
+test('worker progress is staff-authenticated, append-only, sequential, customer-visible, and isolated from booking/payment state', async (t) => {
+  const { base, db } = await fixture(t);
+  const password = 'CustomerPassword123!';
+  const salt = randomBytes(16);
+  const hash = `scrypt$${salt.toString('hex')}$${scryptSync(password, salt, 64).toString('hex')}`;
+  const customer = (
+    await db.query("INSERT INTO customers(full_name) VALUES('Progress Customer') RETURNING id")
+  ).rows[0];
+  await db.query('INSERT INTO customer_auth(customer_id,email,password_hash) VALUES($1,$2,$3)', [
+    customer.id,
+    'progress-customer@example.test',
+    hash,
+  ]);
+  const otherCustomer = (
+    await db.query("INSERT INTO customers(full_name) VALUES('Other Customer') RETURNING id")
+  ).rows[0];
+  await db.query('INSERT INTO customer_auth(customer_id,email,password_hash) VALUES($1,$2,$3)', [
+    otherCustomer.id,
+    'other-progress-customer@example.test',
+    hash,
+  ]);
+  const customerLogin = await post(base, '/api/customers/login', {
+    email: 'progress-customer@example.test',
+    password,
+  });
+  assert.equal(customerLogin.status, 200);
+  const customerCookie = customerLogin.headers.get('set-cookie').split(';')[0];
+  const otherCustomerLogin = await post(base, '/api/customers/login', {
+    email: 'other-progress-customer@example.test',
+    password,
+  });
+  assert.equal(otherCustomerLogin.status, 200);
+  const otherCustomerCookie = otherCustomerLogin.headers.get('set-cookie').split(';')[0];
+
+  const bookingResponse = await post(base, '/api/bookings', {
+    serviceId: 'premium_home_cleaning',
+    name: 'Progress Customer',
+    phone: '+251 911 222 444',
+    email: 'progress-customer@example.test',
+    neighborhood: 'Bole Atlas',
+    address: 'Bole near the main road',
+    requestedStart: new Date(Date.now() + 86400000).toISOString(),
+    details: 'Worker progress test',
+  });
+  const bookingBody = await bookingResponse.json();
+  assert.equal(bookingResponse.status, 201, JSON.stringify(bookingBody));
+  const { booking } = bookingBody;
+  await db.query('UPDATE bookings SET customer_id=$1 WHERE id=$2', [customer.id, booking.id]);
+  const item = (
+    await db.query('SELECT id FROM booking_items WHERE booking_id=$1 ORDER BY item_number LIMIT 1', [booking.id])
+  ).rows[0];
+  await db.query(
+    "INSERT INTO payments(booking_id,amount,currency,payment_stage,status,provider) VALUES($1,25,$2,'deposit','initiated','test')",
+    [booking.id, booking.currency],
+  );
+  const staffLogin = await post(base, '/api/management/auth/login', {
+    email: 'admin@example.test',
+    password: 'StaffPassword123!',
+  });
+  const staffCookie = staffLogin.headers.get('set-cookie').split(';')[0];
+  const progressUrl = `${base}/api/management/bookings/${booking.id}/items/${item.id}/worker-progress`;
+  const update = (status, cookie = staffCookie, identityOverrides = {}) =>
+    fetch(progressUrl, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) },
+      body: JSON.stringify({ ...identityOverrides, status }),
+    });
+  assert.equal((await update('assigned')).status, 409, 'progress requires an active worker assignment');
+  const customerWithoutAssignment = await fetch(base + '/api/customers/me/bookings', {
+    headers: { Cookie: customerCookie },
+  }).then((response) => response.json());
+  assert.equal(customerWithoutAssignment.bookings[0].items[0].workerStatus, null);
+  assert.equal(customerWithoutAssignment.bookings[0].items[0].workerStatusUpdatedAt, null);
+  const worker = (
+    await db.query(
+      "INSERT INTO workers(full_name,operational_status,eligibility_status) VALUES('Progress Worker','active','eligible') RETURNING id",
+    )
+  ).rows[0];
+  const assignment = (
+    await db.query(
+      `INSERT INTO booking_assignments(booking_id,booking_item_id,worker_id,assignment_status,assigned_by,assignment_start,assignment_end,is_demo)
+       VALUES($1,$2,$3,'assigned','admin@example.test',now(),now()+interval '1 hour',false) RETURNING id`,
+      [booking.id, item.id, worker.id],
+    )
+  ).rows[0];
+
+  const noProgress = await fetch(base + '/api/customers/me/bookings', {
+    headers: { Cookie: customerCookie },
+  }).then((response) => response.json());
+  assert.equal(noProgress.bookings[0].items[0].workerStatus, null);
+  assert.equal(noProgress.bookings[0].items[0].workerStatusUpdatedAt, null);
+
+  assert.equal((await update('assigned', '')).status, 401);
+  const operationsHash = `scrypt$${salt.toString('hex')}$${scryptSync('OperationsPassword123!', salt, 64).toString('hex')}`;
+  await db.query(
+    "INSERT INTO staff_users(full_name,email,password_hash,role_id) VALUES('Operations Staff','ops@example.test',$1,'operations')",
+    [operationsHash],
+  );
+  await db.query("DELETE FROM staff_role_permissions WHERE role_id='operations' AND permission_id='bookings.manage'");
+  const opsLogin = await post(base, '/api/management/auth/login', {
+    email: 'ops@example.test',
+    password: 'OperationsPassword123!',
+  });
+  const opsCookie = opsLogin.headers.get('set-cookie').split(';')[0];
+  assert.equal((await update('assigned', opsCookie)).status, 403);
+  assert.equal((await update('not_a_status')).status, 400);
+  assert.equal((await update('on_the_way')).status, 409, 'cannot skip the initial assigned state');
+  assert.equal(
+    (
+      await fetch(`${base}/api/management/bookings/${booking.id}/items/00000000-0000-0000-0000-000000000000/worker-progress`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Cookie: staffCookie },
+        body: JSON.stringify({ status: 'assigned' }),
+      })
+    ).status,
+    404,
+  );
+
+  const before = (
+    await db.query(
+      `SELECT b.status AS "bookingStatus",b.starting_estimate AS estimate,b.agreed_amount AS "agreedAmount",
+       i.item_status AS "itemStatus",(SELECT count(*)::int FROM payments p WHERE p.booking_id=b.id) AS "paymentCount",
+       (SELECT json_agg(json_build_object('status',p.status,'amount',p.amount::numeric,'totalPaidAfter',p.total_paid_after,'remainingBalance',p.remaining_balance) ORDER BY p.id) FROM payments p WHERE p.booking_id=b.id) AS payments,
+       (SELECT a.assignment_status FROM booking_assignments a WHERE a.id=$3) AS "assignmentStatus" FROM bookings b
+       JOIN booking_items i ON i.booking_id=b.id WHERE b.id=$1 AND i.id=$2`,
+      [booking.id, item.id, assignment.id],
+    )
+  ).rows[0];
+  const statuses = ['assigned', 'on_the_way', 'arrived', 'work_started', 'work_completed'];
+  let lastProgress;
+  const assignedResponse = await update('assigned', staffCookie, {
+    changedBy: '00000000-0000-0000-0000-000000000000',
+    staffName: 'Spoofed Staff',
+    staffEmail: 'spoofed@example.test',
+  });
+  const assignedBody = await assignedResponse.json();
+  assert.equal(assignedResponse.status, 201, JSON.stringify(assignedBody));
+  assert.equal(assignedBody.progress.status, 'assigned');
+  assert.ok(assignedBody.progress.updatedAt);
+  lastProgress = assignedBody.progress;
+
+  const concurrentResponses = await Promise.all([update('on_the_way'), update('on_the_way')]);
+  assert.deepEqual(
+    concurrentResponses.map((response) => response.status).sort(),
+    [201, 409],
+    'concurrent duplicate transitions serialize so only one is accepted',
+  );
+  const acceptedConcurrentResponse = concurrentResponses.find((response) => response.status === 201);
+  lastProgress = (await acceptedConcurrentResponse.json()).progress;
+
+  for (const status of statuses.slice(2)) {
+    const response = await update(status);
+    const body = await response.json();
+    assert.equal(response.status, 201, JSON.stringify(body));
+    assert.equal(body.progress.status, status);
+    assert.ok(body.progress.updatedAt);
+    assert.equal(body.progress.assignmentId, assignment.id);
+    lastProgress = body.progress;
+  }
+  assert.equal((await update('work_completed')).status, 409, 'completed progress is terminal');
+  const history = (
+    await db.query(
+      `SELECT status,changed_by AS "changedBy",staff_name AS "staffName",staff_email AS "staffEmail",created_at AS "createdAt"
+       FROM worker_progress_history WHERE booking_item_id=$1 AND booking_assignment_id=$2 ORDER BY created_at,id`,
+      [item.id, assignment.id],
+    )
+  ).rows;
+  assert.deepEqual(history.map((row) => row.status), statuses);
+  assert.ok(history.every((row) => row.changedBy && row.staffName === 'Demo Admin' && row.staffEmail === 'admin@example.test'));
+  assert.ok(history.every((row) => row.createdAt));
+  assert.equal(new Date(lastProgress.updatedAt).toISOString(), new Date(history.at(-1).createdAt).toISOString());
+  const authenticatedStaffId = (
+    await db.query("SELECT id FROM staff_users WHERE email='admin@example.test'")
+  ).rows[0].id;
+  assert.ok(history.every((row) => row.changedBy === authenticatedStaffId));
+  const lastHistoryId = (
+    await db.query(
+      'SELECT id FROM worker_progress_history WHERE booking_item_id=$1 AND booking_assignment_id=$2 ORDER BY created_at,id LIMIT 1',
+      [item.id, assignment.id],
+    )
+  ).rows[0].id;
+  await assert.rejects(
+    db.query("UPDATE worker_progress_history SET staff_name='Edited' WHERE id=$1", [lastHistoryId]),
+    /worker_progress_history is append-only/,
+  );
+  await assert.rejects(
+    db.query('DELETE FROM worker_progress_history WHERE id=$1', [lastHistoryId]),
+    /worker_progress_history is append-only/,
+  );
+  await assert.rejects(db.query('TRUNCATE worker_progress_history'), /worker_progress_history is append-only/);
+  await assert.rejects(db.query('DELETE FROM booking_assignments WHERE id=$1', [assignment.id]));
+  assert.equal(
+    (await db.query('SELECT count(*)::int AS count FROM booking_assignments WHERE id=$1', [assignment.id]))
+      .rows[0].count,
+    1,
+    'assignment remains protected by its foreign key',
+  );
+  assert.equal(
+    (await db.query('SELECT count(*)::int AS count FROM worker_progress_history WHERE booking_item_id=$1', [item.id]))
+      .rows[0].count,
+    statuses.length,
+    'rejected mutations leave history intact',
+  );
+
+  const customerBookings = await fetch(base + '/api/customers/me/bookings', {
+    headers: { Cookie: customerCookie },
+  }).then((response) => response.json());
+  const customerItem = customerBookings.bookings[0].items[0];
+  assert.equal(customerItem.workerStatus, 'work_completed');
+  assert.equal(new Date(customerItem.workerStatusUpdatedAt).toISOString(), new Date(lastProgress.updatedAt).toISOString());
+  assert.equal(JSON.stringify(customerItem).includes('admin@example.test'), false, 'customer response omits staff attribution');
+  const otherCustomerBookings = await fetch(base + '/api/customers/me/bookings', {
+    headers: { Cookie: otherCustomerCookie },
+  }).then((response) => response.json());
+  assert.deepEqual(otherCustomerBookings.bookings, [], 'another customer cannot read this booking progress');
+
+  const managementDetailResponse = await fetch(`${base}/api/management/bookings/${booking.id}`, {
+    headers: { Cookie: staffCookie },
+  });
+  assert.equal(managementDetailResponse.status, 200);
+  const managementDetail = await managementDetailResponse.json();
+  assert.equal(managementDetail.items[0].workerStatus, 'work_completed');
+  assert.equal(
+    new Date(managementDetail.items[0].workerStatusUpdatedAt).toISOString(),
+    new Date(lastProgress.updatedAt).toISOString(),
+  );
+  assert.ok(Array.isArray(managementDetail.items[0].assignments));
+  assert.ok(Array.isArray(managementDetail.items[0].history));
+
+  const after = (
+    await db.query(
+      `SELECT b.status AS "bookingStatus",b.starting_estimate AS estimate,b.agreed_amount AS "agreedAmount",
+       i.item_status AS "itemStatus",(SELECT count(*)::int FROM payments p WHERE p.booking_id=b.id) AS "paymentCount",
+       (SELECT json_agg(json_build_object('status',p.status,'amount',p.amount::numeric,'totalPaidAfter',p.total_paid_after,'remainingBalance',p.remaining_balance) ORDER BY p.id) FROM payments p WHERE p.booking_id=b.id) AS payments,
+       (SELECT a.assignment_status FROM booking_assignments a WHERE a.id=$3) AS "assignmentStatus" FROM bookings b
+       JOIN booking_items i ON i.booking_id=b.id WHERE b.id=$1 AND i.id=$2`,
+      [booking.id, item.id, assignment.id],
+    )
+  ).rows[0];
+  assert.deepEqual(after, before, 'worker progress leaves booking, service, assignment, and payment state unchanged');
+});
+
 test('public service details list only real packages and booking stores server package price and name', async (t) => {
   const { base, db } = await fixture(t);
   const detail = await fetch(base + '/api/services/premium_home_cleaning').then((r) => r.json());
