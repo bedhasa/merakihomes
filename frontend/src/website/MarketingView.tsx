@@ -43,7 +43,7 @@ interface MarketingViewProps {
   onSubPageChange?: (page: string) => void;
 }
 
-const photo = 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=1400&q=85';
+const photo = '/images/services-hero.webp';
 
 export const MarketingView: React.FC<MarketingViewProps> = ({
   services: allServices,
@@ -60,6 +60,7 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
   const tNav = useTranslations('nav');
   const tCommon = useTranslations('common');
   const tServices = useTranslations('servicesPage');
+  const tCategories = useTranslations('categories');
   const tDetail = useTranslations('serviceDetail');
   const tTrust = useTranslations('trustPage');
   const tTeam = useTranslations('teamPage');
@@ -70,6 +71,7 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
 
   const [page, setPage] = useState(initialSubPage);
   const [query, setQuery] = useState('');
+  const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null);
   const [faqOpen, setFaqOpen] = useState<number | null>(0);
   const [detailPackages, setDetailPackages] = useState<ServicePackage[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -121,9 +123,13 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
     onSubPageChange?.(id);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-  const services = useMemo(
+  const matchingServices = useMemo(
     () => allServices.filter((s) => `${s.name} ${s.description}`.toLowerCase().includes(query.toLowerCase())),
     [allServices, query],
+  );
+  const services = useMemo(
+    () => activeCategoryId ? matchingServices.filter((s) => s.category.id === activeCategoryId) : matchingServices,
+    [matchingServices, activeCategoryId],
   );
   const serviceGroups = useMemo(() => groupByCategory(services), [services]);
   const allGroups = useMemo(() => groupByCategory(allServices), [allServices]);
@@ -153,7 +159,7 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
   );
 
   return (
-    <div id="public-site" className="min-h-screen bg-[#F8FAFC] text-[#102A43]">
+    <div id="public-site" className="min-h-screen bg-[#FBF9F4] text-[#102A43] transition-colors duration-500 dark:bg-[#0b1724] dark:text-white">
       <Navbar
         currentPage={page}
         onPageChange={changePage}
@@ -177,38 +183,46 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
         {page === 'services' && (
           <>
             <section
-              className="relative isolate -mt-20 min-h-[420px] w-full overflow-hidden bg-cover bg-center px-5 pb-12 pt-32 sm:pb-14 lg:min-h-[500px] lg:px-8 lg:pb-16"
+              className="relative isolate -mt-20 min-h-[420px] w-full overflow-hidden bg-cover bg-[68%_center] px-5 pb-14 pt-24 sm:min-h-[460px] sm:pb-16 lg:min-h-[520px] lg:px-8 lg:pb-20"
               style={{
                 backgroundImage: `url('${photo}')`,
-                backgroundPosition: 'center',
+                backgroundPosition: '68% 35%',
                 backgroundSize: 'cover',
               }}
             >
               <div
-                className="absolute inset-0 z-0 bg-gradient-to-r from-white/85 via-white/65 to-white/25 dark:from-[#102A43]/80 dark:via-[#102A43]/60 dark:to-[#102A43]/30"
+                className="absolute inset-0 z-0 bg-gradient-to-b from-[#FBF9F4]/80 via-[#FBF9F4]/62 to-[#FBF9F4]/10 sm:bg-gradient-to-r sm:from-[#FBF9F4]/72 sm:via-[#FBF9F4]/48 sm:to-[#FBF9F4]/05 dark:from-[#0b1724]/82 dark:via-[#0b1724]/64 dark:to-[#0b1724]/20 sm:dark:from-[#0b1724]/78 sm:dark:via-[#0b1724]/52 sm:dark:to-[#0b1724]/10"
                 aria-hidden="true"
               />
-              <div className="relative z-10 mx-auto max-w-7xl">
-                <div className="max-w-3xl">
-                  <p className="text-xs font-semibold uppercase tracking-[.2em] text-[#8C6A2F] dark:text-[#D4A853]">
+              <div className="relative z-10 mx-auto flex min-h-[280px] max-w-7xl items-center sm:min-h-[300px]">
+                <div className="max-w-2xl pb-3 sm:pb-4">
+                  <p className="inline-flex items-center gap-3 text-xs font-bold uppercase tracking-[.22em] text-[#102A43] dark:text-[#f0d594]">
+                    <span aria-hidden="true" className="h-[3px] w-12 rounded-full bg-[#D4A853]" />
                     {tServices('eyebrow')}
                   </p>
-                  <h1 className="mt-3 text-3xl font-semibold text-[#102A43] sm:text-4xl dark:text-white">
+                  <h1 className="mt-5 max-w-[13ch] text-[clamp(2.8rem,6.7vw,6rem)] font-bold leading-[.99] tracking-[-.055em] text-[#102A43] dark:text-white">
                     {tServices('title')}
                   </h1>
-                  <p className="mt-3 max-w-2xl text-slate-700 dark:text-white/90">{tServices('subtitle')}</p>
+                  <p className="mt-5 max-w-xl text-base leading-7 text-slate-700 dark:text-slate-200 sm:text-lg sm:leading-8">
+                    {tServices('subtitle')}
+                  </p>
                 </div>
               </div>
             </section>
-            <section className="mx-auto max-w-7xl px-5 py-12 lg:px-8 lg:py-16">
-              <label className="mt-7 flex max-w-lg items-center gap-3 rounded-lg border border-slate-300 bg-white px-4">
-                <Search size={18} className="text-slate-400" />
+            <section className="mx-auto max-w-7xl px-5 pb-12 pt-6 lg:px-8 lg:pb-16 lg:pt-8">
+              <label className="mb-7 flex h-14 w-full max-w-xl items-center gap-3 rounded-full border border-slate-200 bg-white p-1.5 pl-5 shadow-sm transition focus-within:border-[#D4A853] focus-within:ring-2 focus-within:ring-[#D4A853]/35 dark:border-slate-700 dark:bg-[#14283b]">
+                <Search size={20} className="shrink-0 text-[#102A43] dark:text-slate-300" aria-hidden="true" />
                 <input
+                  id="service-search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={tServices('searchPlaceholder')}
-                  className="h-12 w-full bg-transparent text-sm outline-none"
+                  aria-label={tServices('searchPlaceholder')}
+                  className="h-full min-w-0 flex-1 bg-transparent text-sm text-[#102A43] outline-none placeholder:text-slate-400 dark:text-white dark:placeholder:text-slate-400 sm:text-base"
                 />
+                <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#E9BD68] text-[#102A43]">
+                  <ArrowRight size={20} />
+                </span>
               </label>
               {servicesState === 'loading' ? (
                 <p role="status" className="mt-8 text-sm">
@@ -220,23 +234,30 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
                 </p>
               ) : (
                 <>
-                  {serviceGroups.length > 1 && (
-                    <nav aria-label={tServices('jumpTo')} className="mt-8 flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-semibold uppercase tracking-[.16em] text-slate-500">
-                        {tServices('jumpTo')}
-                      </span>
-                      {serviceGroups.map(({ category }) => (
-                        <a
+                  {allGroups.length > 1 && (
+                    <div role="group" aria-label={tCategories('eyebrow')} className="mb-8 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        aria-pressed={activeCategoryId === null}
+                        onClick={() => setActiveCategoryId(null)}
+                        className={`inline-flex min-h-10 items-center rounded-full border px-4 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] sm:text-sm ${activeCategoryId === null ? 'border-[#102A43] bg-[#102A43] text-white dark:border-[#D4A853] dark:bg-[#D4A853] dark:text-[#102A43]' : 'border-slate-200 bg-white text-[#102A43] hover:border-[#D4A853] dark:border-slate-700 dark:bg-[#14283b] dark:text-slate-200'}`}
+                      >
+                        {tDetail('allServices')}
+                      </button>
+                      {allGroups.map(({ category }) => (
+                        <button
                           key={category.id}
-                          href={`#category-${category.id}`}
-                          className="inline-flex min-h-10 items-center rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-[#102A43] transition-colors hover:border-[#D4A853] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] sm:text-sm"
+                          type="button"
+                          aria-pressed={activeCategoryId === category.id}
+                          onClick={() => setActiveCategoryId(category.id)}
+                          className={`inline-flex min-h-10 items-center rounded-full border px-4 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] sm:text-sm ${activeCategoryId === category.id ? 'border-[#102A43] bg-[#102A43] text-white dark:border-[#D4A853] dark:bg-[#D4A853] dark:text-[#102A43]' : 'border-slate-200 bg-white text-[#102A43] hover:border-[#D4A853] dark:border-slate-700 dark:bg-[#14283b] dark:text-slate-200'}`}
                         >
                           {category.name}
-                        </a>
+                        </button>
                       ))}
-                    </nav>
+                    </div>
                   )}
-                  <div className="mt-9 space-y-12 lg:space-y-16">
+                  <div className="mt-8 space-y-10 lg:space-y-14">
                     {serviceGroups.map(({ category, services: groupServices }) => (
                       <section
                         key={category.id}
@@ -244,15 +265,22 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
                         aria-labelledby={`category-${category.id}-title`}
                         className="scroll-mt-28"
                       >
-                        <h2
-                          id={`category-${category.id}-title`}
-                          className="text-2xl font-semibold text-[#102A43] sm:text-3xl"
-                        >
-                          {category.name}
-                        </h2>
-                        <div className="mt-5 space-y-6 lg:space-y-8">
-                          {groupServices.map((s, index) => (
-                            <ServiceCard key={s.id} service={s} index={index} onSelect={onServiceDetails} />
+                        <div className="flex flex-col gap-4 rounded-2xl border border-[#e9e4da] bg-white/85 p-5 shadow-sm dark:border-slate-700 dark:bg-[#14283b]/90 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+                          <div className="min-w-0">
+                            <h2 id={`category-${category.id}-title`} className="text-xl font-bold tracking-tight text-[#102A43] dark:text-white sm:text-2xl">
+                              {category.name}
+                            </h2>
+                            <p className="mt-1.5 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-300">
+                              {category.description}
+                            </p>
+                          </div>
+                          <span className="inline-flex w-fit shrink-0 items-center rounded-full bg-[#FBF0DD] px-3.5 py-2 text-xs font-bold text-[#76571F] dark:bg-white/10 dark:text-[#e9c477]">
+                            {tCategories('serviceCount', { count: groupServices.length })}
+                          </span>
+                        </div>
+                        <div className="mt-5 grid items-stretch gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                          {groupServices.map((s) => (
+                            <ServiceCard key={s.id} service={s} onSelect={onServiceDetails} />
                           ))}
                         </div>
                       </section>
@@ -260,7 +288,7 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
                   </div>
                 </>
               )}
-              {services.length === 0 && servicesState === 'ready' && (
+              {serviceGroups.length === 0 && servicesState === 'ready' && (
                 <p className="py-12 text-center text-slate-500">
                   {tServices(allServices.length === 0 ? 'emptyCatalogue' : 'emptySearch')}
                 </p>
@@ -446,42 +474,53 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
           })()}
 
         {page === 'trust' && (
-          <section className="mx-auto max-w-7xl px-5 py-14 lg:px-8 lg:py-20">
-            <div className="mx-auto max-w-3xl text-center">
-              <p className="text-xs font-semibold uppercase tracking-[.2em] text-[#8C6A2F]">
-                {tTrust('eyebrow')}
-              </p>
-              <h1 className="mt-4 text-3xl font-semibold leading-tight text-[#102A43] sm:text-5xl">
-                {tTrust('title')}
-              </h1>
-              <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-slate-600">
-                {tTrust('subtitle')}
-              </p>
-            </div>
-            <div className="mt-12 grid gap-x-10 gap-y-0 sm:grid-cols-2 lg:mt-16 lg:grid-cols-3">
+          <section className="bg-[#FBF9F4] px-5 py-12 text-[#102A43] transition-colors duration-500 dark:bg-[#0b1724] dark:text-white sm:py-16 lg:px-8 lg:py-20">
+            <div className="mx-auto max-w-7xl">
+              <div className="relative isolate overflow-hidden rounded-[2rem] bg-[#102A43] px-6 py-9 text-white shadow-xl shadow-[#102A43]/15 sm:px-10 sm:py-12 lg:px-14">
+                <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-32 -z-10 h-80 w-80 rounded-full border-[2.5rem] border-[#D4A853]/15" />
+                <div className="grid items-center gap-7 md:grid-cols-[1fr_auto] md:gap-12">
+                  <div className="max-w-3xl">
+                    <p className="inline-flex items-center gap-3 text-xs font-bold uppercase tracking-[.2em] text-[#edca7d]">
+                      <span aria-hidden="true" className="h-[3px] w-10 rounded-full bg-[#D4A853]" />
+                      {tTrust('eyebrow')}
+                    </p>
+                    <h1 className="mt-4 text-3xl font-bold leading-tight tracking-tight sm:text-4xl lg:text-5xl">
+                      {tTrust('title')}
+                    </h1>
+                    <p className="mt-4 max-w-2xl text-base leading-7 text-white/75 sm:text-lg sm:leading-8">
+                      {tTrust('subtitle')}
+                    </p>
+                  </div>
+                  <div aria-hidden="true" className="hidden h-28 w-28 place-items-center rounded-[2rem] border border-white/15 bg-white/10 text-[#edca7d] shadow-inner md:grid">
+                    <ShieldCheck size={54} strokeWidth={1.5} />
+                  </div>
+                </div>
+              </div>
+              <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:mt-10 lg:grid-cols-3">
               {trustCommitments.map(({ titleKey, bodyKey, icon: Icon }, index) => (
-                <article key={titleKey} className="border-t border-slate-200 py-7 sm:px-4">
-                  <div className="flex items-start gap-4">
-                    <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#D4A853]/15 text-[#102A43]">
-                      <Icon size={21} strokeWidth={1.8} aria-hidden="true" />
+                <article key={titleKey} className="group h-full rounded-[1.5rem] border border-[#e9e4da] bg-white p-6 shadow-[0_12px_32px_rgba(16,42,67,.06)] transition duration-300 hover:-translate-y-1 hover:border-[#D4A853]/60 hover:shadow-lg dark:border-slate-700 dark:bg-[#14283b] sm:p-7 motion-reduce:transform-none motion-reduce:transition-none">
+                  <div className="flex h-full flex-col">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#D4A853]/15 text-[#76571F] transition-colors group-hover:bg-[#D4A853]/25 dark:text-[#edca7d]">
+                        <Icon size={23} strokeWidth={1.8} aria-hidden="true" />
+                      </div>
+                      <span className="text-xs font-bold tracking-[.16em] text-[#9b7a3a] dark:text-[#edca7d]">0{index + 1}</span>
                     </div>
-                    <div>
-                      <p className="text-xs font-semibold text-[#8C6A2F]">0{index + 1}</p>
-                      <h2 className="mt-1 text-lg font-semibold text-[#102A43]">{tTrust(titleKey)}</h2>
-                      <p className="mt-2 text-sm leading-6 text-slate-600">{tTrust(bodyKey)}</p>
-                    </div>
+                    <h2 className="mt-5 text-xl font-bold leading-snug text-[#102A43] dark:text-white">{tTrust(titleKey)}</h2>
+                    <p className="mt-3 flex-1 text-sm leading-6 text-slate-600 dark:text-slate-300">{tTrust(bodyKey)}</p>
                   </div>
                 </article>
               ))}
-            </div>
-            <div className="mt-8 rounded-md border border-[#D4A853]/40 bg-[#FBF8F0] px-6 py-8 text-[#102A43] sm:flex sm:items-center sm:justify-between sm:gap-8 sm:px-9 dark:border-white/15 dark:bg-white/5 dark:text-white">
-              <div>
-                <p className="text-xl font-semibold">{tTrust('ctaTitle')}</p>
-                <p className="mt-2 text-sm leading-6 text-slate-700 dark:text-white/75">{tTrust('ctaBody')}</p>
               </div>
-              <PrimaryButton className="mt-5 shrink-0 sm:mt-0" onClick={() => onBookService()}>
-                {tCommon('bookNow')}
-              </PrimaryButton>
+              <div className="mt-8 rounded-[1.5rem] border border-[#D4A853]/35 bg-[#fff8e8] px-6 py-7 text-[#102A43] dark:border-white/15 dark:bg-white/5 dark:text-white sm:flex sm:items-center sm:justify-between sm:gap-8 sm:px-9">
+                <div className="max-w-2xl">
+                  <p className="text-xl font-bold">{tTrust('ctaTitle')}</p>
+                  <p className="mt-2 text-sm leading-6 text-slate-700 dark:text-white/75">{tTrust('ctaBody')}</p>
+                </div>
+                <PrimaryButton className="mt-5 shrink-0 sm:mt-0" onClick={() => onBookService()}>
+                  {tCommon('bookNow')}
+                </PrimaryButton>
+              </div>
             </div>
           </section>
         )}
@@ -560,28 +599,33 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
         )}
 
         {page === 'contact' && (
-          <section className="mx-auto max-w-5xl px-5 py-14 lg:px-8">
-            <p className="text-xs font-semibold uppercase tracking-[.2em] text-[#102A43]">
-              {tContact('eyebrow')}
-            </p>
-            <h1 className="mt-3 text-3xl font-semibold sm:text-4xl">{tContact('title')}</h1>
-            <p className="mt-4 max-w-2xl leading-7 text-slate-600">{tContact('subtitle')}</p>
-            <ContactForm />
-            <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm">
-              <a
-                className="inline-flex items-center gap-2 font-medium text-[#102A43]"
-                href="tel:+251936259142"
-              >
-                <Phone size={16} aria-hidden="true" />
-                +251 936 259 142
-              </a>
-              <a
-                className="inline-flex items-center gap-2 font-medium text-[#102A43]"
-                href="tel:+251913394404"
-              >
-                <Phone size={16} aria-hidden="true" />
-                +251 913 394 404
-              </a>
+          <section className="bg-[#FBF9F4] px-5 py-12 text-[#102A43] transition-colors duration-500 dark:bg-[#0b1724] dark:text-white sm:py-16 lg:px-8 lg:py-20">
+            <div className="mx-auto max-w-7xl">
+              <div className="relative isolate overflow-hidden rounded-[2rem] bg-[#102A43] px-6 py-9 text-white shadow-xl shadow-[#102A43]/15 sm:px-10 sm:py-11 lg:px-14">
+                <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-32 -z-10 h-80 w-80 rounded-full border-[2.5rem] border-[#D4A853]/15" />
+                <p className="inline-flex items-center gap-3 text-xs font-bold uppercase tracking-[.2em] text-[#edca7d]">
+                  <span aria-hidden="true" className="h-[3px] w-10 rounded-full bg-[#D4A853]" />
+                  {tContact('eyebrow')}
+                </p>
+                <h1 className="mt-4 max-w-3xl text-3xl font-bold leading-tight tracking-tight sm:text-4xl lg:text-5xl">{tContact('title')}</h1>
+                <p className="mt-4 max-w-2xl text-base leading-7 text-white/75 sm:text-lg sm:leading-8">{tContact('subtitle')}</p>
+              </div>
+              <div className="mt-7 grid items-start gap-6 lg:grid-cols-[.72fr_1.28fr] lg:gap-8">
+                <aside className="rounded-[1.75rem] border border-[#e9e4da] bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-[#14283b] sm:p-8">
+                  <div aria-hidden="true" className="grid h-12 w-12 place-items-center rounded-2xl bg-[#D4A853]/15 text-[#76571F] dark:text-[#edca7d]"><Phone size={22} /></div>
+                  <div className="mt-5 grid gap-3">
+                    <a className="group flex min-h-16 items-center gap-3 rounded-2xl border border-slate-100 bg-[#FBF9F4] px-4 text-sm font-semibold text-[#102A43] transition hover:border-[#D4A853]/60 dark:border-slate-700 dark:bg-[#0b1724] dark:text-white" href="tel:+251936259142">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#D4A853]/15 text-[#76571F] dark:text-[#edca7d]"><Phone size={17} aria-hidden="true" /></span>
+                      +251 936 259 142
+                    </a>
+                    <a className="group flex min-h-16 items-center gap-3 rounded-2xl border border-slate-100 bg-[#FBF9F4] px-4 text-sm font-semibold text-[#102A43] transition hover:border-[#D4A853]/60 dark:border-slate-700 dark:bg-[#0b1724] dark:text-white" href="tel:+251913394404">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#D4A853]/15 text-[#76571F] dark:text-[#edca7d]"><Phone size={17} aria-hidden="true" /></span>
+                      +251 913 394 404
+                    </a>
+                  </div>
+                </aside>
+                <ContactForm />
+              </div>
             </div>
           </section>
         )}

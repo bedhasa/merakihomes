@@ -622,11 +622,19 @@ export type PublicBookingStatus = {
   currency?: string;
   workers?: BookingWorker[];
 };
-export type PublicBookingLookup = { mode: 'reference'; booking: PublicBookingStatus };
-export async function lookupBooking(input: { mode?: 'reference'; reference: string; phone: string }): Promise<PublicBookingLookup> {
-  return request('/api/bookings/lookup', {
+export type PublicBookingPhoneResult = Pick<PublicBookingStatus, 'reference' | 'status' | 'serviceName' | 'requestedStart' | 'createdAt'>;
+export type PublicBookingLookup =
+  | { mode: 'reference'; booking: PublicBookingStatus }
+  | { mode: 'phone'; bookings: PublicBookingPhoneResult[] };
+export function lookupBooking(input: { mode: 'phone'; phone: string }): Promise<Extract<PublicBookingLookup, { mode: 'phone' }>>;
+export function lookupBooking(input: { mode?: 'reference'; reference: string; phone?: string }): Promise<Extract<PublicBookingLookup, { mode: 'reference' }>>;
+export async function lookupBooking(input: { mode: 'phone'; phone: string } | { mode?: 'reference'; reference: string; phone?: string }): Promise<PublicBookingLookup> {
+  const body = input.mode === 'phone'
+    ? { mode: 'phone', phone: input.phone.trim() }
+    : { mode: 'reference', reference: input.reference.trim().toUpperCase(), ...(input.phone?.trim() ? { phone: input.phone.trim() } : {}) };
+  return request<PublicBookingLookup>('/api/bookings/lookup', {
     method: 'POST',
-    body: JSON.stringify({ mode: 'reference', reference: input.reference.trim().toUpperCase(), phone: input.phone.trim() }),
+    body: JSON.stringify(body),
   });
 }
 /** Public, non-secret feature switches served by the API. */
@@ -1087,6 +1095,17 @@ export async function updateCustomerName(input: {
       body: JSON.stringify(input),
     })
   ).customer;
+}
+export async function updateCustomerProfile(input: {
+  name: string;
+  email: string;
+  phone: string;
+}): Promise<CustomerAccount> {
+  await request<{ customer: CustomerAccount }>('/api/customers/me', {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+  return getCustomerAccount();
 }
 export type CustomerBookingItem = {
   id: string;

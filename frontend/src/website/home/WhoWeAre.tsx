@@ -51,7 +51,7 @@ export const WhoWeAre: React.FC<WhoWeAreProps> = ({ onAboutClick }) => {
   return (
     <section
       aria-labelledby="who-we-are-title"
-      className="bg-white py-14 transition-colors duration-300 dark:bg-[#0b1724] sm:py-16 lg:py-28"
+      className="bg-white py-14 transition-colors duration-500 dark:bg-[#0b1724] sm:py-16 lg:py-28"
     >
       <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 lg:grid-cols-[.95fr_1.05fr] lg:gap-16 lg:px-8">
         <div className="group relative">

@@ -776,18 +776,18 @@ export const RequestFlow: React.FC<Props> = ({
 
   return (
     <MotionConfig reducedMotion="user">
-      <div id="customer-request" className="bg-[#F7F8FA] px-4 pt-4 sm:px-6 lg:pb-14 lg:pt-6">
-        <div className="mx-auto max-w-6xl">
+      <div id="customer-request" className="min-h-[75vh] bg-[#FBF9F4] px-4 pb-4 pt-5 text-[#102A43] transition-colors dark:bg-[#0b1724] dark:text-white sm:px-6 lg:pb-14 lg:pt-8">
+        <div className="mx-auto max-w-7xl">
           <BookingProgressBar currentStep={step} onStepClick={goTo} />
           {presetRequestDetails ? (
-            <aside className="mt-4 rounded-xl border border-[#D4A853]/60 bg-[#F4E9D2]/50 p-4" aria-label="Selected pricing option">
+            <aside className="mt-4 rounded-2xl border border-[#D4A853]/60 bg-[#F4E9D2]/60 p-4 shadow-sm dark:bg-[#D4A853]/10" aria-label="Selected pricing option">
               <p className="text-xs font-bold uppercase tracking-wide text-[#8C6A2F]">Pricing option selected</p>
               <p className="mt-1 text-sm leading-6 text-[#102A43]">{presetRequestDetails.split('. Starting price')[0]}</p>
-              <p className="mt-1 text-xs leading-5 text-slate-600">The team will review the scope and confirm your final quote before anything is booked.</p>
+              <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">The team will review the scope and confirm your final quote before anything is booked.</p>
             </aside>
           ) : null}
 
-          <div className="mt-5 grid items-start gap-10 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:gap-12">
+          <div className="mt-5 grid items-start gap-6 lg:mt-7 lg:grid-cols-[minmax(0,1fr)_20rem] xl:gap-9">
             <div className="min-w-0">
               <motion.div
                 key={step}
@@ -835,11 +835,11 @@ export const RequestFlow: React.FC<Props> = ({
                 {step === 2 && (
                   <div className="space-y-5">
                     {signedInCustomer && (
-                      <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5" aria-label="Saved locations">
+                      <section className="rounded-2xl border border-[#e9e4da] bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-[#14283b] sm:p-5" aria-label="Saved locations">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div>
-                            <h2 className="font-semibold text-[#102A43]">Saved locations</h2>
-                            <p className="mt-1 text-sm text-slate-600">Choose a saved place or enter a new location below.</p>
+                            <h2 className="font-semibold text-[#102A43] dark:text-white">Saved locations</h2>
+                            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Choose a saved place or enter a new location below.</p>
                           </div>
                           <button type="button" onClick={() => setNewAddressOpen((open) => !open)} className="min-h-10 rounded-lg border border-slate-300 px-3 text-sm font-semibold">
                             {newAddressOpen ? 'Cancel' : 'Save this location'}

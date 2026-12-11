@@ -44,7 +44,7 @@ export const ProfessionalStep: React.FC<Props> = ({
     const selected = choice === value;
     return (
       <label
-        className={`relative flex cursor-pointer gap-3 rounded-xl border bg-white p-4 transition-colors has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-[#D4A853] has-[input:focus-visible]:ring-offset-2 motion-reduce:transition-none sm:p-5 ${selected ? 'booking-selected border-[#102A43] ring-1 ring-[#102A43]' : 'border-slate-200 hover:border-[#102A43]/40'}`}
+        className={`relative flex cursor-pointer gap-3 rounded-2xl border bg-white p-4 shadow-sm transition-colors has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-[#D4A853] has-[input:focus-visible]:ring-offset-2 motion-reduce:transition-none dark:bg-[#14283b] sm:p-5 ${selected ? 'booking-selected border-[#D4A853] ring-2 ring-[#D4A853]/25' : 'border-[#e9e4da] hover:border-[#D4A853]/70 dark:border-slate-700'}`}
       >
         <input
           type="radio"
@@ -56,13 +56,13 @@ export const ProfessionalStep: React.FC<Props> = ({
         />
         <span
           aria-hidden="true"
-          className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border ${selected ? 'booking-check border-[#102A43] bg-[#102A43] text-white' : 'border-slate-300 text-transparent'}`}
+          className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border ${selected ? 'booking-check border-[#102A43] bg-[#102A43] text-white dark:border-[#D4A853] dark:bg-[#D4A853] dark:text-[#102A43]' : 'border-slate-300 text-transparent dark:border-slate-500'}`}
         >
           <Check size={12} />
         </span>
         <span className="min-w-0">
-          <span className="block text-base font-semibold text-[#102A43]">{title}</span>
-          <span className="mt-1 block text-sm leading-6 text-slate-700">{body}</span>
+          <span className="block text-base font-semibold text-[#102A43] dark:text-white">{title}</span>
+          <span className="mt-1 block text-sm leading-6 text-slate-700 dark:text-slate-300">{body}</span>
         </span>
       </label>
     );
@@ -73,7 +73,7 @@ export const ProfessionalStep: React.FC<Props> = ({
    * check circle, nothing that reacts to a hover), with a way to go back and choose another time.
    */
   const unavailablePick = (
-    <div className="flex gap-3 rounded-xl border border-dashed border-slate-300 p-4 sm:p-5">
+    <div className="flex gap-3 rounded-2xl border border-dashed border-slate-300 p-4 dark:border-slate-600 sm:p-5">
       <input
         id="booking-pro-pick"
         type="radio"
@@ -89,14 +89,14 @@ export const ProfessionalStep: React.FC<Props> = ({
         <label htmlFor="booking-pro-pick" className="block text-base font-semibold text-slate-500">
           {t('worker.pickTitle')}
         </label>
-        <p id="booking-pro-pick-why" className="mt-1 text-sm leading-6 text-slate-600">
+        <p id="booking-pro-pick-why" className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">
           {workerError ? t('worker.listUnavailable') : t('worker.noneFree')}
         </p>
         {!workerError && (
           <button
             type="button"
             onClick={onTryAnotherTime}
-            className="mt-1 inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-semibold text-[#102A43] underline decoration-[#D4A853] decoration-2 underline-offset-4 hover:decoration-[#102A43] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853]"
+            className="mt-1 inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-semibold text-[#102A43] underline decoration-[#D4A853] decoration-2 underline-offset-4 hover:decoration-[#102A43] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] dark:text-[#edca7d]"
           >
             <CalendarClock size={16} aria-hidden="true" />
             {t('worker.tryAnotherTime')}

@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Check, Clock3, LoaderCircle } from 'lucide-react';
+import { Check, Clock3, LoaderCircle, Sparkles } from 'lucide-react';
 import type { CatalogueService, ServicePackage, ServiceQuestion } from '@shared/types';
 import { groupByCategory } from '@shared/utils/catalogue';
 import { useFormatters } from '../../i18n/useFormatters';
@@ -30,20 +30,6 @@ type Props = {
   errors: Record<string, string | undefined>;
 };
 
-/** True at the desktop breakpoint, where packages sit in their own column instead of under the chosen row. */
-function useWide() {
-  const query = '(min-width: 1024px)';
-  const [wide, setWide] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches);
-  useEffect(() => {
-    const media = window.matchMedia(query);
-    const update = () => setWide(media.matches);
-    update();
-    media.addEventListener('change', update);
-    return () => media.removeEventListener('change', update);
-  }, []);
-  return wide;
-}
-
 /** "~2 h" for whole hours, "~90 min" otherwise. */
 function useDuration() {
   const t = useTranslations('booking.package');
@@ -67,9 +53,8 @@ export const ServiceStep: React.FC<Props> = (props) => {
     (initialCategoryId && groups.some((g) => g.category.id === initialCategoryId) ? initialCategoryId : null) ||
     groups[0]?.category.id;
   const active = groups.find((g) => g.category.id === activeId);
+  const selectedHere = active?.services.some((service) => service.id === serviceId) ?? false;
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  // One package panel at a time, so its ids and error messages are never duplicated.
-  const wide = useWide();
 
   const onTabKey = (event: React.KeyboardEvent, index: number) => {
     const keys: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 1, ArrowUp: -1 };
@@ -95,15 +80,13 @@ export const ServiceStep: React.FC<Props> = (props) => {
               {t('package.loadingServices')}
             </p>
           ) : (
-            <p role="alert" className="rounded-xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-700">
+            <p role="alert" className="rounded-xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-700 dark:border-slate-700 dark:bg-[#14283b] dark:text-slate-200">
               {servicesState === 'error' ? t('package.servicesError') : t('package.noServices')}
             </p>
           )}
         </div>
       </div>
     );
-
-  const selectedHere = active?.services.some((s) => s.id === serviceId);
 
   return (
     <div>
@@ -131,7 +114,7 @@ export const ServiceStep: React.FC<Props> = (props) => {
               tabIndex={selected ? 0 : -1}
               onClick={() => setTab(group.category.id)}
               onKeyDown={(event) => onTabKey(event, index)}
-              className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] focus-visible:ring-offset-2 motion-reduce:transition-none ${selected ? 'booking-tab-active border-[#102A43] bg-[#102A43] text-white' : 'border-slate-300 bg-white text-[#102A43] hover:border-[#102A43]/50'}`}
+              className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] focus-visible:ring-offset-2 motion-reduce:transition-none ${selected ? 'booking-tab-active border-[#102A43] bg-[#102A43] text-white dark:border-[#D4A853] dark:bg-[#D4A853] dark:text-[#102A43]' : 'border-slate-300 bg-white text-[#102A43] hover:border-[#102A43]/50 dark:border-slate-600 dark:bg-[#14283b] dark:text-slate-100 dark:hover:border-[#D4A853]'}`}
             >
               {group.category.name}
               {hasChoice && !selected && <Check size={14} aria-hidden="true" className="text-[#8C6A2F]" />}
@@ -145,28 +128,22 @@ export const ServiceStep: React.FC<Props> = (props) => {
         id="booking-service-panel"
         role="tabpanel"
         aria-labelledby={`booking-tab-${activeId}`}
-        className="mt-4 grid grid-cols-[minmax(0,1fr)] items-start gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]"
+        className="mt-4 space-y-4"
       >
         <ul data-field="service" aria-describedby={errorId('service')} className="space-y-2">
           {active?.services.map((service) => (
             <li key={service.id}>
               <ServiceRow service={service} selected={service.id === serviceId} onSelect={props.onServiceChange} />
-              {service.id === serviceId && !wide && (
-                <div className="mt-2">
-                  <PackagePanel {...props} />
-                </div>
-              )}
             </li>
           ))}
         </ul>
-        {wide &&
-          (selectedHere ? (
-            <PackagePanel {...props} />
-          ) : (
-            <p className="rounded-xl border border-dashed border-slate-300 px-5 py-6 text-sm leading-6 text-slate-600">
-              {t('package.pickServiceFirst')}
-            </p>
-          ))}
+        {selectedHere ? (
+          <PackagePanel {...props} />
+        ) : (
+          <p className="rounded-xl border border-dashed border-slate-300 bg-white/70 px-5 py-6 text-sm leading-6 text-slate-600 dark:border-slate-600 dark:bg-[#14283b]/60 dark:text-slate-300">
+            {t('package.pickServiceFirst')}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -185,7 +162,7 @@ const ServiceRow: React.FC<{
       type="button"
       aria-pressed={selected}
       onClick={() => onSelect(service.id)}
-      className={`flex w-full items-center gap-3 rounded-xl border bg-white p-2.5 pr-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] focus-visible:ring-offset-2 motion-reduce:transition-none ${selected ? 'border-[#102A43] ring-1 ring-[#102A43]' : 'border-slate-200 hover:border-[#102A43]/40'}`}
+      className={`flex w-full items-center gap-3 rounded-2xl border bg-white p-3 pr-4 text-left shadow-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] focus-visible:ring-offset-2 motion-reduce:transition-none dark:bg-[#14283b] ${selected ? 'border-[#D4A853] ring-2 ring-[#D4A853]/25' : 'border-[#e9e4da] hover:-translate-y-0.5 hover:border-[#D4A853]/70 dark:border-slate-700 dark:hover:border-[#D4A853]/70'}`}
     >
       {service.image ? (
         <img src={service.image} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
@@ -193,8 +170,8 @@ const ServiceRow: React.FC<{
         <span aria-hidden="true" className="h-12 w-12 shrink-0 rounded-lg bg-[#D4A853]/20" />
       )}
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] font-semibold text-[#102A43]">{service.name}</span>
-        <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px] text-slate-600">
+        <span className="block truncate text-[15px] font-semibold text-[#102A43] dark:text-white">{service.name}</span>
+        <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px] text-slate-600 dark:text-slate-300">
           <span className="font-medium text-[#7A5A22]">
             {service.fromPrice ? t('from', { price: formatFromPrice(service.fromPrice) ?? '' }) : t('customQuote')}
           </span>
@@ -244,29 +221,29 @@ const PackagePanel: React.FC<Props> = ({
   const showQuestions = answerable.length > 0 && ready && (packages.length === 0 || Boolean(packageId));
 
   return (
-    <section aria-label={t('package.packageOptions')} className="rounded-xl bg-[#F4F6F8] p-3 sm:p-4">
+    <section aria-label={t('package.packageOptions')} className="rounded-2xl border border-[#e9e4da] bg-[#f5f2eb] p-3 shadow-sm dark:border-slate-700 dark:bg-[#0f2133] sm:p-4">
       {packagesState === 'loading' || packagesState === 'idle' ? (
-        <p role="status" className="flex items-center gap-2 py-2 text-sm text-slate-600">
+        <p role="status" className="flex items-center gap-2 py-2 text-sm text-slate-600 dark:text-slate-300">
           <LoaderCircle size={15} className="animate-spin text-[#8C6A2F]" aria-hidden="true" />
           {t('package.loadingPackages')}
         </p>
       ) : packagesState === 'error' ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-700">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-700 dark:text-slate-200">
           <span role="alert">{packageMessage || t('package.verifyFailed')}</span>
           <button
             type="button"
             onClick={onRetry}
-            className="min-h-10 font-semibold text-[#102A43] underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853]"
+            className="min-h-10 font-semibold text-[#102A43] underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] dark:text-[#edca7d]"
           >
             {tCommon('retry')}
           </button>
         </div>
       ) : packages.length > 0 ? (
         <>
-          <h2 className="text-sm font-semibold text-[#102A43]">{t('package.choosePackage')}</h2>
+          <div className="mb-3 flex items-start justify-between gap-3"><div><p className="text-[11px] font-bold uppercase tracking-[.16em] text-[#80601f] dark:text-[#edca7d]">{t('package.packageOptions')}</p><h2 className="mt-1 text-base font-bold text-[#102A43] dark:text-white">{t('package.choosePackage')}</h2></div><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#D4A853]/20 text-[#80601f] dark:text-[#edca7d]"><Sparkles size={17}/></span></div>
           {packageMessage && <p className="mt-1 text-sm text-amber-900">{packageMessage}</p>}
           <FieldError field="package" message={errors.package} />
-          <div data-field="package" role="group" aria-label={t('package.choosePackage')} aria-describedby={errorId('package')} className="mt-2 space-y-2">
+          <div data-field="package" role="group" aria-label={t('package.choosePackage')} aria-describedby={errorId('package')} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {packages.map((option) => {
               const selected = option.id === packageId;
               return (
@@ -275,29 +252,21 @@ const PackagePanel: React.FC<Props> = ({
                   type="button"
                   aria-pressed={selected}
                   onClick={() => onPackageChange(option.id)}
-                  className={`block w-full rounded-lg border bg-white px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] focus-visible:ring-offset-2 motion-reduce:transition-none ${selected ? 'booking-selected border-[#102A43] ring-1 ring-[#102A43]' : 'border-slate-200 hover:border-[#102A43]/40'}`}
+                  className={`group relative flex min-h-44 w-full flex-col rounded-2xl border bg-white p-4 text-left shadow-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] focus-visible:ring-offset-2 motion-reduce:transition-none dark:bg-[#14283b] ${selected ? 'booking-selected border-[#D4A853] ring-2 ring-[#D4A853]/30 shadow-md shadow-[#D4A853]/10' : 'border-[#e9e4da] hover:-translate-y-0.5 hover:border-[#D4A853]/80 dark:border-slate-700'}`}
                 >
-                  {option.image ? <img src={option.image} alt="" loading="lazy" className="mb-2 h-24 w-full rounded-md object-cover" /> : null}
-                  <span className="flex items-center gap-2.5">
+                  <span className="flex items-start gap-2.5">
                     <span
                       aria-hidden="true"
-                      className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border ${selected ? 'booking-check border-[#102A43] bg-[#102A43] text-white' : 'border-slate-300 text-transparent'}`}
+                      className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border ${selected ? 'booking-check border-[#102A43] bg-[#102A43] text-white dark:border-[#D4A853] dark:bg-[#D4A853] dark:text-[#102A43]' : 'border-slate-300 text-transparent dark:border-slate-500'}`}
                     >
                       <Check size={12} />
                     </span>
-                    <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-[#102A43]">{option.name}</span>
-                    <span className="shrink-0 text-[15px] font-semibold tabular-nums text-[#102A43]">
-                      {formatMoney(option.basePrice, option.currency)}
-                    </span>
+                    <span className="min-w-0 flex-1 text-base font-bold leading-snug text-[#102A43] dark:text-white">{option.name}</span>
+                    {option.image ? <img src={option.image} alt="" loading="lazy" className="h-11 w-11 shrink-0 rounded-xl object-cover" /> : null}
                   </span>
-                  <span className="mt-1 flex items-center gap-3 pl-[1.875rem] text-[13px] text-slate-600">
-                    <span className="inline-flex shrink-0 items-center gap-1">
-                      <Clock3 size={13} aria-hidden="true" />
-                      {duration(option.durationMinutes)}
-                    </span>
-                    {option.description && <span className="min-w-0 truncate">{option.description}</span>}
-                  </span>
-                  {option.features?.length ? <span className="mt-2 block pl-[1.875rem] text-xs leading-5 text-slate-600">{option.features.join(' · ')}</span> : null}
+                  {option.description && <span className="mt-2 line-clamp-2 min-h-10 text-sm leading-5 text-slate-600 dark:text-slate-300">{option.description}</span>}
+                  <span className="mt-auto flex items-end justify-between gap-3 border-t border-slate-100 pt-3 dark:border-slate-700"><span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400"><Clock3 size={14} aria-hidden="true" />{duration(option.durationMinutes)}</span><span className="text-right text-lg font-bold tabular-nums text-[#80601f] dark:text-[#edca7d]">{formatMoney(option.basePrice, option.currency)}</span></span>
+                  {option.features?.length ? <span className="mt-2 line-clamp-2 text-xs leading-5 text-slate-600 dark:text-slate-300">{option.features.join(' · ')}</span> : null}
                 </button>
               );
             })}
@@ -307,7 +276,7 @@ const PackagePanel: React.FC<Props> = ({
         <label className={labelClass} htmlFor="booking-request-description">
           {t('package.requestDescription')}
           {service?.fromPrice && (
-            <span className="ml-2 font-normal text-slate-600">
+            <span className="ml-2 font-normal text-slate-600 dark:text-slate-300">
               {t('package.from', { price: formatFromPrice(service.fromPrice) ?? '' })}
             </span>
           )}
@@ -324,9 +293,9 @@ const PackagePanel: React.FC<Props> = ({
       )}
 
       {showQuestions && (
-        <fieldset className="mt-4 border-t border-slate-200 pt-3">
+        <fieldset className="mt-4 border-t border-slate-200 pt-3 dark:border-slate-700">
           <legend className="sr-only">{t('details.title')}</legend>
-          <p aria-hidden="true" className="text-sm font-semibold text-[#102A43]">
+          <p aria-hidden="true" className="text-sm font-semibold text-[#102A43] dark:text-white">
             {t('details.title')}
           </p>
           <div className="mt-2 space-y-3">

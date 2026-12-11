@@ -2,9 +2,9 @@
 
 import React, { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { ArrowLeft, LogIn, Moon, Sun, Send } from 'lucide-react';
+import { ArrowLeft, LogIn, Moon, Sun, Send, UserRound } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { getServices, postBooking, BookingRequestPayload, setApiLocale } from '@shared/api';
+import { getCustomerAccount, getServices, postBooking, BookingRequestPayload, setApiLocale } from '@shared/api';
 import { MarketingView } from './website/MarketingView';
 import { CustomerAuthPage, CustomerAccountPage } from './booking/CustomerAccountPage';
 import { RequestStatusLookup } from './booking/RequestStatusLookup';
@@ -33,9 +33,6 @@ function BookingLoading() {
   );
 }
 
-const staffPortalUrl =
-  process.env.NEXT_PUBLIC_MANAGEMENT_URL ||
-  (process.env.NODE_ENV === 'development' ? 'http://localhost:3004/login' : '');
 const pageByPath: Record<string, string> = {
   '/': 'home',
   '/about': 'about',
@@ -92,6 +89,7 @@ export default function App({
     setApiLocale(locale);
   }, [locale]);
   const [services, setServices] = useState<Awaited<ReturnType<typeof getServices>>>([]);
+  const [customerSignedIn, setCustomerSignedIn] = useState(false);
   const [servicesState, setServicesState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [bookingSelection, setBookingSelection] = useState(() => {
     const query = new URLSearchParams(initialQuery);
@@ -99,6 +97,14 @@ export default function App({
   });
   const [path, setPath] = useState(() => stripLocalePrefix(initialPath));
   const { isDarkMode, toggleTheme } = useTheme();
+
+  useEffect(() => {
+    let active = true;
+    void getCustomerAccount()
+      .then(() => { if (active) setCustomerSignedIn(true); })
+      .catch(() => { if (active) setCustomerSignedIn(false); });
+    return () => { active = false; };
+  }, [path]);
 
   useEffect(() => {
     let live = true;
@@ -155,10 +161,12 @@ export default function App({
       ? 'category-detail'
       : pageByPath[path];
   const nonMarketing = Boolean(marketingPage === undefined);
+  const customerPortalRoute = path.startsWith('/my-account');
+  const authRoute = path === '/login' || path === '/register';
   const themeLabel = isDarkMode ? tNav('ariaThemeLight') : tNav('ariaThemeDark');
 
   const Header = nonMarketing ? (
-    <header id="app-nav" className="sticky top-0 z-30 border-b border-white/10 bg-[#102A43] text-white">
+    <header id="app-nav" className="sticky top-0 z-30 border-b border-[#e9e4da]/80 bg-white/85 text-[#102A43] shadow-sm backdrop-blur-xl transition-colors dark:border-white/10 dark:bg-[#071a30]/90 dark:text-white">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-5">
         <button
           onClick={() => navigate('/')}
@@ -166,44 +174,48 @@ export default function App({
           className="flex min-w-0 items-center gap-1.5 text-left sm:gap-2"
         >
           <ArrowLeft size={16} className="shrink-0" />
-          <BrandMark onNavy compact />
-          <small className="hidden text-[10px] text-white/65 sm:block">{tNav('customerPortal')}</small>
+          <BrandMark onNavy={isDarkMode} compact />
+          <small className="hidden text-[10px] text-slate-500 dark:text-white/65 sm:block">{tNav('customerPortal')}</small>
         </button>
         <nav className="flex shrink-0 items-center gap-0.5 sm:gap-2">
           <Link
             href="/services"
-            className="hidden px-3 py-2 text-sm text-white/80 hover:text-white sm:inline"
+            className="hidden rounded-lg px-3 py-2 text-sm text-slate-600 transition hover:bg-[#102A43]/5 hover:text-[#102A43] dark:text-white/80 dark:hover:bg-white/10 dark:hover:text-white sm:inline"
           >
             {tNav('services')}
           </Link>
           <Link
             href="/track-booking"
-            className="hidden px-3 py-2 text-sm text-white/80 hover:text-white sm:inline"
+            className="hidden rounded-lg px-3 py-2 text-sm text-slate-600 transition hover:bg-[#102A43]/5 hover:text-[#102A43] dark:text-white/80 dark:hover:bg-white/10 dark:hover:text-white sm:inline"
           >
             {tNav('trackRequest')}
           </Link>
           <LanguageSwitcher
-            className="[&_button]:text-white [&_button[aria-pressed=true]]:bg-white [&_button[aria-pressed=true]]:text-[#102A43]"
+            className="[&_button]:text-slate-600 dark:[&_button]:text-white [&_button[aria-pressed=true]]:bg-[#102A43] [&_button[aria-pressed=true]]:text-white dark:[&_button[aria-pressed=true]]:bg-white dark:[&_button[aria-pressed=true]]:text-[#102A43]"
             compact
           />
-          <NotificationBell
+          {!authRoute && <NotificationBell
             audience="customer"
             locale={locale}
             labels={notificationLabels}
             onNavigate={navigate}
-          />
-          <Link
-            href="/login"
-            aria-label={tNav('ariaSignIn')}
-            className="inline-flex min-h-10 items-center gap-2 rounded-sm px-3 text-sm text-white/80 hover:bg-white/10"
-          >
-            <LogIn size={16} />
-            <span className="hidden sm:inline">{tNav('signIn')}</span>
-          </Link>
+            tone={isDarkMode ? 'dark' : 'light'}
+          />}
+          {customerSignedIn ? (
+            <Link href="/my-account" aria-label={tNav('customerPortal')} className="inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm text-slate-600 transition hover:bg-[#102A43]/5 dark:text-white/80 dark:hover:bg-white/10">
+              <UserRound size={16} />
+              <span className="hidden sm:inline">{tNav('customerPortal')}</span>
+            </Link>
+          ) : (
+            <Link href="/login" aria-label={tNav('ariaSignIn')} className="inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm text-slate-600 transition hover:bg-[#102A43]/5 dark:text-white/80 dark:hover:bg-white/10">
+              {customerPortalRoute ? <UserRound size={16} /> : <LogIn size={16} />}
+              <span className="hidden sm:inline">{customerPortalRoute ? tNav('customerPortal') : tNav('signIn')}</span>
+            </Link>
+          )}
           <button
             onClick={toggleTheme}
             aria-label={themeLabel}
-            className={`rounded-sm p-2 text-white/80 hover:bg-white/10 ${path !== '/booking' ? 'hidden sm:block' : ''}`}
+            className={`rounded-lg p-2 text-slate-600 transition hover:bg-[#102A43]/5 dark:text-white/80 dark:hover:bg-white/10 ${path !== '/booking' ? 'hidden sm:block' : ''}`}
           >
             {isDarkMode ? <Sun size={18} /> : <Moon size={18} />}
           </button>
@@ -268,12 +280,12 @@ export default function App({
     content = (
       <CustomerAuthPage
         mode={path === '/register' ? 'register' : 'login'}
-        onSignedIn={() => navigate('/my-account')}
+        onSignedIn={() => { setCustomerSignedIn(true); navigate('/my-account'); }}
       />
     );
-  } else if (path === '/my-account' || path === '/my-account/bookings' || path === '/my-account/locations') {
+  } else if (path === '/my-account' || path === '/my-account/bookings' || path === '/my-account/locations' || path === '/my-account/settings') {
     content = (
-      <CustomerAccountPage bookings={path.endsWith('/bookings')} locations={path.endsWith('/locations')} onSignOut={() => navigate('/login')} />
+      <CustomerAccountPage bookings={path.endsWith('/bookings')} locations={path.endsWith('/locations')} settings={path.endsWith('/settings')} onSignOut={() => { setCustomerSignedIn(false); navigate('/login'); }} />
     );
   } else if (path === '/payment/return') {
     content = <ChapaPaymentReturnPage />;
@@ -300,21 +312,11 @@ export default function App({
 
   return (
     <>
-      <div id="customer-portal" className="min-h-screen bg-[#F7F8FA] text-[#334155]">
+      <div id="customer-portal" className="min-h-screen bg-[#FBF9F4] text-[#102A43] transition-colors dark:bg-[#0b1724] dark:text-white">
         {Header}
         <main>{content}</main>
-        <footer className="mt-10 border-t border-slate-200 bg-white px-5 py-5 text-center text-xs text-slate-500">
-          {staffPortalUrl ? (
-            <>
-              <a href={staffPortalUrl} className="text-[#102A43] underline">
-                {tNav('staffSignIn')}
-              </a>
-              <span className="mx-3" aria-hidden="true">
-                &middot;
-              </span>
-            </>
-          ) : null}
-          <Link href="/" className="text-[#102A43] underline">
+        <footer className="mt-10 border-t border-[#e9e4da] bg-[#FBF9F4] px-5 py-5 text-center text-xs text-slate-500 dark:border-white/10 dark:bg-[#071a30] dark:text-white/60">
+          <Link href="/" className="text-[#102A43] underline dark:text-white">
             {tCommon('brand')}
           </Link>
         </footer>

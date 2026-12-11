@@ -23,7 +23,7 @@ export type ActionProps = {
 };
 
 const backClass =
-  'inline-flex min-h-12 items-center gap-2 rounded-lg px-3 text-sm font-medium text-slate-600 transition-colors hover:bg-black/5 hover:text-[#102A43] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] motion-reduce:transition-none';
+  'inline-flex min-h-12 items-center gap-2 rounded-lg px-3 text-sm font-medium text-slate-600 transition-colors hover:bg-black/5 hover:text-[#102A43] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] motion-reduce:transition-none dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white';
 
 /** Back and Continue (or Send on the last step), with the step's error and the request-only note. */
 const FlowActions: React.FC<ActionProps & { layout: 'panel' | 'bar' }> = ({
@@ -70,7 +70,7 @@ const FlowActions: React.FC<ActionProps & { layout: 'panel' | 'bar' }> = ({
         )}
         {status?.text}
       </p>
-      {last && <p className="text-xs leading-5 text-slate-600">{t('summary.requestOnly')}</p>}
+      {last && <p className="text-xs leading-5 text-slate-600 dark:text-slate-300">{t('summary.requestOnly')}</p>}
       {layout === 'panel' ? (
         <>
           <div className="flex">{primary}</div>
@@ -91,7 +91,7 @@ const Rows: React.FC<{ data: SummaryData }> = ({ data }) => (
     {data.rows.map((row) => (
       <div key={row.key}>
         <dt className="text-xs text-slate-500">{row.label}</dt>
-        <dd className="mt-0.5 text-sm text-[#102A43] [overflow-wrap:anywhere]">{row.value}</dd>
+        <dd className="mt-0.5 text-sm text-[#102A43] [overflow-wrap:anywhere] dark:text-white">{row.value}</dd>
       </div>
     ))}
   </dl>
@@ -103,14 +103,14 @@ export const SummaryPanel: React.FC<{ data: SummaryData; actions: ActionProps }>
   // The review step shows the full summary in the page, so the panel keeps only the price and Send.
   const compact = actions.step === 4;
   return (
-    <section aria-label={t('summary.ariaLabel')} className="rounded-xl border border-slate-200 bg-white p-6">
-      <h2 className="text-sm font-medium text-slate-500">{t('summary.title')}</h2>
+    <section aria-label={t('summary.ariaLabel')} className="rounded-2xl border border-[#e9e4da] bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-[#14283b]">
+      <h2 className="text-sm font-medium text-slate-500 dark:text-slate-400">{t('summary.title')}</h2>
       {data.serviceName ? (
         <>
           {!compact && (
             <>
-              <p className="mt-3 text-lg font-semibold leading-snug text-[#102A43]">{data.serviceName}</p>
-              {data.packageName && <p className="text-sm text-slate-600">{data.packageName}</p>}
+              <p className="mt-3 text-lg font-semibold leading-snug text-[#102A43] dark:text-white">{data.serviceName}</p>
+              {data.packageName && <p className="text-sm text-slate-600 dark:text-slate-300">{data.packageName}</p>}
               {data.rows.length > 0 && (
                 <div className="mt-5">
                   <Rows data={data} />
@@ -120,15 +120,15 @@ export const SummaryPanel: React.FC<{ data: SummaryData; actions: ActionProps }>
           )}
           {data.price && (
             <div
-              className={`flex items-baseline justify-between gap-3 ${compact ? 'mt-3' : 'mt-5 border-t border-slate-200 pt-4'}`}
+              className={`flex items-baseline justify-between gap-3 ${compact ? 'mt-3' : 'mt-5 border-t border-slate-200 pt-4 dark:border-slate-700'}`}
             >
-              <span className="text-sm text-slate-600">{t('summary.estimatedPrice')}</span>
-              <span className="text-right text-lg font-semibold tabular-nums text-[#102A43]">{data.price}</span>
+              <span className="text-sm text-slate-600 dark:text-slate-300">{t('summary.estimatedPrice')}</span>
+              <span className="text-right text-lg font-bold tabular-nums text-[#80601f] dark:text-[#edca7d]">{data.price}</span>
             </div>
           )}
         </>
       ) : (
-        <p className="mt-3 text-sm text-slate-600">{t('summary.empty')}</p>
+        <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">{t('summary.empty')}</p>
       )}
       <div className="mt-6">
         <FlowActions {...actions} layout="panel" />
@@ -186,24 +186,24 @@ export const MobileSummaryBar: React.FC<{ data: SummaryData; actions: ActionProp
   const line = data.serviceName ? (
     <>
       <span className="min-w-0 flex-1 truncate text-left">
-        <span className="font-semibold text-[#102A43]">{data.serviceName}</span>
-        {data.packageName && <span className="text-slate-600"> {data.packageName}</span>}
+        <span className="font-semibold text-[#102A43] dark:text-white">{data.serviceName}</span>
+        {data.packageName && <span className="text-slate-600 dark:text-slate-300"> {data.packageName}</span>}
       </span>
       {data.price && (
-        <span className="shrink-0 font-semibold tabular-nums text-[#102A43]">{data.price}</span>
+        <span className="shrink-0 font-bold tabular-nums text-[#80601f] dark:text-[#edca7d]">{data.price}</span>
       )}
     </>
   ) : (
-    <span className="text-slate-600">{t('summary.empty')}</span>
+    <span className="text-slate-600 dark:text-slate-300">{t('summary.empty')}</span>
   );
 
   return (
     <div
       ref={barRef}
-      className="sticky bottom-0 z-40 -mx-4 mt-8 border-t border-slate-200 bg-white px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 shadow-[0_-6px_20px_-12px_rgba(16,42,67,0.25)] sm:-mx-6 sm:px-6 lg:hidden"
+      className="sticky bottom-0 z-40 -mx-4 mt-8 border-t border-slate-200 bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 shadow-[0_-6px_20px_-12px_rgba(16,42,67,0.25)] backdrop-blur-lg dark:border-slate-700 dark:bg-[#102337]/95 sm:-mx-6 sm:px-6 lg:hidden"
     >
       {open && expandable && (
-        <div id={detailsId} className="max-h-[45vh] overflow-y-auto border-b border-slate-200 pb-3 pt-2">
+        <div id={detailsId} className="max-h-[45vh] overflow-y-auto border-b border-slate-200 pb-3 pt-2 dark:border-slate-700">
           <Rows data={data} />
         </div>
       )}

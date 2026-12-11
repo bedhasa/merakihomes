@@ -6,16 +6,16 @@ export const StepHeading: React.FC<{ children: React.ReactNode }> = ({ children 
   <h1
     id="booking-step-title"
     tabIndex={-1}
-    className="text-2xl font-semibold tracking-tight text-[#102A43] focus:outline-none"
+    className="text-2xl font-bold tracking-tight text-[#102A43] focus:outline-none dark:text-white sm:text-3xl"
   >
     {children}
   </h1>
 );
 
 export const fieldClass =
-  'mt-1.5 h-12 w-full rounded-lg border border-slate-300 bg-white px-3 text-[15px] font-normal text-slate-800 outline-none transition-colors placeholder:text-slate-500 focus:border-[#102A43] focus:ring-2 focus:ring-[#D4A853]/50 aria-[invalid=true]:border-red-600 aria-[invalid=true]:focus:ring-red-600/25 motion-reduce:transition-none';
+  'mt-1.5 h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-[15px] font-normal text-slate-800 outline-none transition-colors placeholder:text-slate-500 focus:border-[#102A43] focus:ring-2 focus:ring-[#D4A853]/50 aria-[invalid=true]:border-red-600 aria-[invalid=true]:focus:ring-red-600/25 motion-reduce:transition-none dark:border-slate-600 dark:bg-[#0b1724] dark:text-white dark:placeholder:text-slate-400';
 
-export const labelClass = 'block text-sm font-medium text-[#334155]';
+export const labelClass = 'block text-sm font-medium text-[#334155] dark:text-slate-200';
 
 /** The id of a field's error message, for `aria-describedby`. */
 export const errorId = (field: string) => `booking-error-${field.replace(/[^\w-]/g, '-')}`;

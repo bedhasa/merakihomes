@@ -141,12 +141,12 @@ export const DateTimePicker: React.FC<Props> = ({ visitAt, onChange, error }) =>
   };
 
   const arrowClass =
-    'grid h-9 w-9 place-items-center rounded-full border border-slate-300 bg-white text-[#102A43] transition-colors hover:border-[#102A43]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] disabled:cursor-default disabled:border-slate-200 disabled:text-slate-300 motion-reduce:transition-none';
+    'grid h-9 w-9 place-items-center rounded-full border border-slate-300 bg-white text-[#102A43] transition-colors hover:border-[#102A43]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] disabled:cursor-default disabled:border-slate-200 disabled:text-slate-300 motion-reduce:transition-none dark:border-slate-600 dark:bg-[#14283b] dark:text-white dark:disabled:border-slate-700';
 
   return (
     <section aria-labelledby="booking-when-title" data-field="visit" aria-describedby={errorId('visit')}>
       <div className="flex items-center justify-between gap-3">
-        <h2 id="booking-when-title" className="text-base font-semibold text-[#102A43]">
+        <h2 id="booking-when-title" className="text-base font-semibold text-[#102A43] dark:text-white">
           {t('title')}
         </h2>
         <div className="flex gap-1.5">
@@ -183,13 +183,13 @@ export const DateTimePicker: React.FC<Props> = ({ visitAt, onChange, error }) =>
               tabIndex={selected ? 0 : -1}
               aria-label={`${isToday ? `${t('today')}, ` : ''}${formatDate(date, { weekday: 'long', day: 'numeric', month: 'long' })}${open ? '' : `, ${t('noTimesLeft')}`}`}
               onClick={() => chooseDay(value)}
-              className={`booking-day-chip flex h-[4.25rem] snap-start flex-col items-center justify-center rounded-lg border text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] focus-visible:ring-offset-1 disabled:cursor-not-allowed motion-reduce:transition-none ${selected ? 'booking-pill border-[#102A43] bg-[#102A43] text-white' : open ? 'border-slate-200 bg-white text-[#102A43] hover:border-[#102A43]/50' : 'border-transparent bg-slate-100 text-slate-500'}`}
+              className={`booking-day-chip flex h-[4.25rem] snap-start flex-col items-center justify-center rounded-lg border text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] focus-visible:ring-offset-1 disabled:cursor-not-allowed motion-reduce:transition-none ${selected ? 'booking-pill border-[#102A43] bg-[#102A43] text-white dark:border-[#D4A853] dark:bg-[#D4A853] dark:text-[#102A43]' : open ? 'border-slate-200 bg-white text-[#102A43] hover:border-[#102A43]/50 dark:border-slate-600 dark:bg-[#14283b] dark:text-white' : 'border-transparent bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}
             >
-              <span className={`max-w-full truncate px-0.5 text-[11px] font-medium ${selected ? 'text-white/80' : 'text-slate-600'}`}>
+              <span className={`max-w-full truncate px-0.5 text-[11px] font-medium ${selected ? 'text-white/80 dark:text-[#102A43]/80' : 'text-slate-600 dark:text-slate-300'}`}>
                 {weekday}
               </span>
               <span className="text-lg font-semibold leading-tight tabular-nums">{formatDate(date, { day: 'numeric' })}</span>
-              <span className={`max-w-full truncate px-0.5 text-[11px] ${selected ? 'text-white/80' : 'text-slate-600'}`}>
+              <span className={`max-w-full truncate px-0.5 text-[11px] ${selected ? 'text-white/80 dark:text-[#102A43]/80' : 'text-slate-600 dark:text-slate-300'}`}>
                 {formatDate(date, { month: 'short' })}
               </span>
             </button>
@@ -207,7 +207,7 @@ export const DateTimePicker: React.FC<Props> = ({ visitAt, onChange, error }) =>
               aria-pressed={activePart === value}
               disabled={!available}
               onClick={() => setManualPart({ part: value, visitAt })}
-              className={`min-h-9 rounded-md px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] disabled:cursor-not-allowed disabled:text-slate-400 motion-reduce:transition-none ${activePart === value ? 'booking-segment-on bg-white text-[#102A43] shadow-sm' : 'text-slate-600 hover:text-[#102A43]'}`}
+              className={`min-h-9 rounded-md px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] disabled:cursor-not-allowed disabled:text-slate-400 motion-reduce:transition-none ${activePart === value ? 'booking-segment-on bg-white text-[#102A43] shadow-sm dark:bg-[#14283b] dark:text-white' : 'text-slate-600 hover:text-[#102A43] dark:text-slate-300 dark:hover:text-white'}`}
             >
               {t(value)}
             </button>
@@ -235,7 +235,7 @@ export const DateTimePicker: React.FC<Props> = ({ visitAt, onChange, error }) =>
               tabIndex={tabStop ? 0 : -1}
               data-autofocus={tabStop || undefined}
               onClick={() => onChange(toVisitAt(activeDay, time))}
-              className={`booking-slot h-10 rounded-lg border text-sm tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] focus-visible:ring-offset-1 disabled:cursor-not-allowed motion-reduce:transition-none ${selected ? 'booking-pill border-[#102A43] bg-[#102A43] font-semibold text-white' : open ? 'border-slate-200 bg-white font-medium text-[#102A43] hover:border-[#102A43]/50' : 'border-transparent bg-slate-100 text-slate-400 line-through decoration-slate-300'}`}
+              className={`booking-slot h-10 rounded-lg border text-sm tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] focus-visible:ring-offset-1 disabled:cursor-not-allowed motion-reduce:transition-none ${selected ? 'booking-pill border-[#102A43] bg-[#102A43] font-semibold text-white dark:border-[#D4A853] dark:bg-[#D4A853] dark:text-[#102A43]' : open ? 'border-slate-200 bg-white font-medium text-[#102A43] hover:border-[#102A43]/50 dark:border-slate-600 dark:bg-[#14283b] dark:text-white' : 'border-transparent bg-slate-100 text-slate-400 line-through decoration-slate-300 dark:bg-slate-800 dark:text-slate-500'}`}
             >
               {formatTime(slotStart(activeDay, time), formatDate)}
             </button>
@@ -247,9 +247,9 @@ export const DateTimePicker: React.FC<Props> = ({ visitAt, onChange, error }) =>
         <CalendarCheck size={17} aria-hidden="true" className={chosenTime ? 'text-[#8C6A2F]' : 'text-slate-400'} />
         {/* Read back only a time whose slot is on the day in view; never a time the customer cannot see picked. */}
         {chosenTime ? (
-          <span className="font-semibold text-[#102A43]">{visitLabel(visitAt)}</span>
+          <span className="font-semibold text-[#102A43] dark:text-white">{visitLabel(visitAt)}</span>
         ) : (
-          <span className="text-slate-600">{t('none')}</span>
+          <span className="text-slate-600 dark:text-slate-300">{t('none')}</span>
         )}
       </p>
       <FieldError field="visit" message={error} />

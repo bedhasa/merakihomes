@@ -26,7 +26,7 @@ export const FaqSection: React.FC<FaqSectionProps> = ({ onContactClick }) => {
   };
 
   return (
-    <section className="py-14 sm:py-16 lg:py-28 bg-[#F8FAFC] dark:bg-[#0b1724] transition-colors duration-300">
+    <section className="py-14 sm:py-16 lg:py-28 bg-[#FBF9F4] dark:bg-[#0b1724] transition-colors duration-500">
       <div className="mx-auto max-w-4xl px-5 lg:px-8">
         <div className="text-center mb-10 sm:mb-16">
           <div className="inline-flex items-center gap-2 rounded-full bg-[#102A43]/5 dark:bg-white/10 px-3.5 py-1 text-xs font-bold uppercase tracking-[.2em] text-[#102A43] dark:text-white">
@@ -49,7 +49,7 @@ export const FaqSection: React.FC<FaqSectionProps> = ({ onContactClick }) => {
                 whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: reduceMotion ? 0 : 0.3, delay: reduceMotion ? 0 : index * 0.04 }}
-                className={`overflow-hidden rounded-2xl border bg-white dark:bg-[#14283b] transition-all duration-200 ${
+                className={`overflow-hidden rounded-2xl border bg-white dark:bg-[#14283b] transition-all duration-500 ${
                   isOpen
                     ? 'border-[#D4A853] shadow-md shadow-[#D4A853]/10'
                     : 'border-slate-200/90 dark:border-slate-700/80 hover:border-slate-300 dark:hover:border-slate-600'

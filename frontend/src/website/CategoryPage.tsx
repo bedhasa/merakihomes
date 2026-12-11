@@ -102,9 +102,9 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({
         </div>
       </section>
       <section className="mx-auto max-w-7xl px-5 pb-12 lg:px-8 lg:pb-16">
-        <div className="space-y-6 lg:space-y-8">
-          {categoryServices.map((service, index) => (
-            <ServiceCard key={service.id} service={service} index={index} onSelect={onServiceDetails} />
+        <div className="grid items-stretch gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {categoryServices.map((service) => (
+            <ServiceCard key={service.id} service={service} onSelect={onServiceDetails} />
           ))}
         </div>
       </section>

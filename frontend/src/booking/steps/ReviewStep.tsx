@@ -70,16 +70,16 @@ export const ReviewStep: React.FC<Props> = ({
       <StepHeading>{t('steps.reviewSend')}</StepHeading>
 
       <section aria-labelledby="booking-contact-title" className="mt-6">
-        <h2 id="booking-contact-title" className="text-lg font-semibold text-[#102A43]">
+        <h2 id="booking-contact-title" className="text-lg font-semibold text-[#102A43] dark:text-white">
           {t('review.contactTitle')}
         </h2>
         {compact ? (
-          <p className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-slate-700">
+          <p className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-slate-700 dark:text-slate-300">
             <span>
               {t.rich('review.bookingAs', {
                 name: account ? shortName(account, name) : name,
                 phone,
-                b: (chunks) => <strong className="font-semibold text-[#102A43]">{chunks}</strong>,
+                b: (chunks) => <strong className="font-semibold text-[#102A43] dark:text-white">{chunks}</strong>,
               })}
             </span>
             <button
@@ -135,7 +135,7 @@ export const ReviewStep: React.FC<Props> = ({
             </div>
             <div className="sm:col-span-2">
               <label htmlFor="booking-email" className={labelClass}>
-                {t('form.email')} <span className="font-normal text-slate-600">{t('form.optional')}</span>
+                {t('form.email')} <span className="font-normal text-slate-600 dark:text-slate-400">{t('form.optional')}</span>
               </label>
               <input
                 id="booking-email"
@@ -156,15 +156,15 @@ export const ReviewStep: React.FC<Props> = ({
         )}
       </section>
 
-      <section aria-labelledby="booking-review-title" className="mt-10 border-t border-slate-200 pt-8">
-        <h2 id="booking-review-title" className="text-lg font-semibold text-[#102A43]">
+      <section aria-labelledby="booking-review-title" className="mt-10 border-t border-slate-200 pt-8 dark:border-slate-700">
+        <h2 id="booking-review-title" className="text-lg font-semibold text-[#102A43] dark:text-white">
           {t('summary.title')}
         </h2>
-        <dl className="mt-2 divide-y divide-slate-200">
+        <dl className="mt-2 divide-y divide-slate-200 dark:divide-slate-700">
           {rows.map((row) => (
             <div key={row.key} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 py-4 sm:grid-cols-[10rem_minmax(0,1fr)_auto]">
-              <dt className="text-sm leading-5 text-slate-500">{row.label}</dt>
-              <dd className="col-start-1 row-start-2 min-w-0 text-sm leading-5 text-[#102A43] [overflow-wrap:anywhere] sm:col-start-2 sm:row-start-1">
+              <dt className="text-sm leading-5 text-slate-500 dark:text-slate-400">{row.label}</dt>
+              <dd className="col-start-1 row-start-2 min-w-0 text-sm leading-5 text-[#102A43] [overflow-wrap:anywhere] dark:text-white sm:col-start-2 sm:row-start-1">
                 {row.value}
               </dd>
               {row.editStep ? (
@@ -186,7 +186,7 @@ export const ReviewStep: React.FC<Props> = ({
 
       {showNotes && (
         <label className={`${labelClass} mt-6`}>
-          {t('review.notesLabel')} <span className="font-normal text-slate-600">{t('form.optional')}</span>
+          {t('review.notesLabel')} <span className="font-normal text-slate-600 dark:text-slate-400">{t('form.optional')}</span>
           <textarea
             value={notes}
             onChange={(e) => onNotes(e.target.value)}

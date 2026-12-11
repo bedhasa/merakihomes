@@ -20,11 +20,9 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
         .find((value) => value.startsWith('meraki-theme='))
         ?.split('=')[1];
       const savedTheme = cookieTheme || window.localStorage.getItem('theme');
-      setIsDarkMode(
-        savedTheme ? savedTheme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches,
-      );
+      setIsDarkMode(savedTheme ? savedTheme === 'dark' : false);
     } catch {
-      setIsDarkMode(window.matchMedia('(prefers-color-scheme: dark)').matches);
+      setIsDarkMode(false);
     } finally {
       setPreferenceLoaded(true);
     }

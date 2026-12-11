@@ -56,16 +56,16 @@ export const NotificationPreferences: React.FC<{
   const channelLabel = (channel: Channel) => (channel === 'email' ? labels.channelEmail : labels.channelPush);
 
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-6">
-      <h2 className="font-semibold text-[#102A43]">{labels.preferencesTitle}</h2>
-      <p className="mt-1 text-sm text-slate-600">{labels.preferencesHint}</p>
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#14283b] sm:p-6">
+      <h2 className="font-semibold text-[#102A43] dark:text-white">{labels.preferencesTitle}</h2>
+      <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{labels.preferencesHint}</p>
       {preferences === null && status !== 'error' && (
-        <div className="mt-4 h-24 animate-pulse rounded bg-slate-100" />
+        <div className="mt-4 h-24 animate-pulse rounded bg-slate-100 dark:bg-slate-700" />
       )}
       {preferences && (
         <table className="mt-4 w-full text-sm">
           <thead>
-            <tr className="text-left text-xs uppercase tracking-wider text-slate-500">
+            <tr className="text-left text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
               <th scope="col" className="py-2 font-semibold">
                 <span className="sr-only">{labels.title}</span>
               </th>
@@ -76,13 +76,13 @@ export const NotificationPreferences: React.FC<{
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
             {preferences.map((preference) => (
               <tr key={preference.category}>
-                <th scope="row" className="py-3 pr-3 text-left font-medium text-slate-700">
+                <th scope="row" className="py-3 pr-3 text-left font-medium text-slate-700 dark:text-slate-200">
                   {labels.categories[preference.category]}
                   {preference.locked && (
-                    <span className="ml-2 rounded-sm bg-slate-100 px-1.5 py-0.5 text-[11px] font-normal text-slate-500">
+                    <span className="ml-2 rounded-sm bg-slate-100 px-1.5 py-0.5 text-[11px] font-normal text-slate-500 dark:bg-slate-700 dark:text-slate-300">
                       {labels.alwaysOn}
                     </span>
                   )}
@@ -91,7 +91,7 @@ export const NotificationPreferences: React.FC<{
                   <td key={channel} className="py-3 text-center">
                     <input
                       type="checkbox"
-                      className="h-4 w-4 accent-[#102A43]"
+                      className="h-4 w-4 accent-[#102A43] dark:accent-[#D4A853]"
                       checked={preference[channel]}
                       disabled={preference.locked || status === 'saving'}
                       onChange={() => void toggle(preference, channel)}

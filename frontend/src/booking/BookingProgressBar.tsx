@@ -25,10 +25,10 @@ export const BookingProgressBar: React.FC<BookingProgressBarProps> = ({ currentS
             <>
               <span
                 aria-hidden="true"
-                className={`block h-1 rounded-full transition-colors duration-200 motion-reduce:transition-none ${completed ? 'booking-step-done bg-[#102A43]' : active ? 'bg-[#D4A853]' : 'booking-step-todo bg-slate-200'}`}
+                className={`block h-1 rounded-full transition-colors duration-200 motion-reduce:transition-none ${completed ? 'booking-step-done bg-[#102A43] dark:bg-[#D4A853]' : active ? 'bg-[#D4A853]' : 'booking-step-todo bg-slate-200 dark:bg-slate-700'}`}
               />
               <span
-                className={`mt-2 flex items-start gap-1.5 text-xs leading-tight sm:text-sm ${active ? 'font-semibold text-[#102A43]' : completed ? 'font-medium text-slate-700' : 'text-slate-500'}`}
+                className={`mt-2 flex items-start gap-1.5 text-xs leading-tight sm:text-sm ${active ? 'font-semibold text-[#102A43] dark:text-white' : completed ? 'font-medium text-slate-700 dark:text-slate-200' : 'text-slate-500 dark:text-slate-400'}`}
               >
                 <span aria-hidden="true" className="hidden shrink-0 tabular-nums sm:inline">
                   {completed ? <Check size={14} className="mt-0.5" /> : num}

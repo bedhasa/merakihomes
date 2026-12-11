@@ -33,8 +33,8 @@ export const WhenWhereStep: React.FC<Props> = ({
       <StepHeading>{t('steps.whenWhere')}</StepHeading>
       <div className="mt-4 grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-y-7">
         <DateTimePicker visitAt={visitAt} onChange={onVisitAt} error={errors.visit} />
-        <section aria-labelledby="booking-where-title" className="border-t border-slate-200 pt-6">
-          <h2 id="booking-where-title" className="mb-3 flex min-h-9 items-center text-base font-semibold text-[#102A43]">
+        <section aria-labelledby="booking-where-title" className="border-t border-slate-200 pt-6 dark:border-slate-700">
+          <h2 id="booking-where-title" className="mb-3 flex min-h-9 items-center text-base font-semibold text-[#102A43] dark:text-white">
             {t('where.title')}
           </h2>
           <LocationPicker

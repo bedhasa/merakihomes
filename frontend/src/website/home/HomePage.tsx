@@ -30,14 +30,19 @@ export const HomePage: React.FC<HomePageProps> = ({
 }) => {
   return (
     <div className="w-full">
-      {/* Hero: full-width background video (poster-only on small screens, Save-Data, 2G and reduced motion). */}
+      {/* Hero: full-width background video with a still fallback for Save-Data, 2G and reduced motion. */}
       <HeroSection onBookNow={() => onBookNow()} onExploreServices={onExploreServices} />
 
-      {/* 1. Why Meraki */}
-      <WhyChooseUs />
+      {/* 1. Service categories */}
+      <CategoryGrid
+        services={services}
+        servicesState={servicesState}
+        onCategory={onCategory}
+        onExploreServices={onExploreServices}
+      />
 
-      {/* 2. Service categories */}
-      <CategoryGrid services={services} servicesState={servicesState} onCategory={onCategory} />
+      {/* 2. Why Meraki */}
+      <WhyChooseUs />
 
       {/* 3. Who we are and existing trust metrics */}
       <WhoWeAre onAboutClick={onAboutClick} />

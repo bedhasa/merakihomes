@@ -15,8 +15,6 @@ type NetworkInformationLike = {
 
 const SLOW_CONNECTIONS = new Set(['slow-2g', '2g']);
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
-/** Below the `md` breakpoint we keep cellular data usage down by showing the poster only. */
-const SMALL_SCREEN_QUERY = '(max-width: 767.98px)';
 
 function getConnection(): NetworkInformationLike | undefined {
   if (typeof navigator === 'undefined') return undefined;
@@ -30,7 +28,6 @@ function shouldUsePosterOnly(): boolean {
   if (connection?.saveData === true) return true;
   if (connection?.effectiveType && SLOW_CONNECTIONS.has(connection.effectiveType)) return true;
   if (window.matchMedia(REDUCED_MOTION_QUERY).matches) return true;
-  if (window.matchMedia(SMALL_SCREEN_QUERY).matches) return true;
   return false;
 }
 
@@ -45,6 +42,8 @@ export type HeroVideoBackgroundProps = {
   overlayClassName?: string;
   /** Responsive object-position classes shared by the poster and video frame. */
   mediaClassName?: string;
+  /** Reports the playing video's current time so synchronized overlays can follow the footage. */
+  onTimeUpdate?: (currentTime: number) => void;
   children?: React.ReactNode;
 };
 
@@ -53,7 +52,7 @@ export type HeroVideoBackgroundProps = {
  *
  * - The poster `<img>` renders on the server, so the first paint (and LCP) is never blank.
  * - The `<video>` element is only mounted on the client after checking Save-Data, 2G
- *   connections, reduced-motion and small screens; when any of those apply nothing is downloaded.
+ *   connections and reduced-motion preferences; when any of those apply nothing is downloaded.
  * - If the video fails to load or autoplay is refused, it is unmounted and the poster remains.
  */
 export function HeroVideoBackground({
@@ -63,6 +62,7 @@ export function HeroVideoBackground({
   className = '',
   overlayClassName = 'bg-gradient-to-r from-[#0b1724]/85 via-[#0b1724]/60 to-[#0b1724]/25',
   mediaClassName = 'object-center',
+  onTimeUpdate,
   children,
 }: HeroVideoBackgroundProps) {
   // Start with "poster only" so server and first client render match; decide after mount.
@@ -76,14 +76,11 @@ export function HeroVideoBackground({
     evaluate();
 
     const reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY);
-    const smallScreen = window.matchMedia(SMALL_SCREEN_QUERY);
     const connection = getConnection();
     reducedMotion.addEventListener('change', evaluate);
-    smallScreen.addEventListener('change', evaluate);
     connection?.addEventListener?.('change', evaluate);
     return () => {
       reducedMotion.removeEventListener('change', evaluate);
-      smallScreen.removeEventListener('change', evaluate);
       connection?.removeEventListener?.('change', evaluate);
     };
   }, []);
@@ -107,14 +104,16 @@ export function HeroVideoBackground({
 
   return (
     <div className={`relative isolate overflow-hidden ${className}`}>
-      <img
-        src={posterSrc}
-        alt=""
-        aria-hidden="true"
-        fetchPriority="high"
-        decoding="async"
-        className={`pointer-events-none absolute inset-0 -z-20 h-full w-full select-none object-cover ${mediaClassName}`}
-      />
+      {posterSrc ? (
+        <img
+          src={posterSrc}
+          alt=""
+          aria-hidden="true"
+          fetchPriority="high"
+          decoding="async"
+          className={`pointer-events-none absolute inset-0 -z-20 h-full w-full select-none object-cover ${mediaClassName}`}
+        />
+      ) : null}
 
       {showVideo && (
         <video
@@ -124,16 +123,17 @@ export function HeroVideoBackground({
           loop
           playsInline
           preload="metadata"
-          poster={posterSrc}
+          poster={posterSrc || undefined}
           aria-hidden="true"
           tabIndex={-1}
           disablePictureInPicture
           disableRemotePlayback
           onPlaying={() => setVideoPlaying(true)}
           onError={handleFailure}
+          onTimeUpdate={(event) => onTimeUpdate?.(event.currentTarget.currentTime)}
           className={`pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover transition-opacity duration-700 ${mediaClassName} ${videoPlaying ? 'opacity-100' : 'opacity-0'}`}
         >
-          <source src={webmSrc} type="video/webm" />
+          {webmSrc ? <source src={webmSrc} type="video/webm" /> : null}
           {/* With <source> children, load failures fire on the sources, not on <video>; the last one failing means none worked. */}
           <source src={mp4Src} type="video/mp4" onError={handleFailure} />
         </video>

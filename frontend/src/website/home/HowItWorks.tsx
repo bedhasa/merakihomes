@@ -21,7 +21,7 @@ export const HowItWorks: React.FC<HowItWorksProps> = ({ onBookNow }) => {
   ] as const;
 
   return (
-    <section className="py-14 sm:py-16 lg:py-28 bg-[#F8FAFC] dark:bg-[#0b1724] transition-colors duration-300">
+    <section className="py-14 sm:py-16 lg:py-28 bg-[#FBF9F4] dark:bg-[#0b1724] transition-colors duration-500">
       <div className="mx-auto max-w-7xl px-5 lg:px-8">
         <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-16 lg:mb-20">
           <div className="inline-flex items-center gap-2 rounded-full bg-[#102A43]/5 dark:bg-white/10 px-3.5 py-1 text-xs font-bold uppercase tracking-[.2em] text-[#102A43] dark:text-white">

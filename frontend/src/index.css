@@ -77,6 +77,10 @@
   from { opacity: 0; transform: translate3d(0, 10px, 0); }
   to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
+@keyframes meraki-auth-mode-in {
+  from { opacity: 0; transform: translate3d(0, 7px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
 @keyframes meraki-auth-float {
   0%, 100% { transform: translate3d(0, 0, 0); }
   50% { transform: translate3d(0, -14px, 0); }
@@ -87,6 +91,7 @@
 }
 .meraki-auth-shell { animation: meraki-auth-enter .45s cubic-bezier(.22,.75,.25,1) both; }
 .meraki-auth-form { animation: meraki-auth-panel-in .48s .06s cubic-bezier(.22,.75,.25,1) both; }
+.meraki-auth-mode-content { animation: meraki-auth-mode-in .22s ease-out both; }
 .meraki-auth-visual { isolation: isolate; }
 .meraki-auth-visual { animation: meraki-auth-visual-in .55s .04s cubic-bezier(.22,.75,.25,1) both; }
 .meraki-auth-copy { animation: meraki-auth-copy-in .42s .12s ease-out both; }
@@ -137,7 +142,7 @@
  .meraki-auth-visual > .relative.z-10:first-of-type > div:first-child { margin-bottom:22px; }
 }
 @media (prefers-reduced-motion:reduce) {
- .meraki-auth-shell,.meraki-auth-form,.meraki-auth-visual,.meraki-auth-copy,.meraki-auth-cleaner-wrap,.meraki-auth-orb { animation:none !important; }
+ .meraki-auth-shell,.meraki-auth-form,.meraki-auth-mode-content,.meraki-auth-visual,.meraki-auth-copy,.meraki-auth-cleaner-wrap,.meraki-auth-orb { animation:none !important; }
  .meraki-auth-input,.meraki-auth-submit { transition:none !important; }
  .meraki-auth-submit:hover { transform:none; }
 }
