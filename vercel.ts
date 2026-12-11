@@ -21,7 +21,7 @@ export const config: VercelConfig = managementProject
       rewrites: [
         {
           source: '/api/:path*',
-          destination: 'https://merakihomes-production.up.railway.app/api/:path*',
+          destination: ' https://merakihomes-production-3c8dcc12.up.railway.app/api/:path*',
         },
         { source: '/(.*)', destination: '/' },
       ],
