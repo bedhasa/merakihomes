@@ -38,7 +38,7 @@ test('category migration preserves customized category fields and service mappin
   const db = new PGlite();
   t.after(() => db.close());
   const pool = poolFor(db);
-  await migrate(pool, { skipBtreeGist: true, skipMigrations: ['023','026','027','028','029','030','031'] });
+  await migrate(pool, { skipBtreeGist: true, skipMigrations: ['023','026','027','028','029','030','031','032','033','034','035','036'] });
   await db.query("INSERT INTO service_categories(id,name,description,image,display_order,is_active) VALUES('cleaning','Custom Cleaning','Custom description','custom-image',9,FALSE)");
   await db.query("UPDATE services SET category_id='cleaning' WHERE id='premium_home_cleaning'");
   await migrate(pool, { skipBtreeGist: true, skipMigrations: ['023'] });
@@ -84,7 +84,7 @@ test('migration 023 removes services and bookings but keeps customers, workers a
   const db = new PGlite();
   t.after(() => db.close());
   const pool = poolFor(db);
-  await migrate(pool, { skipBtreeGist: true, skipMigrations: ['023','024','025','026','027','028','029','030','031'] });
+  await migrate(pool, { skipBtreeGist: true, skipMigrations: ['023','024','025','026','027','028','029','030','031','032','033','034','035','036'] });
   await db.query(
     "INSERT INTO customers(id,full_name) VALUES('00000000-0000-0000-0000-0000000000c1','Test Customer')",
   );
@@ -121,7 +121,7 @@ test('migration 023 removes services and bookings but keeps customers, workers a
   assert.equal(await count(db, 'notification_deliveries'), 1);
   assert.ok((await count(db, 'services')) > 0);
 
-  await migrate(pool, { skipBtreeGist: true, skipMigrations: ['024','025','026','027','028','029','030','031'] });
+  await migrate(pool, { skipBtreeGist: true, skipMigrations: ['024','025','026','027','028','029','030','031','032','033','034','035','036'] });
 
   assert.equal(await count(db, 'bookings'), 0);
   assert.equal(await count(db, 'services'), 0);
@@ -148,7 +148,7 @@ test('the migration runner refuses a ledger gap instead of filling it out of ord
 
 test('a failed migration rolls back its schema and does not record its version', async (t) => {
   const db=new PGlite();t.after(()=>db.close());const pool=poolFor(db);
-  await migrate(pool,{skipBtreeGist:true,skipMigrations:['025','026','027','028','029','030','031']});
+  await migrate(pool,{skipBtreeGist:true,skipMigrations:['025','026','027','028','029','030','031','032','033','034','035','036']});
   const categoryCount=await count(db,'service_categories');
   const hadCategoryColumn=(await db.query("SELECT 1 FROM information_schema.columns WHERE table_name='services' AND column_name='category_id'")).rowCount>0;
   await db.query('DROP TABLE service_packages CASCADE');

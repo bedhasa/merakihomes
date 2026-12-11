@@ -511,3 +511,78 @@ test('Brevo API transport sends over HTTPS and is preferred over SMTP', async ()
     (error) => /Brevo API 401: unauthorized Key not found/.test(error.message) && !error.message.includes('xkeysib'),
   );
 });
+
+test('email transport reports missing configuration as skipped without logging recipient data', async () => {
+  const { createEmailTransport } = await import('./notifications/channels/email.mjs');
+  const logged = [];
+  const transport = createEmailTransport({}, { info: (message) => logged.push(message) });
+  const result = await transport.send({
+    to: 'private-recipient@example.test',
+    subject: 'Password reset',
+    text: 'Sensitive reset link',
+    html: '<p>Sensitive reset link</p>',
+  });
+
+  assert.equal(transport.name, 'log');
+  assert.equal(result.skipped, true);
+  assert.match(result.reason, /BREVO_API_KEY or SMTP_HOST/);
+  assert.equal(logged.length, 1);
+  assert.equal(logged[0].includes('private-recipient@example.test'), false);
+  assert.equal(logged[0].includes('Sensitive reset link'), false);
+});
+
+test('Brevo API transport propagates network failures for caller cleanup and retry handling', async () => {
+  const { createBrevoApiTransport } = await import('./notifications/channels/email.mjs');
+  const env = { BREVO_API_KEY: 'xkeysib-test', EMAIL_FROM: 'ops@example.test' };
+  const networkFailure = new Error('simulated network failure');
+  const transport = createBrevoApiTransport(env, {
+    fetchImpl: async () => {
+      throw networkFailure;
+    },
+  });
+
+  await assert.rejects(
+    transport.send({ to: 'private-recipient@example.test', subject: 'S', text: 'T', html: 'H' }),
+    (error) => error === networkFailure && !error.message.includes('xkeysib-test'),
+  );
+});
+
+test('Resend reset-email transport confirms acceptance and hides provider response details', async () => {
+  const { createResendApiTransport } = await import('./notifications/channels/email.mjs');
+  assert.throws(
+    () => createResendApiTransport({ RESEND_API_KEY: 're_test_key' }),
+    /not configured/,
+  );
+
+  const calls = [];
+  const env = {
+    RESEND_API_KEY: 're_test_key',
+    PASSWORD_RESET_FROM_EMAIL: 'Meraki Homes <reset@example.test>',
+  };
+  const accepted = createResendApiTransport(env, {
+    fetchImpl: async (url, init) => {
+      calls.push({ url, init });
+      return new Response(JSON.stringify({ id: 'resend-message-id' }), { status: 200 });
+    },
+  });
+  assert.deepEqual(
+    await accepted.send({ to: 'customer@example.test', subject: 'Reset', text: 'T', html: '<p>T</p>' }),
+    { providerReference: 'resend-message-id' },
+  );
+  assert.equal(calls[0].url, 'https://api.resend.com/emails');
+  assert.equal(calls[0].init.headers.authorization, 'Bearer re_test_key');
+  assert.deepEqual(JSON.parse(calls[0].init.body).to, ['customer@example.test']);
+
+  const rejected = createResendApiTransport(env, {
+    fetchImpl: async () => new Response('private provider details', { status: 401 }),
+  });
+  await assert.rejects(
+    rejected.send({ to: 'customer@example.test', subject: 'Reset', text: 'T', html: 'H' }),
+    (error) => error.message === 'Resend API rejected the email (HTTP 401).' && !error.message.includes('re_test_key'),
+  );
+
+  const network = createResendApiTransport(env, {
+    fetchImpl: async () => { throw new Error('simulated network error'); },
+  });
+  await assert.rejects(network.send({ to: 'customer@example.test', subject: 'Reset', text: 'T', html: 'H' }), /simulated network error/);
+});
