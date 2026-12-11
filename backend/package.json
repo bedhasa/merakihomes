@@ -9,6 +9,7 @@
     "db:verify": "node verify-db.mjs"
   },
   "dependencies": {
+    "google-auth-library": "^10.3.0",
     "validator": "^13.15.35"
   }
 }

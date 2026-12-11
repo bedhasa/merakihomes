@@ -8,7 +8,6 @@ backups/
 data/
 .DS_Store
 *.log
-.env*
 !.env.example
 backend/uploads/*
 !backend/uploads/.gitkeep
