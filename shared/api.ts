@@ -436,6 +436,8 @@ export type ManagementBookingItem = {
   workerSelectionMode: WorkerSelectionMode;
   preferredWorkerId: string | null;
   suggestedWorkerId: string | null;
+  workerStatus?: WorkerProgressStatus | null;
+  workerStatusUpdatedAt?: string | null;
   assignments: Array<{
     id: string;
     workerId: string;
@@ -453,6 +455,7 @@ export type ManagementBookingItem = {
     createdAt: string;
   }>;
 };
+export type WorkerProgressStatus = 'assigned' | 'on_the_way' | 'arrived' | 'work_started' | 'work_completed';
 export type ManagementWorkerProposal = {
   id: string;
   itemId: string;
@@ -527,6 +530,16 @@ export async function updateManagementBookingItemStatus(
   await request(
     `/api/management/bookings/${encodeURIComponent(id)}/items/${encodeURIComponent(itemId)}/status`,
     { method: 'PATCH', body: JSON.stringify({ status, reason }) },
+  );
+}
+export async function updateManagementWorkerProgress(
+  id: string,
+  itemId: string,
+  status: WorkerProgressStatus,
+): Promise<void> {
+  await request(
+    `/api/management/bookings/${encodeURIComponent(id)}/items/${encodeURIComponent(itemId)}/worker-progress`,
+    { method: 'PATCH', body: JSON.stringify({ status }) },
   );
 }
 export async function proposeManagementWorkerChange(
@@ -1032,6 +1045,30 @@ export async function loginCustomer(email: string, password: string): Promise<Cu
     })
   ).customer;
 }
+export async function loginCustomerWithGoogle(credential: string): Promise<CustomerAccount> {
+  return (
+    await request<{ customer: CustomerAccount }>('/api/customers/google', {
+      method: 'POST',
+      body: JSON.stringify({ credential }),
+    })
+  ).customer;
+}
+export async function requestCustomerPasswordReset(email: string): Promise<void> {
+  await request<{ message: string }>('/api/customers/password-reset/request', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  });
+}
+export async function completeCustomerPasswordReset(input: {
+  token: string;
+  password: string;
+  confirmPassword: string;
+}): Promise<void> {
+  await request<{ message: string }>('/api/customers/password-reset/complete', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
 export async function registerCustomer(input: {
   name: string;
   email: string;
@@ -1112,6 +1149,8 @@ export type CustomerBookingItem = {
   serviceName: string;
   packageName: string | null;
   status: string;
+  workerStatus: WorkerProgressStatus | null;
+  workerStatusUpdatedAt: string | null;
   requestedStart: string | null;
   estimate: number | null;
   currency: string;

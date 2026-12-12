@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { getCustomerAccount, getServices, postBooking, BookingRequestPayload, setApiLocale } from '@shared/api';
 import { MarketingView } from './website/MarketingView';
 import { CustomerAuthPage, CustomerAccountPage } from './booking/CustomerAccountPage';
+import { ForgotPasswordPage, ResetPasswordPage } from './booking/CustomerPasswordReset';
 import { RequestStatusLookup } from './booking/RequestStatusLookup';
 import { ChapaPaymentReturnPage } from './booking/ChapaPaymentReturnPage';
 import { useTheme } from './contexts/ThemeContext';
@@ -276,6 +277,10 @@ export default function App({
     content = (
       <RequestStatusLookup initialReference={bookingRoute ? decodeURIComponent(bookingRoute[1]) : ''} />
     );
+  } else if (path === '/forgot-password') {
+    content = <ForgotPasswordPage />;
+  } else if (path === '/reset-password') {
+    content = <ResetPasswordPage />;
   } else if (path === '/login' || path === '/register') {
     content = (
       <CustomerAuthPage
