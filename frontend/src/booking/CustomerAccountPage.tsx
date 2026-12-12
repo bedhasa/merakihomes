@@ -21,15 +21,19 @@ import {
   Trash2,
   UserRound,
 } from 'lucide-react';
-import { ApiError, CustomerAccount, CustomerAddress, CustomerAddressInput, CustomerBookingDetail, CustomerPriceProposal, CustomerReceipt, createCustomerAddress, deleteCustomerAddress, getCustomerAddresses, decideCustomerApproval, getCustomerAccount, getCustomerBookingDetail, getCustomerBookings, getCustomerPriceProposals, getCustomerReceipt, getCustomerReceiptPdfUrl, initializeChapaPayment, loginCustomer, logoutCustomer, registerCustomer, updateCustomerAddress, updateCustomerProfile } from '@shared/api';
+import { ApiError, CustomerAccount, CustomerAddress, CustomerAddressInput, CustomerBookingDetail, CustomerPriceProposal, CustomerReceipt, createCustomerAddress, deleteCustomerAddress, getCustomerAddresses, decideCustomerApproval, getCustomerAccount, getCustomerBookingDetail, getCustomerBookings, getCustomerPriceProposals, getCustomerReceipt, getCustomerReceiptPdfUrl, initializeChapaPayment, loginCustomer, loginCustomerWithGoogle, logoutCustomer, registerCustomer, updateCustomerAddress, updateCustomerProfile, type WorkerProgressStatus } from '@shared/api';
 import { NotificationPreferences } from '@shared/notifications/NotificationPreferences';
 import { useNotificationLabels } from '../notifications/useNotificationLabels';
 import { customerPaymentLabel, customerPaymentStatus, getChapaCallbackUrl, getChapaReturnUrl, isChapaPaymentEligible, redirectToChapaCheckout } from './chapaPayment';
 import type { AddressValue } from './LocationPicker';
 import { ADDIS_SUB_CITIES } from '@shared/addisSubCities';
 import { Link } from '../i18n/navigation';
+import { customerPasswordsMatch } from './customerAuthValidation';
 
 const input='mt-2 h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-[#102A43] focus:border-[#102A43] focus:outline-none focus:ring-2 focus:ring-[#D4A853]/30 dark:border-slate-600 dark:bg-[#0b1724] dark:text-white';
+const workerProgressStatuses:WorkerProgressStatus[]=['assigned','on_the_way','arrived','work_started','work_completed'];
+const GoogleMark:React.FC=()=> <svg aria-hidden="true" viewBox="0 0 48 48" className="h-5 w-5 shrink-0"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.25 5.48-4.71 7.18l7.62 5.91c4.45-4.1 7.13-10.15 7.13-17.56Z"/><path fill="#FBBC05" d="M10.53 28.59a14.4 14.4 0 0 1 0-9.18l-7.98-6.19a23.9 23.9 0 0 0 0 21.56l7.98-6.19Z"/><path fill="#34A853" d="M24 48c6.48 0 11.94-2.13 15.92-5.89l-7.62-5.91c-2.12 1.42-4.84 2.27-8.3 2.27-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/></svg>;
+declare global { interface Window { google?: { accounts: { id: { initialize(options:{client_id:string;callback:(response:{credential:string})=>void}):void; renderButton(element:HTMLElement,options:{theme:'outline';size:'large';shape:'rectangular';text:'continue_with';width:number}):void } } } } }
 const LocationPicker=dynamic(()=>import('./LocationPicker').then(module=>module.LocationPicker),{ssr:false,loading:()=> <div className="grid min-h-28 place-items-center rounded-lg bg-slate-50 text-sm text-slate-500">Loading map...</div>});
 const blankAddress:CustomerAddressInput={label:'',city:'Addis Ababa',subCity:'',area:'',streetBuilding:'',landmark:'',directions:'',latitude:null,longitude:null,isDefault:false};
 const MyLocations:React.FC=()=>{
@@ -59,10 +63,38 @@ export const CustomerAuthPage: React.FC<{ mode: 'login' | 'register'; onSignedIn
     [email, setEmail] = useState(''),
     [phone, setPhone] = useState(''),
     [password, setPassword] = useState(''),
+    [confirmPassword, setConfirmPassword] = useState(''),
     [busy, setBusy] = useState(false),
     [checkingSession, setCheckingSession] = useState(true),
     [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const googleButton = useRef<HTMLDivElement>(null);
+  const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim() || '';
+
+  useEffect(() => {
+    if (!googleClientId || !googleButton.current) return;
+    let cancelled = false;
+    const drawButton = () => {
+      if (cancelled || !window.google || !googleButton.current) return;
+      googleButton.current.replaceChildren();
+      window.google.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: async ({ credential }) => {
+          setBusy(true); setError('');
+          try { await loginCustomerWithGoogle(credential); onSignedIn(); }
+          catch (err) { setError(err instanceof ApiError ? err.message : 'Google sign-in failed. Please try again.'); }
+          finally { setBusy(false); }
+        },
+      });
+      window.google.accounts.id.renderButton(googleButton.current, { theme:'outline', size:'large', shape:'rectangular', text:'continue_with', width:Math.min(400,Math.max(200,googleButton.current.clientWidth)) });
+    };
+    let script=document.querySelector<HTMLScriptElement>('script[data-google-identity="true"]');
+    if(window.google) drawButton();
+    else if(script) script.addEventListener('load',drawButton);
+    else { script=document.createElement('script'); script.src='https://accounts.google.com/gsi/client'; script.async=true; script.defer=true; script.dataset.googleIdentity='true'; script.addEventListener('load',drawButton); document.head.appendChild(script); }
+    return ()=>{ cancelled=true; script?.removeEventListener('load',drawButton); };
+  },[googleClientId,onSignedIn]);
 
   useEffect(() => {
     setMode(initialMode);
@@ -90,6 +122,7 @@ export const CustomerAuthPage: React.FC<{ mode: 'login' | 'register'; onSignedIn
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (mode === 'register' && !customerPasswordsMatch(password, confirmPassword)) { setError('Passwords do not match.'); return; }
     setBusy(true);
     setError('');
     try {
@@ -306,6 +339,18 @@ export const CustomerAuthPage: React.FC<{ mode: 'login' | 'register'; onSignedIn
                 </div>
               </label>
 
+              {mode === 'register' && (
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                  Confirm password
+                  <div className="relative mt-2">
+                    <Lock size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input required type={showConfirmPassword ? 'text' : 'password'} minLength={10} maxLength={200} autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} className={fieldClass} />
+                    <button type="button" onClick={()=>setShowConfirmPassword(v=>!v)} aria-label={showConfirmPassword?'Hide password':'Show password'} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400">{showConfirmPassword?<EyeOff size={16}/>:<Eye size={16}/>}</button>
+                  </div>
+                  {confirmPassword && !customerPasswordsMatch(password,confirmPassword) && <span className="mt-1 block text-xs font-normal normal-case tracking-normal text-red-600">Passwords do not match.</span>}
+                </label>
+              )}
+
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                 Password
                 <div className="relative mt-2">
@@ -348,6 +393,13 @@ export const CustomerAuthPage: React.FC<{ mode: 'login' | 'register'; onSignedIn
                 <ArrowRight size={16} className="transition-transform duration-200 group-hover:translate-x-0.5" />
               </button>
             </form>
+
+            {mode === 'login' && <div className="mt-3 text-right"><Link href="/forgot-password" className="text-sm font-semibold text-[#8C6A2F] underline decoration-[#D4A853] underline-offset-4 transition hover:text-[#102A43] dark:text-[#edca7d] dark:hover:text-white">Forgot password?</Link></div>}
+            <div className="my-6 flex items-center gap-3" aria-hidden="true"><span className="h-px flex-1 bg-slate-200 dark:bg-slate-700"/><span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">or continue with</span><span className="h-px flex-1 bg-slate-200 dark:bg-slate-700"/></div>
+            <div className="rounded-2xl border border-[#E8E1D3] bg-gradient-to-br from-[#FBF9F4] to-white p-2 shadow-sm transition hover:border-[#D4A853]/70 hover:shadow-md dark:border-slate-700 dark:from-[#102A43] dark:to-[#14283b]">
+              {googleClientId ? <div ref={googleButton} aria-label="Continue with Google" className={`flex min-h-12 w-full justify-center overflow-hidden ${busy?'pointer-events-none opacity-60':''}`} /> : <button type="button" disabled className="flex min-h-12 w-full cursor-not-allowed items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-[#102A43] opacity-75 dark:border-slate-600 dark:bg-[#0b1724] dark:text-white"><GoogleMark/><span>Continue with Google</span><span className="ml-auto rounded-full bg-[#F7EED7] px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-[#72521B] dark:bg-white/10 dark:text-[#edca7d]">Setup needed</span></button>}
+            </div>
+            {!googleClientId&&<p className="mt-2 text-center text-xs leading-5 text-slate-500 dark:text-slate-400">Add your Google Web client ID to the local environment to enable this option.</p>}
 
             <div className="mt-7 border-t border-slate-100 pt-5 text-center">
                   <p className="text-sm text-slate-600 dark:text-slate-300">
@@ -525,7 +577,7 @@ export const CustomerAccountPage:React.FC<{bookings:boolean;locations?:boolean;s
         <section className="space-y-4">
          {rows.length===0?<div className="rounded-[1.5rem] border border-[#e9e4da] bg-white px-6 py-12 text-center dark:border-slate-700 dark:bg-[#14283b]"><span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[#D4A853]/15 text-[#80601f] dark:text-[#edca7d]"><CalendarDays size={21}/></span><h3 className="mt-4 font-bold">No account bookings yet</h3><p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">Guest requests are not automatically linked to an account. You can track them with their reference and phone number.</p><Link href="/booking" className="meraki-button mt-5 inline-flex">Request a service <ArrowRight size={16}/></Link></div>:rows.map(b=>{
           const eligible=isChapaPaymentEligible(b),approved=b.agreedAmount!==null,paymentStatus=customerPaymentStatus(b),paid=Number(b.amountPaid)||0,balance=Number(b.remainingBalance)||0;
-          return <article key={b.reference} className="rounded-[1.5rem] border border-[#e9e4da] bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#14283b] sm:p-6"><div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0"><p className="font-mono text-xs text-slate-500 dark:text-slate-400">{b.reference}</p><h3 className="mt-2 text-lg font-bold">{b.service_name}</h3><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Preferred {new Date(b.requested_start).toLocaleString()}</p></div><span className="rounded-full bg-[#D4A853]/15 px-3 py-1.5 text-xs font-bold capitalize text-[#76571F] dark:text-[#edca7d]">{b.status}</span></div><dl className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm dark:border-slate-700 sm:grid-cols-3"><div><dt className="text-xs text-slate-500 dark:text-slate-400">Approved amount</dt><dd className="mt-1 font-semibold">{approved?`${Number(b.agreedAmount).toLocaleString()} ${b.currency}`:'Awaiting approved price'}</dd></div><div><dt className="text-xs text-slate-500 dark:text-slate-400">Paid</dt><dd className="mt-1 font-semibold">{paid.toLocaleString()} {b.currency}</dd></div><div><dt className="text-xs text-slate-500 dark:text-slate-400">Remaining</dt><dd className="mt-1 font-semibold">{approved?`${balance.toLocaleString()} ${b.currency}`:'Not payable yet'}</dd></div></dl><div className="mt-4 flex flex-wrap items-center justify-between gap-3"><p className={`rounded-full px-3 py-1.5 text-xs font-bold ${paymentStatus==='paid'?'bg-emerald-100 text-emerald-800':paymentStatus==='partial'?'bg-amber-100 text-amber-900':'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200'}`}>Payment: {customerPaymentLabel(paymentStatus)}</p>{eligible&&<button type="button" onClick={()=>void payNow(b.reference)} disabled={initializingReference!==null} className="min-h-11 rounded-xl bg-[#102A43] px-4 text-sm font-bold text-white transition hover:bg-[#173b5c] disabled:cursor-wait disabled:opacity-60 dark:bg-[#D4A853] dark:text-[#102A43] dark:hover:bg-[#e3bd70]">{initializingReference===b.reference?'Starting checkout...':'Pay Now - Chapa test mode'}</button>}</div></article>;
+          return <article key={b.reference} className="rounded-[1.5rem] border border-[#e9e4da] bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#14283b] sm:p-6"><div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0"><p className="font-mono text-xs text-slate-500 dark:text-slate-400">{b.reference}</p><h3 className="mt-2 text-lg font-bold">{b.service_name}</h3><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Preferred {new Date(b.requested_start).toLocaleString()}</p></div><span className="rounded-full bg-[#D4A853]/15 px-3 py-1.5 text-xs font-bold capitalize text-[#76571F] dark:text-[#edca7d]">{b.status}</span></div><dl className="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm dark:border-slate-700 sm:grid-cols-3"><div><dt className="text-xs text-slate-500 dark:text-slate-400">Approved amount</dt><dd className="mt-1 font-semibold">{approved?`${Number(b.agreedAmount).toLocaleString()} ${b.currency}`:'Awaiting approved price'}</dd></div><div><dt className="text-xs text-slate-500 dark:text-slate-400">Paid</dt><dd className="mt-1 font-semibold">{paid.toLocaleString()} {b.currency}</dd></div><div><dt className="text-xs text-slate-500 dark:text-slate-400">Remaining</dt><dd className="mt-1 font-semibold">{approved?`${balance.toLocaleString()} ${b.currency}`:'Not payable yet'}</dd></div></dl><div className="mt-4 flex flex-wrap items-center justify-between gap-3"><p className={`rounded-full px-3 py-1.5 text-xs font-bold ${paymentStatus==='paid'?'bg-emerald-100 text-emerald-800':paymentStatus==='partial'?'bg-amber-100 text-amber-900':'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200'}`}>Payment: {customerPaymentLabel(paymentStatus)}</p>{eligible&&<button type="button" onClick={()=>void payNow(b.reference)} disabled={initializingReference!==null} className="min-h-11 rounded-xl bg-[#102A43] px-4 text-sm font-bold text-white transition hover:bg-[#173b5c] disabled:cursor-wait disabled:opacity-60 dark:bg-[#D4A853] dark:text-[#102A43] dark:hover:bg-[#e3bd70]">{initializingReference===b.reference?'Starting checkout...':'Pay Now - Chapa test mode'}</button>}</div><div className="mt-4 border-t border-slate-100 pt-4 dark:border-slate-700"><h4 className="text-sm font-semibold">Worker progress</h4>{b.items?.length?<div className="mt-3 grid gap-2">{b.items.map(item=>{const progress=item.workerStatus&&workerProgressStatuses.includes(item.workerStatus)?item.workerStatus:null;return <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#FBF9F4] p-3 dark:bg-[#0b1724]"><p className="text-sm font-medium">{item.serviceName}{item.packageName?` · ${item.packageName}`:''}</p><div className="text-right">{progress?<><p className="text-sm font-semibold capitalize text-[#80601f] dark:text-[#edca7d]">{progress.replaceAll('_',' ')}</p>{item.workerStatusUpdatedAt&&<p className="mt-1 text-xs text-slate-500">Updated {new Date(item.workerStatusUpdatedAt).toLocaleString()}</p>}</>:<p className="text-xs text-slate-500">Progress updates will appear here when available.</p>}</div></div>})}</div>:<p className="mt-2 text-sm text-slate-500">Progress updates will appear here when available.</p>}</div></article>;
          })}
         </section>
        </>

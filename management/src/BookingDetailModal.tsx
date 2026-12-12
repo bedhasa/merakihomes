@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { MapPin, Phone, User, X } from 'lucide-react';
 import {
   ApiError,
@@ -15,7 +15,9 @@ import {
   proposeManagementWorkerChange,
   reviewBookingLocation,
   updateManagementBookingItemStatus,
+  updateManagementWorkerProgress,
   updateManagementBookingStatus,
+  WorkerProgressStatus,
 } from '@shared/api';
 import { ConfirmDialog } from './ConfirmDialog';
 
@@ -29,6 +31,11 @@ const pill: Record<string, string> = {
   completed: 'bg-[#E8F4EE] text-[#347454]',
   cancelled: 'bg-[#FDECEC] text-[#A43B3B]',
   rejected: 'bg-[#FDECEC] text-[#A43B3B]',
+  assigned: 'bg-[#E9EFF5] text-[#142B4A]',
+  on_the_way: 'bg-[#E9EFF5] text-[#142B4A]',
+  arrived: 'bg-[#E8F4EE] text-[#347454]',
+  work_started: 'bg-[#E9EFF5] text-[#142B4A]',
+  work_completed: 'bg-[#E8F4EE] text-[#347454]',
 };
 const StatusPill: React.FC<{ status: string }> = ({ status }) => (
   <span
@@ -48,6 +55,13 @@ const itemNext: Record<string, string[]> = {
   confirmed: ['in_progress', 'cancelled'],
   in_progress: ['completed', 'cancelled'],
 };
+const workerProgressSteps: WorkerProgressStatus[] = [
+  'assigned',
+  'on_the_way',
+  'arrived',
+  'work_started',
+  'work_completed',
+];
 const bookingNext: Record<string, string[]> = {
   pending: ['pending_worker_assignment', 'pending_confirmation', 'cancelled', 'rejected'],
   pending_location_review: ['pending_worker_assignment', 'cancelled', 'rejected'],
@@ -292,12 +306,18 @@ const ItemCard: React.FC<{
   onUpdated: () => Promise<void>;
 }> = ({ booking, item, onUpdated }) => {
   const next = itemNext[item.status] || [];
+  const workerProgressIndex = item.workerStatus ? workerProgressSteps.indexOf(item.workerStatus) : -1;
+  const nextWorkerProgress = workerProgressSteps[workerProgressIndex + 1];
+  const hasActiveWorkerAssignment = item.assignments.some((assignment) =>
+    ['assigned', 'confirmed', 'in_progress'].includes(assignment.status),
+  );
   const [status, setStatus] = useState(next[0] || '');
   const [reason, setReason] = useState('');
   const [amount, setAmount] = useState(String(item.approvedAmount ?? item.estimate ?? 0));
   const [priceReason, setPriceReason] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const progressSubmitting = useRef(false);
   useEffect(() => setStatus(next[0] || ''), [item.status]);
   const run = async (key: string, work: () => Promise<void>) => {
     setBusy(key);
@@ -338,6 +358,48 @@ const ItemCard: React.FC<{
       ) : (
         <p className="mt-2 text-xs text-amber-800">No professional assigned yet.</p>
       )}
+      <section className="mt-3 border-t border-slate-100 pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 className="text-xs font-bold text-[#142B4A]">Worker progress</h4>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              {item.workerStatus ? (
+                <StatusPill status={item.workerStatus} />
+              ) : (
+                <span className="text-xs text-slate-500">No worker progress recorded yet.</span>
+              )}
+              {item.workerStatusUpdatedAt ? (
+                <span className="text-[11px] text-slate-500">
+                  Updated {new Date(item.workerStatusUpdatedAt).toLocaleString()}
+                </span>
+              ) : null}
+            </div>
+          </div>
+          {nextWorkerProgress ? (
+            <button
+              type="button"
+              disabled={busy !== '' || !hasActiveWorkerAssignment}
+              onClick={() => {
+                if (progressSubmitting.current) return;
+                progressSubmitting.current = true;
+                void run('progress', () =>
+                  updateManagementWorkerProgress(booking.id, item.id, nextWorkerProgress),
+                ).finally(() => {
+                  progressSubmitting.current = false;
+                });
+              }}
+              className="min-h-9 rounded-lg border border-[#D6A94F] px-3 text-xs font-semibold text-[#8C6A2F] disabled:opacity-50"
+            >
+              {busy === 'progress' ? 'Saving…' : `Mark ${nextWorkerProgress.replaceAll('_', ' ')}`}
+            </button>
+          ) : null}
+        </div>
+        {!hasActiveWorkerAssignment ? (
+          <p className="mt-2 text-[11px] text-slate-500">
+            An active worker assignment is required to update progress.
+          </p>
+        ) : null}
+      </section>
       <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
         {next.length ? (
           <>
