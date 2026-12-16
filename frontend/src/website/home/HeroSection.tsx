@@ -64,7 +64,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onBookNow, onExploreSe
               className={`max-w-[680px] text-[clamp(2.35rem,6.1vw,5.25rem)] font-semibold leading-[1.08] tracking-[-0.045em] transition-[color,filter] duration-300 ease-out sm:leading-[1.08] ${isDarkMode ? 'text-white' : 'text-[#102A43]'}`}
             >
               <span className="mb-2 block text-[clamp(1.05rem,1.8vw,1.4rem)] font-medium tracking-[0.035em] text-[#D4A853] [text-shadow:none]">
-                Meraki<span className={isDarkMode ? 'text-white' : 'text-[#102A43]'}>Homes</span>
+                Meraki<span className={isDarkMode ? 'text-white' : 'text-[#102A43]'}> Services</span>
               </span>
               <span className="block">
                 Your{' '}
