@@ -1,6 +1,6 @@
 {
   "common": {
-    "brand": "Meraki Homes",
+    "brand": "Meraki Services",
     "loading": "በመጫን ላይ…",
     "retry": "እንደገና ሞክር",
     "cancel": "ሰርዝ",
@@ -16,8 +16,8 @@
     "bookNow": "አሁን ይያዙ"
   },
   "meta": {
-    "titleDefault": "Meraki Homes | የቤት አገልግሎቶች በቀላሉ",
-    "titleTemplate": "{title} | Meraki Homes",
+    "titleDefault": "Meraki Services | የቤት አገልግሎቶች በቀላሉ",
+    "titleTemplate": "{title} | Meraki Services",
     "description": "በአዲስ አበባ የታመነ የቤት እገዛ፤ ከጽዳትና ከልብስ እጥበት እስከ የቤት ሰራተኛና የልጅ እንክብካቤ።",
     "homeTitle": "የቤት አገልግሎቶች በቀላሉ",
     "aboutTitle": "ስለ Meraki Homes",
@@ -47,7 +47,7 @@
     "signOut": "ውጣ",
     "customerPortal": "የደንበኛ መግቢያ",
     "staffSignIn": "የሰራተኛ መግቢያ",
-    "ariaHome": "Meraki Homes መነሻ",
+    "ariaHome": "Meraki Services መነሻ",
     "ariaSignIn": "የደንበኛ መግቢያ",
     "ariaThemeLight": "ብርሃን ገጽታ ተጠቀም",
     "ariaThemeDark": "ጨለማ ገጽታ ተጠቀም",
@@ -77,14 +77,14 @@
   },
   "footer": {
     "mission": "የኢትዮጵያ የመጀመሪያ ሙሉ የቤተሰብ አገልግሎት መድረክ። ታማኝ የቤት ሰራተኞችን ከአዲስ አበባ ቤተሰቦች ጋር በነፍስ፣ በሙያ እና በእንክብካቤ እናገናኛለን።",
-    "ariaLogo": "Meraki Homes አርማ",
+    "ariaLogo": "Meraki Services አርማ",
     "company": "ኩባንያ",
     "services": "አገልግሎቶች",
     "contactSupport": "አግኙን እና ድጋፍ",
     "trackExisting": "ያለ ጥያቄ ይከታተሉ →",
     "headquarters": "መሥሪያ ቤታችን አዲስ አበባ፣ ኢትዮጵያ",
     "staffPortal": "የሰራተኛ ክንውን መግቢያ",
-    "copyright": "© {year} Meraki Homes። መብቱ በሕግ የተጠበቀ ነው።",
+    "copyright": "© {year} Meraki Services። መብቱ በሕግ የተጠበቀ ነው።",
     "disclaimer": "የቦታ ማስያዝ ጥያቄዎች ከተረጋገጡ ቀጠሮዎች የተለዩ ናቸው። ክልል፣ አቅርቦት እና ዋጋ ከማረጋገጥ በፊት ከእርስዎ ጋር ይገመገማሉ።",
     "crafted": "በፍቅር የተሰራ",
     "forAddis": "ለአዲስ አበባ",

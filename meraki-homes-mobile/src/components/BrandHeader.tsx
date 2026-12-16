@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -7,10 +7,11 @@ import { notificationsApi } from '../lib/notifications';
 import { useAuth } from '../context/AuthContext';
 import { C } from './ui';
 
-const merakiLogo = require('../../assets/meraki-skyline-logo.png');
+const merakiLogo = require('../../assets/meraki-services-logo.png');
 
 export function BrandHeader({ showBack = false }: { showBack?: boolean }) {
   const router = useRouter();
+  const { width } = useWindowDimensions();
   const { customer } = useAuth();
   const unread = useQuery({
     queryKey: ['notifications', 'customer', 'unread'],
@@ -34,18 +35,10 @@ export function BrandHeader({ showBack = false }: { showBack?: boolean }) {
       <View style={s.brand}>
         <Image
           source={merakiLogo}
-          style={s.logo}
+          style={[s.logo, { width: Math.min(178, Math.max(112, width - 184)), aspectRatio: 2078 / 757 }]}
           resizeMode="contain"
-          accessibilityLabel="Meraki Homes logo"
+          accessibilityLabel="Meraki Services"
         />
-        <View style={s.copy}>
-          <View style={s.nameRow}>
-            <Text style={s.name}>MERAKI</Text>
-            <Text style={s.homes}>HOMES</Text>
-            <View style={s.goldDot} />
-          </View>
-          <Text style={s.tag}>Home Services, Made Easy.</Text>
-        </View>
       </View>
       <View style={s.actions}>
         <Pressable
@@ -97,13 +90,7 @@ const s = StyleSheet.create({
     backgroundColor: '#F1F3F5',
   },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 },
-  logo: { width: 52, height: 49 },
-  copy: { gap: 2 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  name: { color: C.navy, fontSize: 14, fontWeight: '900', letterSpacing: 0.1 },
-  homes: { color: '#B27A13', fontSize: 14, fontWeight: '900', letterSpacing: 0.1 },
-  goldDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: '#8B5E00' },
-  tag: { color: C.slate, fontSize: 9 },
+  logo: { height: undefined, maxWidth: '100%', flexShrink: 1 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   bell: {
     width: 39,

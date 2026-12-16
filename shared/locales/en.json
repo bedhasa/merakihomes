@@ -1,6 +1,6 @@
 {
   "common": {
-    "brand": "Meraki Homes",
+    "brand": "Meraki Services",
     "loading": "Loading…",
     "retry": "Retry",
     "cancel": "Cancel",
@@ -16,8 +16,8 @@
     "bookNow": "Book now"
   },
   "meta": {
-    "titleDefault": "Meraki Homes | Home Services, Made Easy",
-    "titleTemplate": "{title} | Meraki Homes",
+    "titleDefault": "Meraki Services | Home Services, Made Easy",
+    "titleTemplate": "{title} | Meraki Services",
     "description": "Trusted home help in Addis Ababa, from cleaning and laundry to maids and childcare.",
     "homeTitle": "Home Services, Made Easy",
     "aboutTitle": "About Meraki Homes",
@@ -47,7 +47,7 @@
     "signOut": "Sign out",
     "customerPortal": "Customer portal",
     "staffSignIn": "Staff sign in",
-    "ariaHome": "Meraki Homes Home",
+    "ariaHome": "Meraki Services Home",
     "ariaSignIn": "Customer sign in",
     "ariaThemeLight": "Use light theme",
     "ariaThemeDark": "Use dark theme",
@@ -77,14 +77,14 @@
   },
   "footer": {
     "mission": "Ethiopia’s first full-stack household services platform. Connecting trusted domestic workers with Addis Ababa families with soul, professionalism, and care.",
-    "ariaLogo": "Meraki Homes Logo",
+    "ariaLogo": "Meraki Services Logo",
     "company": "Company",
     "services": "Services",
     "contactSupport": "Contact & Support",
     "trackExisting": "Track Existing Request →",
     "headquarters": "Headquartered in Addis Ababa, Ethiopia",
     "staffPortal": "Staff Operations Portal",
-    "copyright": "© {year} Meraki Homes. All rights reserved.",
+    "copyright": "© {year} Meraki Services. All rights reserved.",
     "disclaimer": "Booking requests remain distinct from confirmed appointments. Scope, availability, and pricing are reviewed with you before confirmation.",
     "crafted": "Crafted with",
     "forAddis": "for Addis Ababa",

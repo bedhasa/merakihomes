@@ -4,7 +4,7 @@ import { Redirect, useRouter } from 'expo-router';
 import { useAuth } from '../src/context/AuthContext';
 import { Button, C, ErrorBanner, Loading, Page } from '../src/components/ui';
 
-const merakiLogo = require('../assets/meraki-skyline-logo.png');
+const merakiLogo = require('../assets/meraki-services-logo.png');
 
 export default function WelcomeScreen() {
   const { canBrowse, loading, enterAsGuest } = useAuth();
@@ -34,13 +34,10 @@ export default function WelcomeScreen() {
         <View style={{ alignItems: 'center', gap: 12 }}>
           <Image
             source={merakiLogo}
-            style={{ width: 92, height: 86 }}
+            style={{ width: '92%', maxWidth: 360, aspectRatio: 2078 / 757 }}
             resizeMode="contain"
-            accessibilityLabel="Meraki Homes logo"
+            accessibilityLabel="Meraki Services"
           />
-          <Text style={{ color: C.navy, fontSize: 13, fontWeight: '900', letterSpacing: 2 }}>
-            MERAKI HOMES
-          </Text>
           <Text
             style={{ color: C.navy, fontSize: 28, lineHeight: 34, fontWeight: '900', textAlign: 'center' }}
           >
