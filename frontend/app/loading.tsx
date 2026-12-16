@@ -6,7 +6,7 @@ export default function Loading() {
       role="status"
     >
       <span>
-        Loading Meraki Homes… · <span lang="am">Meraki Homes በመጫን ላይ…</span>
+        Loading Meraki Services… · <span lang="am">Meraki Services በመጫን ላይ…</span>
       </span>
     </main>
   );

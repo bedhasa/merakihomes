@@ -20,11 +20,11 @@
     "titleTemplate": "{title} | Meraki Services",
     "description": "Trusted home help in Addis Ababa, from cleaning and laundry to maids and childcare.",
     "homeTitle": "Home Services, Made Easy",
-    "aboutTitle": "About Meraki Homes",
+    "aboutTitle": "About Meraki Services",
     "servicesTitle": "Home Services",
     "teamTitle": "Our Team",
     "trustTitle": "Trust and Safety",
-    "contactTitle": "Contact Meraki Homes",
+    "contactTitle": "Contact Meraki Services",
     "faqTitle": "Frequently Asked Questions",
     "blogTitle": "Home Services Journal",
     "bookingTitle": "Request a Service",
@@ -65,7 +65,7 @@
     "heroSubtitle": "Book cleaning, laundry, a maid or childcare in Addis Ababa. We’ll review your request and confirm the details with you.",
     "heroCtaExplore": "Explore Services",
     "heroImageAlt": "A bright, welcoming home being professionally cared for",
-    "trustStripLabel": "Why households choose Meraki Homes",
+    "trustStripLabel": "Why households choose Meraki Services",
     "trustHouseholdTitle": "Household Focused",
     "trustHouseholdBody": "Support shaped around your home and routine.",
     "trustCareTitle": "Dependable Home Care",
@@ -100,13 +100,13 @@
     "emailLabel": "Email",
     "passwordLabel": "Password",
     "submitButton": "Sign in",
-    "noAccount": "New to Meraki Homes?",
+    "noAccount": "New to Meraki Services?",
     "createAccount": "Create an account",
     "emailInvalid": "Enter a valid email address.",
     "passwordRequired": "Enter your password.",
     "signInFailed": "Unable to sign in.",
     "screenTitle": "Sign in",
-    "eyebrow": "Meraki Homes account",
+    "eyebrow": "Meraki Services account",
     "guestNote": "Guest booking is always available. An account lets you see requests linked to this sign-in.",
     "fullNameLabel": "Full name",
     "phoneLabel": "Phone number",
@@ -151,7 +151,7 @@
     "stepMethod": "Method",
     "stepDetails": "Details",
     "stepSecurity": "Security",
-    "registerWelcomeTitle": "Create your Meraki Homes account",
+    "registerWelcomeTitle": "Create your Meraki Services account",
     "registerWelcomeDescription": "A few quick steps to start managing your bookings and services.",
     "detailsTitle": "Tell us about yourself",
     "detailsDescription": "We just need a few details to set things up.",
@@ -190,7 +190,7 @@
       "profileSaved": "Your name was updated.",
       "profileSaveError": "Could not save your profile. Try again.",
       "proposalsTitle": "Price proposals",
-      "proposalsBody": "Prices proposed by the Meraki Homes team for your bookings.",
+      "proposalsBody": "Prices proposed by the Meraki Services team for your bookings.",
       "noProposals": "You have no price proposals yet.",
       "bookingReference": "Booking {reference}",
       "proposalStatus": "Status: {status}",
@@ -363,7 +363,7 @@
       "whereAreaLandmark": "Area: {area}, {landmark}"
     },
     "assurances": {
-      "ariaLabel": "Meraki Homes service assurances",
+      "ariaLabel": "Meraki Services service assurances",
       "verified": "Verified professionals",
       "background": "Background checked",
       "guarantee": "Satisfaction guarantee"
@@ -583,13 +583,13 @@
     "AUTH_CREDENTIALS_REQUIRED": "Enter your email and password.",
     "BOOKING_INVALID_INPUT": "Please check your booking details and try again.",
     "BOOKING_SERVICE_UNAVAILABLE": "This service is unavailable. Browse the current service catalogue.",
-    "NETWORK_UNREACHABLE": "Could not reach Meraki Homes. Check that the API server is running and try again.",
+    "NETWORK_UNREACHABLE": "Could not reach Meraki Services. Check that the API server is running and try again.",
     "RATE_LIMITED": "Too many requests. Please wait and try again.",
     "UNKNOWN": "Something went wrong. Please try again.",
     "INVALID_IDENTIFIER": "The request contains an invalid identifier or value.",
     "CONFLICT": "This change conflicts with an existing record. Refresh and try again.",
     "NOT_FOUND": "Not found.",
-    "UPSTREAM_TIMEOUT": "Meraki Homes took too long to respond. Please try again.",
+    "UPSTREAM_TIMEOUT": "Meraki Services took too long to respond. Please try again.",
     "LOOKUP_DETAILS_REQUIRED": "Enter your booking reference and the phone number used for the request.",
     "LOOKUP_NOT_FOUND": "No request found with these details. Check the reference (it starts with MRK-) and use the phone number you booked with.",
     "DEMO_PAYMENTS_DISABLED": "Online payment is not available yet. Our team will confirm payment with you.",
@@ -619,7 +619,7 @@
     "AGAZ_MESSAGE_LENGTH": "Write a message between 1 and 2,000 characters.",
     "AGAZ_LANGUAGE_INVALID": "Choose Auto, English, Amharic, or Afaan Oromo.",
     "AGAZ_START_NEW": "Start a new conversation and try again.",
-    "AGAZ_NOT_CONFIGURED": "Merk is not configured on the server yet. Please contact Meraki Homes for help.",
+    "AGAZ_NOT_CONFIGURED": "Merk is not configured on the server yet. Please contact Meraki Services for help.",
     "AGAZ_CONVERSATION_EXPIRED": "This conversation has expired. Start a new conversation.",
     "AGAZ_REPLY_IN_PROGRESS": "Please wait for Merk to finish the previous reply.",
     "AGAZ_UNSAFE_RESPONSE": "Merk could not prepare a safe response. Please try again.",
@@ -642,8 +642,8 @@
     "PACKAGE_CHANGED_REVIEW": "This package price or duration changed. Please review the current package options before continuing.",
     "PACKAGE_REQUIRED_BEFORE_SEND": "Choose a current package before sending this request.",
     "WORKER_NOT_ELIGIBLE": "That worker is no longer eligible for this service. Refresh worker options.",
-    "WORKER_BUSY": "That worker is busy during the requested time. Choose another worker or let Meraki Homes match.",
-    "WORKER_NEEDS_CONFIRMATION": "That worker availability needs Operations confirmation. Choose another worker or let Meraki Homes match.",
+    "WORKER_BUSY": "That worker is busy during the requested time. Choose another worker or let Meraki Services match.",
+    "WORKER_NEEDS_CONFIRMATION": "That worker availability needs Operations confirmation. Choose another worker or let Meraki Services match.",
     "SUBMISSION_KEY_INVALID": "Invalid submission key.",
     "DEMO_PAYMENT_DETAILS": "Choose a demo payment method, amount, and explicit outcome.",
     "PAYMENT_KEY_REQUIRED": "A valid payment request key is required.",
@@ -715,7 +715,7 @@
   },
   "whyChoose": {
     "eyebrow": "The Meraki Standard",
-    "title": "Why Choose Meraki Homes",
+    "title": "Why Choose Meraki Services",
     "subtitle": "We built the trust, safety, and operational infrastructure that Ethiopia's households have been waiting for.",
     "verifiedTitle": "Verified Professionals",
     "verifiedBody": "Every specialist undergoes strict Kebele ID verification, identity auditing, and structured 5-day professional hospitality and service training.",
@@ -754,7 +754,7 @@
     "visionBody": "To become the most trusted household brand in East Africa, expanding across Ethiopia and beyond by 2030.",
     "learnMore": "Learn more about us",
     "imageAlt": "A Meraki home professional caring for a welcoming home",
-    "metricsLabel": "Meraki Homes at a glance",
+    "metricsLabel": "Meraki Services at a glance",
     "metricHomes": "Happy homes served",
     "metricRating": "Customer rating",
     "metricVerified": "Verified professionals",
@@ -776,7 +776,7 @@
   "stories": {
     "eyebrow": "Customer Experiences",
     "title": "Loved by Homes Across Addis",
-    "subtitle": "Read real stories from homeowners and families who rely on Meraki Homes for stress-free living.",
+    "subtitle": "Read real stories from homeowners and families who rely on Meraki Services for stress-free living.",
     "ratingAria": "{rating} out of 5 stars",
     "s1Name": "Selamawit Tadesse",
     "s1Location": "Bole Atlas, Addis Ababa",
@@ -822,7 +822,7 @@
     "heroSubtitle": "We connect Addis Ababa households with trusted home services, thoughtfully arranged around the people who live and work in them.",
     "storyEyebrow": "Our story",
     "storyTitle": "A more thoughtful way to find help at home",
-    "storyBody1": "Meraki is a Greek word for doing something with soul, creativity, and love. We started Meraki Homes to make trusted household support easier to find and to create a more dignified connection between families and skilled domestic professionals.",
+    "storyBody1": "Meraki is a Greek word for doing something with soul, creativity, and love. We started Meraki Services to make trusted household support easier to find and to create a more dignified connection between families and skilled domestic professionals.",
     "storyBody2": "Our platform helps people describe what they need, understand the service details, and connect with professionals through a clear, supported process. Every home is different, so we take the time to understand yours.",
     "storyImageAlt": "A bright, comfortable home cared for by its household",
     "missionEyebrow": "Our mission",
@@ -919,7 +919,7 @@
     "getInTouch": "Get in touch"
   },
   "blogPage": {
-    "eyebrow": "From Meraki Homes",
+    "eyebrow": "From Meraki Services",
     "title": "Home notes",
     "subtitle": "Practical ideas for caring for a home in Addis Ababa. New articles will appear here as the Meraki journal grows.",
     "imageAlt": "A tidy home being cared for",
@@ -950,7 +950,7 @@
     "browse": "Browse service estimates"
   },
   "assistant": {
-    "subtitle": "Meraki Homes AI Assistant",
+    "subtitle": "Meraki Services AI Assistant",
     "online": "Online now",
     "closeChat": "Close chat",
     "openAssistant": "Open Merk assistant",
@@ -958,7 +958,7 @@
     "chatWithMeraki": "Chat with Merk",
     "replyLanguage": "Reply language",
     "languageAuto": "Auto",
-    "inputLabel": "Message Merk, the Meraki Homes assistant",
+    "inputLabel": "Message Merk, the Meraki Services assistant",
     "placeholder": "Ask Merk about services, prices or booking…",
     "send": "Send message",
     "waitForReply": "Please wait for the reply",
@@ -973,7 +973,7 @@
     "actionPricing": "Pricing",
     "actionSupport": "Contact Support",
     "typing": "Merk is replying",
-    "welcome": "👋 Hello and welcome to Meraki Homes! I’m Merk, the Meraki Homes assistant. I can help with services, pricing, and booking requests.",
+    "welcome": "👋 Hello and welcome to Meraki Services! I’m Merk, the Meraki Services assistant. I can help with services, pricing, and booking requests.",
     "helpTopics": "Choose a service question to start. Operations confirms availability, final scope, and price after reviewing a booking request.",
     "errorReply": "The assistant could not reply. Please try again.",
     "errorUnexpected": "The assistant returned an unexpected response. Please try again.",
@@ -988,7 +988,7 @@
   "notifications": {
     "events": {
       "accountWelcome": {
-        "title": "Welcome to Meraki Homes",
+        "title": "Welcome to Meraki Services",
         "body": "Your account is ready. You can book services and follow every request from your account."
       },
       "bookingReceived": {
@@ -1005,7 +1005,7 @@
       },
       "bookingCompleted": {
         "title": "Booking {reference} completed",
-        "body": "Thank you for choosing Meraki Homes. You can now leave a review for {service}."
+        "body": "Thank you for choosing Meraki Services. You can now leave a review for {service}."
       },
       "bookingCancelled": {
         "title": "Booking {reference} cancelled",
@@ -1067,7 +1067,7 @@
       "greeting": "Hello {name},",
       "greetingNoName": "Hello,",
       "cta": "View details",
-      "footer": "You are receiving this email because of activity on your Meraki Homes account or booking.",
+      "footer": "You are receiving this email because of activity on your Meraki Services account or booking.",
       "preferencesHint": "You can choose which emails you receive in your account settings."
     },
     "ui": {

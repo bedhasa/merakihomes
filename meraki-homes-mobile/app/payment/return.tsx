@@ -83,10 +83,10 @@ export default function ChapaPaymentReturnScreen() {
   };
 
   if (!transactionReference) {
-    return <Page><Title subtitle="We could not identify the payment to check.">Payment status</Title><Empty title="Transaction reference missing" body="Return to Meraki Homes from the Chapa checkout link, or open your booking and refresh its payment status." action={<Button title="Go to bookings" onPress={() => router.replace('/(tabs)/bookings')} />} /></Page>;
+    return <Page><Title subtitle="We could not identify the payment to check.">Payment status</Title><Empty title="Transaction reference missing" body="Return to Meraki Services from the Chapa checkout link, or open your booking and refresh its payment status." action={<Button title="Go to bookings" onPress={() => router.replace('/(tabs)/bookings')} />} /></Page>;
   }
 
-  if (reconciling) return <Page><Title subtitle="Checking the payment directly with Meraki Homes.">Payment status</Title><Loading /></Page>;
+  if (reconciling) return <Page><Title subtitle="Checking the payment directly with Meraki Services.">Payment status</Title><Loading /></Page>;
 
   if (reconciliationError) {
     return <Page><Title subtitle="We could not confirm the payment status yet.">Payment status</Title><ErrorBanner message={reconciliationError} /><TextBlock>Try again when your internet connection is available. A browser return alone does not confirm payment.</TextBlock>{!authLoading && !customer ? <TextBlock>Sign in to view private booking details after the payment status is checked.</TextBlock> : null}{!authLoading && !customer ? <Button title="Sign in" onPress={() => router.push('/(auth)/login')} /> : null}<Button title="Retry verification" onPress={retry} /><Button title="Go to bookings" variant="outline" onPress={() => router.replace('/(tabs)/bookings')} /></Page>;
@@ -97,7 +97,7 @@ export default function ChapaPaymentReturnScreen() {
   const paymentStatus = reconciliation.paymentStatus;
   const heading = paymentStatus === 'verified' ? 'Payment verified' : paymentStatus === 'pending_verification' ? 'Payment pending' : 'Payment failed';
   const description = paymentStatus === 'verified'
-    ? 'Meraki Homes verified this payment with Chapa.'
+    ? 'Meraki Services verified this payment with Chapa.'
     : paymentStatus === 'pending_verification'
       ? 'Chapa has not confirmed a final result yet. You can safely check again.'
       : 'Chapa reported that this payment did not complete.';

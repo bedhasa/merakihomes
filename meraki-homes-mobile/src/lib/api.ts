@@ -158,7 +158,7 @@ export async function api<T>(path: string, options: RequestInit = {}, auth = tru
         `[Meraki API] ${method} ${route} could not reach ${apiHost()} (${error instanceof Error ? `${error.name}: ${error.message}` : 'network error'}).${Platform.OS === 'web' ? ` Page origin: ${globalThis.location?.origin || 'unknown'}. Check that the API allows this origin and that the page uses HTTP/HTTPS consistently with the API.` : ''}`,
       );
     throw new ApiError(
-      `Cannot reach Meraki Homes at ${apiHost()}. Put the phone and computer on the same network and confirm the backend port is reachable.`,
+      `Cannot reach Meraki Services at ${apiHost()}. Put the phone and computer on the same network and confirm the backend port is reachable.`,
       0,
       undefined,
       'network',

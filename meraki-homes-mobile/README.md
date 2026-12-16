@@ -1,6 +1,6 @@
-# Meraki Homes Mobile
+# Meraki Services Mobile
 
-Native Android and iOS customer app built with Expo SDK 58, React Native, TypeScript and Expo Router. It uses the Meraki Homes Express API and never connects to PostgreSQL directly.
+Native Android and iOS customer app built with Expo SDK 58, React Native, TypeScript and Expo Router. It uses the Meraki Services Express API and never connects to PostgreSQL directly.
 
 ## Development setup
 

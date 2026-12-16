@@ -550,7 +550,7 @@ export default function BookingScreen() {
         <Card style={{ padding: 0, overflow: 'hidden', borderColor: '#C9D0D7', borderRadius: 14 }}>
           <View style={{ backgroundColor: C.navy, padding: 18, alignItems: 'center', gap: 5 }}>
             <Text style={{ fontSize: 10, color: '#F4D28B', fontWeight: '900', letterSpacing: 2 }}>
-              MERAKI HOMES
+              MERAKI SERVICES
             </Text>
             <Text style={{ fontSize: 20, color: C.white, fontWeight: '900' }}>BOOKING RECEIPT</Text>
             <Text style={{ fontSize: 11, color: '#DFE7EF' }}>Booking request - pending review</Text>
@@ -628,7 +628,7 @@ export default function BookingScreen() {
             </Text>
             <Text style={{ fontSize: 10, color: C.muted, textAlign: 'center', lineHeight: 16 }}>
               Payment methods here are simulations only. No money was moved. The booking remains unconfirmed
-              until reviewed by Meraki Homes.
+              until reviewed by Meraki Services.
             </Text>
           </View>
         </Card>
@@ -963,7 +963,7 @@ export default function BookingScreen() {
                   backgroundColor: mode === 'meraki_matched' ? '#FAF6EC' : C.white,
                 }}
               >
-                <Text style={{ fontWeight: '800', color: C.navy }}>Let Meraki Homes choose</Text>
+                <Text style={{ fontWeight: '800', color: C.navy }}>Let Meraki Services choose</Text>
                 <Text style={{ fontSize: 11, color: C.slate }}>
                   Recommended · Operations will match a suitable professional.
                 </Text>
@@ -1030,7 +1030,7 @@ export default function BookingScreen() {
                   ))
                 ) : (
                   <Text style={{ fontSize: 12, color: C.muted }}>
-                    No eligible professionals are listed for this time. You can switch to Meraki Homes
+                    No eligible professionals are listed for this time. You can switch to Meraki Services
                     selection.
                   </Text>
                 )}
@@ -1097,7 +1097,7 @@ export default function BookingScreen() {
       <Card>
         <Text style={{ fontWeight: '900', color: C.navy }}>Professional match</Text>
         <Text style={{ fontSize: 12, color: C.slate, lineHeight: 18 }}>
-          Meraki Homes will match your request with a suitable professional. Our team confirms the appointment after review.
+          Meraki Services will match your request with a suitable professional. Our team confirms the appointment after review.
         </Text>
       </Card>
       <Card>

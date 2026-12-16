@@ -32,7 +32,7 @@ export const PricingPage: React.FC<Props> = ({ onBookService }) => {
     <div className="bg-[#FAFAF8] text-[#102A43]">
       <section className="bg-[#102A43] px-5 py-14 text-white sm:py-20 lg:px-8">
         <div className="mx-auto max-w-7xl">
-          <p className="text-xs font-bold uppercase tracking-[.22em] text-[#D4A853]">Meraki Homes · Pricing</p>
+          <p className="text-xs font-bold uppercase tracking-[.22em] text-[#D4A853]">Meraki Services · Pricing</p>
           <h1 className="mt-3 max-w-3xl text-3xl font-bold tracking-tight sm:text-5xl">Care that fits your home and your routine.</h1>
           <p className="mt-4 max-w-2xl text-sm leading-7 text-white/75 sm:text-base">
             Choose a one-time service or a recurring plan. Prices are shown in Ethiopian Birr and confirmed with you after we review the request.

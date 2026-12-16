@@ -20,11 +20,11 @@
     "titleTemplate": "{title} | Meraki Services",
     "description": "በአዲስ አበባ የታመነ የቤት እገዛ፤ ከጽዳትና ከልብስ እጥበት እስከ የቤት ሰራተኛና የልጅ እንክብካቤ።",
     "homeTitle": "የቤት አገልግሎቶች በቀላሉ",
-    "aboutTitle": "ስለ Meraki Homes",
+    "aboutTitle": "ስለ Meraki Services",
     "servicesTitle": "የቤት አገልግሎቶች",
     "teamTitle": "ቡድናችን",
     "trustTitle": "እምነት እና ደህንነት",
-    "contactTitle": "Meraki Homesን ያግኙ",
+    "contactTitle": "Meraki Servicesን ያግኙ",
     "faqTitle": "በተደጋጋሚ የሚጠየቁ ጥያቄዎች",
     "blogTitle": "የቤት አገልግሎት መጽሔት",
     "bookingTitle": "አገልግሎት ይጠይቁ",
@@ -65,7 +65,7 @@
     "heroSubtitle": "በአዲስ አበባ ጽዳት፣ የልብስ እጥበት፣ የቤት ሰራተኛ ወይም የልጅ እንክብካቤ ይያዙ። ጥያቄዎን እንገመግማለን እና ዝርዝሮቹን ከእርስዎ ጋር እናረጋግጣለን።",
     "heroCtaExplore": "አገልግሎቶችን ይመልከቱ",
     "heroImageAlt": "በባለሙያ እንክብካቤ የሚደረግ ብሩህ እና እንግዳ ተቀባይ ቤት",
-    "trustStripLabel": "ቤተሰቦች Meraki Homesን የሚመርጡበት ምክንያት",
+    "trustStripLabel": "ቤተሰቦች Meraki Servicesን የሚመርጡበት ምክንያት",
     "trustHouseholdTitle": "በቤተሰብ ላይ ያተኮረ",
     "trustHouseholdBody": "ከቤትዎ እና ከእለት ተእለትዎ ጋር የተጣጣመ ድጋፍ።",
     "trustCareTitle": "ታማኝ የቤት እንክብካቤ",
@@ -100,13 +100,13 @@
     "emailLabel": "ኢሜይል",
     "passwordLabel": "የይለፍ ቃል",
     "submitButton": "ግባ",
-    "noAccount": "አዲስ ለ Meraki Homes ነዎት?",
+    "noAccount": "አዲስ ለ Meraki Services ነዎት?",
     "createAccount": "መለያ ፍጠር",
     "emailInvalid": "ትክክለኛ ኢሜይል ያስገቡ።",
     "passwordRequired": "የይለፍ ቃልዎን ያስገቡ።",
     "signInFailed": "መግባት አልተቻለም።",
     "screenTitle": "ግባ",
-    "eyebrow": "የMeraki Homes መለያ",
+    "eyebrow": "የMeraki Services መለያ",
     "guestNote": "እንደ እንግዳ ቦታ ማስያዝ ሁልጊዜ ይቻላል። መለያ ከዚህ መግቢያ ጋር የተገናኙ ጥያቄዎችን እንዲያዩ ያስችልዎታል።",
     "fullNameLabel": "ሙሉ ስም",
     "phoneLabel": "ስልክ ቁጥር",
@@ -151,7 +151,7 @@
     "stepMethod": "ዘዴ",
     "stepDetails": "ዝርዝሮች",
     "stepSecurity": "ደህንነት",
-    "registerWelcomeTitle": "የMeraki Homes መለያዎን ይፍጠሩ",
+    "registerWelcomeTitle": "የMeraki Services መለያዎን ይፍጠሩ",
     "registerWelcomeDescription": "ቦታ ማስያዣዎችዎን እና አገልግሎቶችዎን ማስተዳደር ለመጀመር ጥቂት ቀላል ደረጃዎችን ይከተሉ።",
     "detailsTitle": "ስለ እርስዎ ይንገሩን",
     "detailsDescription": "ለመጀመር ጥቂት ዝርዝሮች ብቻ ያስፈልጉናል።",
@@ -190,7 +190,7 @@
       "profileSaved": "ስምዎ ተዘምኗል።",
       "profileSaveError": "መገለጫዎን ማስቀመጥ አልተቻለም። እንደገና ይሞክሩ።",
       "proposalsTitle": "የዋጋ ሀሳቦች",
-      "proposalsBody": "የMeraki Homes ቡድን ለቦታ ማስያዞችዎ ያቀረባቸው ዋጋዎች።",
+      "proposalsBody": "የMeraki Services ቡድን ለቦታ ማስያዞችዎ ያቀረባቸው ዋጋዎች።",
       "noProposals": "እስካሁን ምንም የዋጋ ሀሳብ የለዎትም።",
       "bookingReference": "ቦታ ማስያዝ {reference}",
       "proposalStatus": "ሁኔታ፦ {status}",
@@ -363,7 +363,7 @@
       "whereAreaLandmark": "አካባቢ፡ {area}፣ {landmark}"
     },
     "assurances": {
-      "ariaLabel": "የMeraki Homes የአገልግሎት ዋስትናዎች",
+      "ariaLabel": "የMeraki Services የአገልግሎት ዋስትናዎች",
       "verified": "የተረጋገጡ ባለሙያዎች",
       "background": "ዳራ የተረጋገጠ",
       "guarantee": "የእርካታ ዋስትና"
@@ -583,13 +583,13 @@
     "AUTH_CREDENTIALS_REQUIRED": "ኢሜይልዎን እና የይለፍ ቃልዎን ያስገቡ።",
     "BOOKING_INVALID_INPUT": "እባክዎ የቦታ ማስያዝ ዝርዝሮችዎን ያረጋግጡ እና እንደገና ይሞክሩ።",
     "BOOKING_SERVICE_UNAVAILABLE": "ይህ አገልግሎት አይገኝም። የአሁኑን የአገልግሎት ዝርዝር ይመልከቱ።",
-    "NETWORK_UNREACHABLE": "Meraki Homesን ማግኘት አልተቻለም። የኤፒአይ አገልጋዩ እየሰራ መሆኑን ያረጋግጡ።",
+    "NETWORK_UNREACHABLE": "Meraki Servicesን ማግኘት አልተቻለም። የኤፒአይ አገልጋዩ እየሰራ መሆኑን ያረጋግጡ።",
     "RATE_LIMITED": "በጣም ብዙ ጥያቄዎች። እባክዎ ትንሽ ይጠብቁ እና እንደገና ይሞክሩ።",
     "UNKNOWN": "የሆነ ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።",
     "INVALID_IDENTIFIER": "ጥያቄው ትክክል ያልሆነ መለያ ወይም እሴት ይዟል።",
     "CONFLICT": "ይህ ለውጥ ከነባር መዝገብ ጋር ይጋጫል። ገጹን አድሰው እንደገና ይሞክሩ።",
     "NOT_FOUND": "አልተገኘም።",
-    "UPSTREAM_TIMEOUT": "Meraki Homes ምላሽ ለመስጠት ረጅም ጊዜ ወስዷል። እባክዎ እንደገና ይሞክሩ።",
+    "UPSTREAM_TIMEOUT": "Meraki Services ምላሽ ለመስጠት ረጅም ጊዜ ወስዷል። እባክዎ እንደገና ይሞክሩ።",
     "LOOKUP_DETAILS_REQUIRED": "የቦታ ማስያዝ ማጣቀሻዎን እና ለጥያቄው የተጠቀሙበትን ስልክ ቁጥር ያስገቡ።",
     "LOOKUP_NOT_FOUND": "በዚህ መረጃ የተገኘ ጥያቄ የለም። ማጣቀሻውን (በMRK- ይጀምራል) እና ሲያስይዙ የተጠቀሙበትን ስልክ ቁጥር ያረጋግጡ።",
     "DEMO_PAYMENTS_DISABLED": "የመስመር ላይ ክፍያ ገና አይገኝም። ቡድናችን ክፍያውን ከእርስዎ ጋር ያረጋግጣል።",
@@ -619,7 +619,7 @@
     "AGAZ_MESSAGE_LENGTH": "ከ1 እስከ 2,000 ቁምፊ ያለው መልዕክት ይጻፉ።",
     "AGAZ_LANGUAGE_INVALID": "ራስ-ሰር፣ እንግሊዝኛ፣ አማርኛ ወይም አፋን ኦሮሞ ይምረጡ።",
     "AGAZ_START_NEW": "አዲስ ውይይት ይጀምሩ እና እንደገና ይሞክሩ።",
-    "AGAZ_NOT_CONFIGURED": "Merk በአገልጋዩ ላይ ገና አልተዘጋጀም። ለእርዳታ እባክዎ Meraki Homesን ያግኙ።",
+    "AGAZ_NOT_CONFIGURED": "Merk በአገልጋዩ ላይ ገና አልተዘጋጀም። ለእርዳታ እባክዎ Meraki Servicesን ያግኙ።",
     "AGAZ_CONVERSATION_EXPIRED": "ይህ ውይይት ጊዜው አልፎበታል። አዲስ ውይይት ይጀምሩ።",
     "AGAZ_REPLY_IN_PROGRESS": "እባክዎ Merk የቀደመውን ምላሽ እስኪጨርስ ይጠብቁ።",
     "AGAZ_UNSAFE_RESPONSE": "Merk ደህንነቱ የተጠበቀ ምላሽ ማዘጋጀት አልቻለም። እባክዎ እንደገና ይሞክሩ።",
@@ -642,8 +642,8 @@
     "PACKAGE_CHANGED_REVIEW": "የዚህ ጥቅል ዋጋ ወይም የቆይታ ጊዜ ተቀይሯል። ከመቀጠልዎ በፊት እባክዎ የአሁኑን የጥቅል አማራጮች ይመልከቱ።",
     "PACKAGE_REQUIRED_BEFORE_SEND": "ይህን ጥያቄ ከመላክዎ በፊት የአሁኑን ጥቅል ይምረጡ።",
     "WORKER_NOT_ELIGIBLE": "ያ ባለሙያ ለዚህ አገልግሎት ከአሁን በኋላ ብቁ አይደለም። የባለሙያ አማራጮችን ያድሱ።",
-    "WORKER_BUSY": "ያ ባለሙያ በተጠየቀው ሰዓት ሥራ ላይ ነው። ሌላ ባለሙያ ይምረጡ ወይም Meraki Homes እንዲያዛምድ ይፍቀዱ።",
-    "WORKER_NEEDS_CONFIRMATION": "የዚያ ባለሙያ መገኘት በኦፕሬሽንስ ቡድኑ መረጋገጥ አለበት። ሌላ ባለሙያ ይምረጡ ወይም Meraki Homes እንዲያዛምድ ይፍቀዱ።",
+    "WORKER_BUSY": "ያ ባለሙያ በተጠየቀው ሰዓት ሥራ ላይ ነው። ሌላ ባለሙያ ይምረጡ ወይም Meraki Services እንዲያዛምድ ይፍቀዱ።",
+    "WORKER_NEEDS_CONFIRMATION": "የዚያ ባለሙያ መገኘት በኦፕሬሽንስ ቡድኑ መረጋገጥ አለበት። ሌላ ባለሙያ ይምረጡ ወይም Meraki Services እንዲያዛምድ ይፍቀዱ።",
     "SUBMISSION_KEY_INVALID": "ትክክል ያልሆነ የማስገቢያ ቁልፍ።",
     "DEMO_PAYMENT_DETAILS": "የሙከራ ክፍያ ዘዴ፣ መጠን እና ግልጽ ውጤት ይምረጡ።",
     "PAYMENT_KEY_REQUIRED": "ትክክለኛ የክፍያ ጥያቄ ቁልፍ ያስፈልጋል።",
@@ -715,7 +715,7 @@
   },
   "whyChoose": {
     "eyebrow": "የMeraki ደረጃ",
-    "title": "ለምን Meraki Homesን ይመርጣሉ",
+    "title": "ለምን Meraki Servicesን ይመርጣሉ",
     "subtitle": "የኢትዮጵያ ቤተሰቦች የሚጠብቁትን እምነት፣ ደህንነት እና የአሰራር መሠረትተገነባን።",
     "verifiedTitle": "የተረጋገጡ ባለሙያዎች",
     "verifiedBody": "እያንዳንዱ ባለሙያ ጥብቅ የቀበሌ መታወቂያ ማረጋገጫ፣ የማንነት ኦዲት እና የ5 ቀን ሙያዊ የእንግዳ ተቀባይነት ስልጠና ያልፋል።",
@@ -754,7 +754,7 @@
     "visionBody": "በምስራቅ አፍሪካ በጣም የታመነ የቤተሰብ ብራንድ መሆን፣ እስከ 2030 በኢትዮጵያ እና በሌላም ማስፋፋት።",
     "learnMore": "ስለ እኛ የበለጠ ይወቁ",
     "imageAlt": "የMeraki የቤት ባለሙያ ለእንግዳ ተቀባይ ቤት እንክብካቤ ሲያደርግ",
-    "metricsLabel": "Meraki Homes በአጭሩ",
+    "metricsLabel": "Meraki Services በአጭሩ",
     "metricHomes": "ደስተኛ ቤቶች ተገልግለዋል",
     "metricRating": "የደንበኛ ደረጃ",
     "metricVerified": "የተረጋገጡ ባለሙያዎች",
@@ -776,7 +776,7 @@
   "stories": {
     "eyebrow": "የደንበኛ ተሞክሮዎች",
     "title": "በአዲስ አበባ ቤቶች የተወደደ",
-    "subtitle": "ለጭንቀት-ነጻ ኑሮ በMeraki Homes የሚተማመኑ የቤት ባለቤቶች እና ቤተሰቦች እውነተኛ ታሪኮችን ያንብቡ።",
+    "subtitle": "ለጭንቀት-ነጻ ኑሮ በMeraki Services የሚተማመኑ የቤት ባለቤቶች እና ቤተሰቦች እውነተኛ ታሪኮችን ያንብቡ።",
     "ratingAria": "{rating} ከ5",
     "s1Name": "ሰላማዊት ታደሰ",
     "s1Location": "ቦሌ አትላስ፣ አዲስ አበባ",
@@ -822,7 +822,7 @@
     "heroSubtitle": "የአዲስ አበባ ቤተሰቦችን ከታማኝ የቤት አገልግሎቶች ጋር እናገናኛለን፣ በቤቱ ውስጥ ለሚኖሩ እና ለሚሠሩ ሰዎች በጥንቃቄ የተደራጀ።",
     "storyEyebrow": "ታሪካችን",
     "storyTitle": "በቤት እርዳታ ለማግኘት የበለጠ አሳቢ መንገድ",
-    "storyBody1": "Meraki ማለት ነገርን በነፍስ፣ በፈጠራ እና በፍቅር ማድረግ ማለት የግሪክ ቃል ነው። ታማኝ የቤተሰብ ድጋፍን ለማግኘት ቀላል ለማድረግ እና በቤተሰቦችና በችሎታ ባላቸው የቤት ባለሙያዎች መካከል ክብር ያለው ግንኙነት ለመፍጠር Meraki Homesን ጀመርን።",
+    "storyBody1": "Meraki ማለት ነገርን በነፍስ፣ በፈጠራ እና በፍቅር ማድረግ ማለት የግሪክ ቃል ነው። ታማኝ የቤተሰብ ድጋፍን ለማግኘት ቀላል ለማድረግ እና በቤተሰቦችና በችሎታ ባላቸው የቤት ባለሙያዎች መካከል ክብር ያለው ግንኙነት ለመፍጠር Meraki Servicesን ጀመርን።",
     "storyBody2": "መድረካችን ሰዎች የሚፈልጉትን እንዲገልጹ፣ የአገልግሎት ዝርዝሮችን እንዲረዱ፣ እና በግልጽ በሚደገፍ ሂደት ከባለሙያዎች ጋር እንዲገናኙ ይረዳል። እያንዳንዱ ቤት የተለየ ነው፣ ስለዚህ የእርስዎን ለመረዳት ጊዜ እንወስዳለን።",
     "storyImageAlt": "በቤተሰቡ የሚንከባከብ ብሩህ እና ምቹ ቤት",
     "missionEyebrow": "ተልእኳችን",
@@ -919,7 +919,7 @@
     "getInTouch": "ያግኙን"
   },
   "blogPage": {
-    "eyebrow": "ከMeraki Homes",
+    "eyebrow": "ከMeraki Services",
     "title": "የቤት ማስታወሻዎች",
     "subtitle": "በአዲስ አበባ ቤት ለመንከባከብ ተግባራዊ ሐሳቦች። የMeraki መጽሔት ሲያድግ አዲስ ጽሑፎች እዚህ ይታያሉ።",
     "imageAlt": "የሚንከባከብ ንጹህ ቤት",
@@ -950,7 +950,7 @@
     "browse": "የአገልግሎት ግምቶችን ይመልከቱ"
   },
   "assistant": {
-    "subtitle": "የMeraki Homes AI ረዳት",
+    "subtitle": "የMeraki Services AI ረዳት",
     "online": "አሁን በመስመር ላይ",
     "closeChat": "ውይይቱን ዝጋ",
     "openAssistant": "የMerk ረዳትን ክፈት",
@@ -958,7 +958,7 @@
     "chatWithMeraki": "ከMerk ጋር ይወያዩ",
     "replyLanguage": "የምላሽ ቋንቋ",
     "languageAuto": "ራስ-ሰር",
-    "inputLabel": "ለMeraki Homes ረዳት ለMerk መልዕክት ይጻፉ",
+    "inputLabel": "ለMeraki Services ረዳት ለMerk መልዕክት ይጻፉ",
     "placeholder": "Merkን ስለ አገልግሎቶች፣ ዋጋ ወይም ቦታ ማስያዝ ይጠይቁ…",
     "send": "መልዕክት ላክ",
     "waitForReply": "እባክዎ ምላሹን ይጠብቁ",
@@ -973,7 +973,7 @@
     "actionPricing": "ዋጋ",
     "actionSupport": "ድጋፍ ያግኙ",
     "typing": "Merk እየመለሰ ነው",
-    "welcome": "👋 ሰላም፣ እንኳን ወደ Meraki Homes በደህና መጡ! እኔ Merk ነኝ፣ የMeraki Homes ረዳት። በአገልግሎቶች፣ በዋጋ እና በቦታ ማስያዝ ጥያቄዎች ልረዳዎ እችላለሁ።",
+    "welcome": "👋 ሰላም፣ እንኳን ወደ Meraki Services በደህና መጡ! እኔ Merk ነኝ፣ የMeraki Services ረዳት። በአገልግሎቶች፣ በዋጋ እና በቦታ ማስያዝ ጥያቄዎች ልረዳዎ እችላለሁ።",
     "helpTopics": "ለመጀመር የአገልግሎት ጥያቄ ይምረጡ። የኦፕሬሽንስ ቡድኑ የቦታ ማስያዝ ጥያቄውን ከገመገመ በኋላ ተገኝነትን፣ የመጨረሻ የሥራ ወሰንን እና ዋጋን ያረጋግጣል።",
     "errorReply": "ረዳቱ መልስ መስጠት አልቻለም። እባክዎ እንደገና ይሞክሩ።",
     "errorUnexpected": "ረዳቱ ያልተጠበቀ ምላሽ መልሷል። እባክዎ እንደገና ይሞክሩ።",
@@ -988,7 +988,7 @@
   "notifications": {
     "events": {
       "accountWelcome": {
-        "title": "ወደ Meraki Homes እንኳን በደህና መጡ",
+        "title": "ወደ Meraki Services እንኳን በደህና መጡ",
         "body": "መለያዎ ዝግጁ ነው። አገልግሎቶችን ማስያዝና እያንዳንዱን ጥያቄ ከመለያዎ መከታተል ይችላሉ።"
       },
       "bookingReceived": {
@@ -1005,7 +1005,7 @@
       },
       "bookingCompleted": {
         "title": "ቦታ ማስያዝ {reference} ተጠናቋል",
-        "body": "Meraki Homesን ስለመረጡ እናመሰግናለን። አሁን ለ{service} ግምገማ መስጠት ይችላሉ።"
+        "body": "Meraki Servicesን ስለመረጡ እናመሰግናለን። አሁን ለ{service} ግምገማ መስጠት ይችላሉ።"
       },
       "bookingCancelled": {
         "title": "ቦታ ማስያዝ {reference} ተሰርዟል",
@@ -1067,7 +1067,7 @@
       "greeting": "ሰላም {name}፣",
       "greetingNoName": "ሰላም፣",
       "cta": "ዝርዝሩን ይመልከቱ",
-      "footer": "ይህን ኢሜይል የተቀበሉት በMeraki Homes መለያዎ ወይም ቦታ ማስያዝዎ ላይ በተደረገ እንቅስቃሴ ምክንያት ነው።",
+      "footer": "ይህን ኢሜይል የተቀበሉት በMeraki Services መለያዎ ወይም ቦታ ማስያዝዎ ላይ በተደረገ እንቅስቃሴ ምክንያት ነው።",
       "preferencesHint": "የሚቀበሏቸውን ኢሜይሎች በመለያ ቅንብሮችዎ ውስጥ መምረጥ ይችላሉ።"
     },
     "ui": {

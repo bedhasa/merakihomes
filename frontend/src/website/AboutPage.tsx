@@ -34,7 +34,7 @@ export const AboutPage: React.FC = () => {
           <motion.div {...reveal()} className="max-w-2xl">
             <p className="inline-flex items-center gap-3 text-xs font-bold uppercase tracking-[.22em] text-[#80601f] dark:text-[#e9c477]">
               <span aria-hidden="true" className="h-[3px] w-12 rounded-full bg-[#D4A853]" />
-              Meraki Homes
+              Meraki Services
             </p>
             <h1
               id="about-hero-title"

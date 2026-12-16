@@ -96,7 +96,7 @@ export const CareersPage: React.FC = () => {
             <div className="max-w-3xl">
               <p className="inline-flex items-center gap-3 text-xs font-bold uppercase tracking-[.2em] text-[#edca7d]">
                 <span aria-hidden="true" className="h-[3px] w-10 rounded-full bg-[#D4A853]" />
-                Careers at Meraki Homes
+                Careers at Meraki Services
               </p>
               <h1 className="mt-4 text-3xl font-bold leading-tight tracking-tight sm:text-4xl lg:text-5xl">
                 Make a difference in the homes and lives we serve.
@@ -121,7 +121,7 @@ export const CareersPage: React.FC = () => {
             className="mt-6 flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"
           >
             <CheckCircle2 size={19} className="mt-0.5 shrink-0" aria-hidden="true" />
-            <p>{success} Thank you for your interest in Meraki Homes.</p>
+            <p>{success} Thank you for your interest in Meraki Services.</p>
           </div>
         )}
         {error && (

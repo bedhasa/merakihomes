@@ -80,7 +80,7 @@ export function renderText(eventDef, data, locale) {
 export function renderEmail({ title, body, name, actionUrl, locale, showPreferencesHint }) {
   const t = (key) => catalogValue(locale, `notifications.email.${key}`) ?? '';
   const greeting = name ? interpolate(t('greeting'), { name }) : t('greetingNoName');
-  const brand = catalogValue(locale, 'common.brand') ?? 'Meraki Homes';
+  const brand = catalogValue(locale, 'common.brand') ?? 'Meraki Services';
   const lines = [greeting, '', body];
   if (actionUrl) lines.push('', `${t('cta')}: ${actionUrl}`);
   lines.push('', '—', brand, t('footer'));

@@ -433,7 +433,7 @@ export default function HomeScreen() {
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Chat with Merk, your Meraki Homes assistant"
+          accessibilityLabel="Chat with Merk, your Meraki Services assistant"
           onPress={() => router.push('/assistant')}
         >
           <Card
@@ -460,7 +460,7 @@ export default function HomeScreen() {
             </View>
             <View style={{ flex: 1, gap: 3 }}>
               <Text style={{ color: '#F7D37E', fontSize: 14, fontWeight: '900' }}>Ask Merk</Text>
-              <Text style={{ color: C.white, fontSize: 11 }}>Your Meraki Homes Assistant</Text>
+              <Text style={{ color: C.white, fontSize: 11 }}>Your Meraki Services Assistant</Text>
             </View>
             <Feather name="arrow-right" size={18} color="#F7D37E" />
           </Card>

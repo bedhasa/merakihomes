@@ -73,7 +73,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     response = await fetch(path, { credentials: 'include', ...init, headers });
   } catch {
     throw new ApiError(
-      'Could not reach Meraki Homes. Check that the API server is running and try again.',
+      'Could not reach Meraki Services. Check that the API server is running and try again.',
       0,
       undefined,
       'NETWORK_UNREACHABLE',

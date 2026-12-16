@@ -15,7 +15,7 @@ try{
 
 if(response){
   const body=await response.text();
-  if(response.ok&&body.includes('Meraki Homes')&&body.includes('__next')){
+  if(response.ok&&body.includes('Meraki Services')&&body.includes('__next')){
     console.log(`Meraki frontend is already healthy on port ${port}; reusing the running server.`);
     process.exit(0);
   }

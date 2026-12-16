@@ -4,7 +4,7 @@ Agreed in a brainstorming session on 2026-12-05. Builds on the `feat/service-cat
 
 ## Why
 
-Meraki Homes is a **broker**. Workers (cleaners, maids, security guards, nannies) are independent, not employees; Meraki connects them with households. The profile exists so a client can **trust who is coming into their home**. Everything here serves that, while protecting the worker's own privacy and keeping Meraki compliant with Ethiopia's Personal Data Protection Proclamation No. 1321/2024.
+Meraki Services is a **broker**. Workers (cleaners, maids, security guards, nannies) are independent, not employees; Meraki connects them with households. The profile exists so a client can **trust who is coming into their home**. Everything here serves that, while protecting the worker's own privacy and keeping Meraki compliant with Ethiopia's Personal Data Protection Proclamation No. 1321/2024.
 
 ## Goals
 
@@ -42,7 +42,7 @@ Meraki Homes is a **broker**. Workers (cleaners, maids, security guards, nannies
 - Unused but present (010): `file_attachments` (with `visibility`), `worker_documents` (+ `worker_document_history`), `worker_onboarding_history`, `worker_skills`/`skills`.
 - Admin: `management/src/WorkersWorkspace.tsx` at `/workers` (name, area, rate, status, eligibility, photo, services; professional sign-in phone/password). Permissions `workers.read` / `workers.manage` already seeded.
 - API: `GET/POST/PATCH /api/management/workers[/:id]`; public `GET /api/workers`, `GET /api/workers/eligible` (matcher, `eligibleWorkers()` in `backend/index.mjs`); `GET /api/professionals/:id` (public profile, used by mobile).
-- Booking step 4 (`frontend/src/booking/RequestFlow.tsx`) already offers optional choice: worker cards, "Let Meraki Homes choose" (`meraki_matched`, default), "Leave it for Operations"; falls back to `operations_review` when nobody is available. Bookings store `worker_selection_mode`, `preferred_worker_id`, `suggested_worker_id`.
+- Booking step 4 (`frontend/src/booking/RequestFlow.tsx`) already offers optional choice: worker cards, "Let Meraki Services choose" (`meraki_matched`, default), "Leave it for Operations"; falls back to `operations_review` when nobody is available. Bookings store `worker_selection_mode`, `preferred_worker_id`, `suggested_worker_id`.
 - Uploads today (`POST /api/management/uploads`) are **public**: served without auth at `/api/uploads/:file`. Must not be used for documents.
 - Mobile app (`meraki-homes-mobile/`) reads `/api/workers*` and `/api/professionals*`; its contract must keep working.
 
@@ -74,7 +74,7 @@ Meraki Homes is a **broker**. Workers (cleaners, maids, security guards, nannies
 - **Checks:** police clearance (issue date, expiry date, scan); medical certificate (optional; issue date, expiry date, scan).
 - **CV:** work history entries (role, household/organisation, from, to, referee name, referee phone — referee details private); training/certificates (name, issuer, year, optional scan); education level (optional, private).
 - **Broker agreement:** signed date and scan.
-- **Consent:** checkbox + date + staff member who recorded it: "Worker consents to Meraki Homes keeping this information and publishing the public profile." Required before the worker can become bookable or have a public profile.
+- **Consent:** checkbox + date + staff member who recorded it: "Worker consents to Meraki Services keeping this information and publishing the public profile." Required before the worker can become bookable or have a public profile.
 - **Not collected:** religion, ethnicity, marital status.
 
 ### Storage
@@ -97,7 +97,7 @@ Meraki Homes is a **broker**. Workers (cleaners, maids, security guards, nannies
 
 ## Client experience
 
-- **Booking step 4:** existing optional flow kept. Each worker card becomes the trust card (photo, display name, badges, experience, languages, rating). "View profile" opens a panel with bio, services, work arrangement, member since, jobs completed, and recent approved reviews. Choosing remains optional; "Let Meraki Homes choose" stays the default.
+- **Booking step 4:** existing optional flow kept. Each worker card becomes the trust card (photo, display name, badges, experience, languages, rating). "View profile" opens a panel with bio, services, work arrangement, member since, jobs completed, and recent approved reviews. Choosing remains optional; "Let Meraki Services choose" stays the default.
 - **No workers available:** unchanged behaviour (falls back to Operations) with clearer copy that someone will be assigned and shown before the visit.
 - **Who's coming:** once a worker is assigned (`booking_assignments`), the signed-in booking detail and the guest booking status lookup show that worker's trust card.
 - **Before assignment:** if the client picked a worker, show that worker's card labelled "Requested, not yet confirmed". If they let Meraki choose, do not show Meraki's internal suggestion; show "We'll show you who's coming once a professional is assigned." *(Builder's call; today the signed-in detail also shows the suggested worker, which this changes.)*

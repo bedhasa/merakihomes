@@ -5,7 +5,7 @@
 ## Homepage and About
 
 - Homepage hero: Habesha family relaxing together in a clean modern Addis Ababa home.
-- About hero: Ethiopian Meraki Homes professionals collaborating in a modern local office.
+- About hero: Ethiopian Meraki Services professionals collaborating in a modern local office.
 - About story: welcoming contemporary Ethiopian home interior with natural everyday details.
 - About mission: Ethiopian home professional preparing a living space for a customer.
 - About vision: bright, comfortable modern Ethiopian home.

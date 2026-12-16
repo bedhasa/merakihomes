@@ -31,7 +31,7 @@ export function normalizePromotions(payload: unknown): PromotionSummary[] {
     id: item.id,
     title: item.title,
     body: item.body,
-    code: typeof item.code === 'string' ? item.code : 'MERAKI HOMES',
+    code: typeof item.code === 'string' ? item.code : 'MERAKI SERVICES',
     imageUrl: resolveMediaUrl(typeof item.imageUrl === 'string' ? item.imageUrl : ''),
     mobileImageUrl: resolveMediaUrl(typeof item.mobileImageUrl === 'string' ? item.mobileImageUrl : ''),
   }));

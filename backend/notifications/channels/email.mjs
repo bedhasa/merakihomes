@@ -15,7 +15,7 @@ const flag = (value) =>
 /** SMTP via nodemailer (Mailpit locally; Brevo, Gmail or your own server in production). */
 export function createSmtpTransport(env = process.env) {
   let transporterPromise;
-  const from = env.EMAIL_FROM || 'Meraki Homes <no-reply@localhost>';
+  const from = env.EMAIL_FROM || 'Meraki Services <no-reply@localhost>';
   const transporter = () => {
     transporterPromise ??= import('nodemailer').then(({ default: nodemailer }) =>
       nodemailer.createTransport({
@@ -42,9 +42,9 @@ export function createSmtpTransport(env = process.env) {
 /** Splits `Name <address>` (or a bare address) into Brevo's sender shape. */
 export function parseSender(from) {
   const match = /^\s*"?([^"<]*?)"?\s*<\s*([^<>\s]+@[^<>\s]+)\s*>\s*$/.exec(from || '');
-  if (match) return { name: match[1].trim() || 'Meraki Homes', email: match[2] };
+  if (match) return { name: match[1].trim() || 'Meraki Services', email: match[2] };
   const email = String(from || '').trim();
-  return { name: 'Meraki Homes', email };
+  return { name: 'Meraki Services', email };
 }
 
 /**

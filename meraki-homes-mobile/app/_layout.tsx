@@ -61,7 +61,7 @@ function AppStack() {
         <Stack.Screen name="assistant" options={{ title: 'Merk Assistant' }} />
         <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
         <Stack.Screen name="contact" options={{ title: 'Contact & support' }} />
-        <Stack.Screen name="about" options={{ title: 'About Meraki Homes' }} />
+        <Stack.Screen name="about" options={{ title: 'About Meraki Services' }} />
         <Stack.Screen name="workers" options={{ title: 'Specialists' }} />
       </Stack>
     </View>

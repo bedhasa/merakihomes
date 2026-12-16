@@ -24,7 +24,7 @@ type Suggestion = { id: string; categoryId: string | null; packageId: string | n
 type Message = { role: 'user' | 'model'; text: string; suggestedService?: Suggestion | null };
 type Conversation = { id: string; title: string; language: Language; createdAt: string; updatedAt: string };
 const greeting =
-  "Hello! I'm Merk, your Meraki Homes assistant. I can explain services and help you start a request. Availability, final scope, and price are confirmed by the Meraki Homes team.";
+  "Hello! I'm Merk, your Meraki Services assistant. I can explain services and help you start a request. Availability, final scope, and price are confirmed by the Meraki Services team.";
 function agazFailure(error: unknown): { message: string; retryable: boolean } {
   if (error instanceof ApiError) {
     if (error.status === 0 || error.code === 'network' || error.status === 408 || error.code === 'timeout') {
@@ -44,7 +44,7 @@ function agazFailure(error: unknown): { message: string; retryable: boolean } {
   }
   return { message: 'Merk could not get a response. Please try again.', retryable: true };
 }
-const starters = ['What services does Meraki Homes offer?', 'Help me find a service.'];
+const starters = ['What services does Meraki Services offer?', 'Help me find a service.'];
 const languageLabels: Record<Language, string> = {
   auto: 'Auto',
   en: 'English',
@@ -223,7 +223,7 @@ export default function AssistantScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={{ color: C.navy, fontWeight: '800', fontSize: 16 }}>አጋዥ — Merk</Text>
-              <Text style={{ color: C.muted, fontSize: 10 }}>Your Meraki Homes Assistant</Text>
+              <Text style={{ color: C.muted, fontSize: 10 }}>Your Meraki Services Assistant</Text>
             </View>
             <Pressable
               accessibilityRole="button"

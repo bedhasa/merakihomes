@@ -84,7 +84,7 @@ export async function generateMetadata({ params }: Pick<PageProps, 'params'>): P
     title = /services?$|አገልግሎቶ?ች?$|አገልግሎት$/iu.test(name.trim()) ? name : t('categoryTitle', { name });
   }
   else if (metaTitleKeys[pageKey]) title = t(metaTitleKeys[pageKey]);
-  // Unknown paths render the not-found view; the layout's title template adds "| Meraki Homes".
+  // Unknown paths render the not-found view; the layout's title template adds "| Meraki Services".
   else title = (await getTranslations({ locale, namespace: 'common' }))('notFound');
 
   return {

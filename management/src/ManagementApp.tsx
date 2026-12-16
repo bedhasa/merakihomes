@@ -99,7 +99,7 @@ const BrandMark: React.FC<{ onNavy?: boolean }> = ({ onNavy }) => (
   <span className="flex min-w-0 items-center gap-2">
     <img
       src="/meraki-skyline-logo.png"
-      alt="Meraki Homes logo"
+      alt="Meraki Services logo"
       className="h-[60px] w-[64px] shrink-0 object-contain"
     />
     <span className="min-w-0">
@@ -371,7 +371,7 @@ const StaffLogin: React.FC<{
           </button>
         </form>
         <a href="http://localhost:3000/" className="mt-5 block text-center text-xs text-slate-500 underline">
-          Return to Meraki Homes website
+          Return to Meraki Services website
         </a>
       </section>
     </main>

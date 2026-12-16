@@ -133,7 +133,7 @@ test('career listings publish publicly and applicant details stay behind staff a
     employmentType: 'Full-time',
     city: 'Addis Ababa',
     subCity: 'Bole',
-    description: 'Provide careful, reliable home cleaning services to Meraki Homes customers.',
+    description: 'Provide careful, reliable home cleaning services to Meraki Services customers.',
     requirements: 'Relevant experience and two references are preferred.',
     applicationFields: [
       { id: 'experience', label: 'Relevant experience', type: 'textarea', required: true, options: [] },

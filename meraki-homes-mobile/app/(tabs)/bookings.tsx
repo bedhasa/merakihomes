@@ -100,7 +100,7 @@ export default function BookingsScreen() {
           <Card>
             <Text style={{ color: C.navy, fontSize: 17, fontWeight: '900' }}>Book a home service</Text>
             <Text style={{ color: C.slate, fontSize: 13, lineHeight: 20 }}>
-              Choose a service, add your location and preferred time, then send your request. Meraki Homes
+              Choose a service, add your location and preferred time, then send your request. Meraki Services
               will match a suitable professional.
             </Text>
             <Button
@@ -217,7 +217,7 @@ export default function BookingsScreen() {
             >
               {selected === b.reference ? (
                 <Text style={{ color: C.muted, fontSize: 11 }}>
-                  Appointment time and price remain subject to Meraki Homes confirmation.
+                  Appointment time and price remain subject to Meraki Services confirmation.
                 </Text>
               ) : null}
             </BookingReceiptCard>
@@ -268,7 +268,7 @@ function BookingReceiptCard({
       >
         <View style={{ backgroundColor: C.navy, padding: 14, gap: 3 }}>
           <Text style={{ fontSize: 9, color: '#F4D28B', fontWeight: '900', letterSpacing: 1.4 }}>
-            MERAKI HOMES · BOOKING RECEIPT
+            MERAKI SERVICES · BOOKING RECEIPT
           </Text>
           <Text style={{ fontSize: 13, color: C.white, fontWeight: '900' }}>{reference}</Text>
         </View>

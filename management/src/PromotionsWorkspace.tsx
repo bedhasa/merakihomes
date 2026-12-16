@@ -45,7 +45,7 @@ const MobileCardPreview: React.FC<{
             </p>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-[#FFE0A0]">{code || 'MERAKI HOMES'}</span>
+            <span className="text-[10px] font-bold text-[#FFE0A0]">{code || 'MERAKI SERVICES'}</span>
             <span className="rounded-xl bg-[#FFE0A0] px-3 py-1.5 text-[11px] font-extrabold text-[#142B4A]">
               Browse
             </span>

@@ -386,7 +386,7 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
                   <div className="mx-auto max-w-7xl px-5 py-10 lg:px-8">
                     <div className="mx-auto max-w-6xl">
                       <div className="mx-auto max-w-2xl text-center">
-                        <p className="text-xs font-bold uppercase tracking-[.2em] text-[#8C6A2F]">Meraki Homes · {service.name}</p>
+                        <p className="text-xs font-bold uppercase tracking-[.2em] text-[#8C6A2F]">Meraki Services · {service.name}</p>
                         <h2 className="mt-2 text-2xl font-bold text-[#102A43] sm:text-3xl">
                           {detailPackages.length ? tDetail('availablePackages') : tDetail('pricing')}
                         </h2>

@@ -1,4 +1,4 @@
-﻿# Customer password reset requirements
+# Customer password reset requirements
 
 The current customer sign-in flow has no password reset route or token store. The API has no email delivery provider or sender configuration; its contact form saves customer submissions for staff review and does not send a reset link. The sign-in page therefore keeps its existing Contact fallback and clearly says that an online reset is not available. It does not claim that an email was sent.
 
@@ -18,10 +18,10 @@ The password-reset flow is now implemented in the customer API and web app. This
 
 ### Email setup
 
-Meraki Homes had no email provider configured. The implementation uses the Resend HTTP API. Create a Resend account, verify the sender domain, then configure these server-only settings in the API deployment:
+Meraki Services had no email provider configured. The implementation uses the Resend HTTP API. Create a Resend account, verify the sender domain, then configure these server-only settings in the API deployment:
 
 - `RESEND_API_KEY`: the Resend API key. Never put it in a browser-visible `NEXT_PUBLIC_` variable.
-- `PASSWORD_RESET_FROM_EMAIL`: a sender address on the verified domain, such as `Meraki Homes <accounts@example.com>`.
+- `PASSWORD_RESET_FROM_EMAIL`: a sender address on the verified domain, such as `Meraki Services <accounts@example.com>`.
 - `APP_URL`: the public website origin, using HTTPS in production.
 
 The `.env.example` file contains safe placeholders. Delivery has not been configured or verified as part of this implementation.

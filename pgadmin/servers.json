@@ -1,7 +1,7 @@
 {
   "Servers": {
     "1": {
-      "Name": "Meraki Homes Dev",
+      "Name": "Meraki Services Dev",
       "Group": "Servers",
       "Host": "postgres-dev",
       "Port": 5432,

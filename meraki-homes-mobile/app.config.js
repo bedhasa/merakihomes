@@ -41,7 +41,7 @@ module.exports = ({ config }) => {
       'expo-location',
       {
         locationWhenInUsePermission:
-          'Allow Meraki Homes to use your location when you choose a service location.',
+          'Allow Meraki Services to use your location when you choose a service location.',
       },
     ]);
   }

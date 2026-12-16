@@ -41,7 +41,7 @@ export default function RegisterScreen() {
     <Page>
       <View style={{ paddingTop: 12, gap: 14 }}>
         <Title subtitle="Create a secure customer account to manage bookings and approvals.">
-          Join Meraki Homes
+          Join Meraki Services
         </Title>
         <ErrorBanner message={error} />
         {(

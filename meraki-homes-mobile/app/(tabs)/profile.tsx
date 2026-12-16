@@ -156,7 +156,7 @@ export default function ProfileScreen() {
       },
     ]);
   const logout = () =>
-    Alert.alert('Sign out', 'Sign out of Meraki Homes on this device?', [
+    Alert.alert('Sign out', 'Sign out of Meraki Services on this device?', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Sign out',
@@ -229,7 +229,7 @@ export default function ProfileScreen() {
 
   return (
     <Page>
-      <Title subtitle="Manage your account details and the service locations you use with Meraki Homes.">
+      <Title subtitle="Manage your account details and the service locations you use with Meraki Services.">
         Your profile
       </Title>
       <ErrorBanner message={error} />
@@ -376,7 +376,7 @@ export default function ProfileScreen() {
         <Button title="Your approvals" variant="outline" onPress={() => router.push('/approvals')} />
         <Button title="Notifications" variant="outline" onPress={() => router.push('/notifications')} />
         <Button title="Contact & support" variant="outline" onPress={() => router.push('/contact')} />
-        <Button title="About Meraki Homes" variant="outline" onPress={() => router.push('/about')} />
+        <Button title="About Meraki Services" variant="outline" onPress={() => router.push('/about')} />
         <Button title="Professional sign in" variant="outline" onPress={() => router.push('/professional')} />
         <Button
           title="Sign out"

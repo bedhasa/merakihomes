@@ -36,7 +36,7 @@ const FIELD_ORDER = [
   'agreementSignedOn',
 ];
 
-const CONSENT_TEXT = 'Worker consents to Meraki Homes keeping this information and publishing the public profile.';
+const CONSENT_TEXT = 'Worker consents to Meraki Services keeping this information and publishing the public profile.';
 
 /** A select that keeps a saved value visible even when it is not one of the standard options. */
 const OptionsWith: React.FC<{ options: string[]; current: string }> = ({ options, current }) => (

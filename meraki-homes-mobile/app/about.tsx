@@ -6,11 +6,11 @@ import { C, Card, Page, Title } from '../src/components/ui';
 export default function AboutScreen() {
   return (
     <Page>
-      <Title subtitle="Thoughtful home services in Addis Ababa.">About Meraki Homes</Title>
+      <Title subtitle="Thoughtful home services in Addis Ababa.">About Meraki Services</Title>
       <Card style={{ backgroundColor: C.navy, borderColor: C.gold }}>
         <Text style={{ fontSize: 23, color: C.white, fontWeight: '900' }}>Warm Highland Hospitality</Text>
         <Text style={{ color: '#DAE3EB', fontSize: 13, lineHeight: 20 }}>
-          Meraki Homes connects households with home service professionals. The app sends service requests to
+          Meraki Services connects households with home service professionals. The app sends service requests to
           the shared Meraki backend for Operations review.
         </Text>
       </Card>

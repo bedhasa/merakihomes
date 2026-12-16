@@ -10,7 +10,7 @@
 
 **Decision.** Keep a single deployable API, the Express + PostgreSQL stack, and the three existing clients. Inside the API, establish explicit **domain modules**. Each module has internal layers (routes → application service → domain rules → repository). Ports and adapters are used **only** at real external boundaries: Gemini, Geoapify, file storage, and future payment and SMS providers.
 
-### Why this fits Meraki Homes
+### Why this fits Meraki Services
 
 | Option | Assessment |
 |---|---|

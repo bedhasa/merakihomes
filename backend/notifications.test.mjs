@@ -106,7 +106,7 @@ test('registration writes a welcome feed item and an email the worker delivers',
   const feed = await get(base, '/api/customers/me/notifications', headers).then((r) => r.json());
   assert.equal(feed.unreadCount, 1);
   assert.equal(feed.notifications[0].event, 'account.welcome');
-  assert.equal(feed.notifications[0].title, 'Welcome to Meraki Homes');
+  assert.equal(feed.notifications[0].title, 'Welcome to Meraki Services');
   assert.equal(feed.notifications[0].actionUrl, '/my-account');
 
   const queued = await db.query(
@@ -123,7 +123,7 @@ test('registration writes a welcome feed item and an email the worker delivers',
   assert.equal(transports.sent.email.length, 1);
   const email = transports.sent.email[0];
   assert.equal(email.to, 'amina@example.test');
-  assert.equal(email.subject, 'Welcome to Meraki Homes');
+  assert.equal(email.subject, 'Welcome to Meraki Services');
   assert.match(email.text, /Hello Amina Bekele,/);
   assert.match(email.html, /https:\/\/meraki\.test\/my-account/);
   const sent = await db.query('SELECT delivery_status, sent_at FROM notification_deliveries');
@@ -176,7 +176,7 @@ test('notifications use the recipient language stored from their requests', asyn
   const stored = await db.query('SELECT preferred_locale FROM customers WHERE id=$1', [customer.id]);
   assert.equal(stored.rows[0].preferred_locale, 'am');
   const feed = await get(base, '/api/customers/me/notifications', headers).then((r) => r.json());
-  assert.equal(feed.notifications[0].title, 'ወደ Meraki Homes እንኳን በደህና መጡ');
+  assert.equal(feed.notifications[0].title, 'ወደ Meraki Services እንኳን በደህና መጡ');
 
   // A later sign-in without an explicit UI locale (the mobile app) keeps the stored language.
   await post(base, '/api/mobile/auth/login', { email: 'amina@example.test', password: 'CustomerPass123!' });
@@ -474,10 +474,10 @@ test('Brevo API transport sends over HTTPS and is preferred over SMTP', async ()
   const { createBrevoApiTransport, createEmailTransport, parseSender } = await import(
     './notifications/channels/email.mjs'
   );
-  assert.deepEqual(parseSender('Meraki Homes <ops@example.test>'), { name: 'Meraki Homes', email: 'ops@example.test' });
-  assert.deepEqual(parseSender('ops@example.test'), { name: 'Meraki Homes', email: 'ops@example.test' });
+  assert.deepEqual(parseSender('Meraki Services <ops@example.test>'), { name: 'Meraki Services', email: 'ops@example.test' });
+  assert.deepEqual(parseSender('ops@example.test'), { name: 'Meraki Services', email: 'ops@example.test' });
 
-  const env = { BREVO_API_KEY: 'xkeysib-test', EMAIL_FROM: 'Meraki Homes <ops@example.test>', SMTP_HOST: 'smtp.example.test' };
+  const env = { BREVO_API_KEY: 'xkeysib-test', EMAIL_FROM: 'Meraki Services <ops@example.test>', SMTP_HOST: 'smtp.example.test' };
   assert.equal(createEmailTransport(env).name, 'brevo-api');
   assert.equal(createEmailTransport({ ...env, BREVO_API_KEY: '' }).name, 'smtp');
   assert.equal(createEmailTransport({}, quietLogger).name, 'log');
@@ -494,7 +494,7 @@ test('Brevo API transport sends over HTTPS and is preferred over SMTP', async ()
   assert.equal(calls[0].url, 'https://api.brevo.com/v3/smtp/email');
   assert.equal(calls[0].init.headers['api-key'], 'xkeysib-test');
   assert.deepEqual(JSON.parse(calls[0].init.body), {
-    sender: { name: 'Meraki Homes', email: 'ops@example.test' },
+    sender: { name: 'Meraki Services', email: 'ops@example.test' },
     to: [{ email: 'amina@example.test' }],
     subject: 'S',
     htmlContent: '<p>H</p>',
@@ -557,7 +557,7 @@ test('Resend reset-email transport confirms acceptance and hides provider respon
   const calls = [];
   const env = {
     RESEND_API_KEY: 're_test_key',
-    PASSWORD_RESET_FROM_EMAIL: 'Meraki Homes <reset@example.test>',
+    PASSWORD_RESET_FROM_EMAIL: 'Meraki Services <reset@example.test>',
   };
   const accepted = createResendApiTransport(env, {
     fetchImpl: async (url, init) => {

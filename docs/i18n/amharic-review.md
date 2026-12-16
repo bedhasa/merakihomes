@@ -52,7 +52,7 @@ Category, service and package names and descriptions are not in the locale catal
 | `auth.account.profileSaved` | Your name was updated. | ስምዎ ተዘምኗል። |
 | `auth.account.profileSaveError` | Could not save your profile. Try again. | መገለጫዎን ማስቀመጥ አልተቻለም። እንደገና ይሞክሩ። |
 | `auth.account.proposalsTitle` | Price proposals | የዋጋ ሀሳቦች |
-| `auth.account.proposalsBody` | Prices proposed by the Meraki Homes team for your bookings. | የMeraki Homes ቡድን ለቦታ ማስያዞችዎ ያቀረባቸው ዋጋዎች። |
+| `auth.account.proposalsBody` | Prices proposed by the Meraki Services team for your bookings. | የMeraki Services ቡድን ለቦታ ማስያዞችዎ ያቀረባቸው ዋጋዎች። |
 | `auth.account.noProposals` | You have no price proposals yet. | እስካሁን ምንም የዋጋ ሀሳብ የለዎትም። |
 | `auth.account.bookingReference` | Booking {reference} | ቦታ ማስያዝ {reference} |
 | `auth.account.proposalStatus` | Status: {status} | ሁኔታ፦ {status} |

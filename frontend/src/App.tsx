@@ -63,8 +63,8 @@ function TelegramContactButton() {
       href="https://t.me/bdhs_n"
       target="_blank"
       rel="noopener noreferrer"
-      aria-label="Chat with Meraki Homes on Telegram"
-      title="Chat with Meraki Homes on Telegram"
+      aria-label="Chat with Meraki Services on Telegram"
+      title="Chat with Meraki Services on Telegram"
       className="fixed bottom-24 right-6 z-[79] grid h-12 w-12 place-items-center rounded-full bg-[#229ED9] text-white shadow-lg shadow-slate-900/20 ring-2 ring-white transition hover:scale-105 hover:bg-[#168AC4] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#D4A853]/60 sm:bottom-28 sm:right-8 sm:h-14 sm:w-14"
     >
       <Send size={21} aria-hidden="true" />

@@ -1,6 +1,6 @@
 # Notifications
 
-Meraki Homes has one notification service, in `backend/notifications/`. Modules never send email or push themselves. They call `notifications.enqueue(...)` and the service does the rest.
+Meraki Services has one notification service, in `backend/notifications/`. Modules never send email or push themselves. They call `notifications.enqueue(...)` and the service does the rest.
 
 | Channel | How it is delivered | Cost |
 |---|---|---|
@@ -96,7 +96,7 @@ Then set the following in `.env` and restart the API. Every email appears at htt
 SMTP_HOST=127.0.0.1
 SMTP_PORT=1025
 SMTP_SECURE=false
-EMAIL_FROM="Meraki Homes <no-reply@meraki.local>"
+EMAIL_FROM="Meraki Services <no-reply@meraki.local>"
 ```
 
 ### Production email (free options)
@@ -105,7 +105,7 @@ EMAIL_FROM="Meraki Homes <no-reply@meraki.local>"
 
 ```
 BREVO_API_KEY=<Brevo → SMTP & API → API keys; Restricted → Transactional email; starts with xkeysib->
-EMAIL_FROM=Meraki Homes <sender-verified-in-brevo@example.com>
+EMAIL_FROM=Meraki Services <sender-verified-in-brevo@example.com>
 APP_URL=https://<web app URL>        # makes "View details" links absolute
 ```
 

@@ -212,7 +212,7 @@ export function CustomerLocationPicker({ visible, initial, onClose, onConfirm }:
   const requestGps = () => {
     Alert.alert(
       'Use your current location?',
-      'Meraki Homes will use your location to place the service pin. You can move the pin before confirming. We only send the confirmed address and coordinates with your booking request.',
+      'Meraki Services will use your location to place the service pin. You can move the pin before confirming. We only send the confirmed address and coordinates with your booking request.',
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Continue', onPress: () => void locateMe() },

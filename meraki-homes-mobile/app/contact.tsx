@@ -37,7 +37,7 @@ export default function ContactScreen() {
   });
   return (
     <Page>
-      <Title subtitle="Messages are sent to the Meraki Homes support inbox.">Contact & support</Title>
+      <Title subtitle="Messages are sent to the Meraki Services support inbox.">Contact & support</Title>
       {sent ? (
         <Card>
           <Text style={{ fontSize: 17, color: C.navy, fontWeight: '900' }}>Message received</Text>

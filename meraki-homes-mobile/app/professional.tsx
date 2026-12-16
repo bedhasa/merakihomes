@@ -156,10 +156,10 @@ export default function ProfessionalScreen() {
   if (!professional)
     return (
       <Page>
-        <Title subtitle="For Meraki Homes service professionals">Professional sign in</Title>
+        <Title subtitle="For Meraki Services service professionals">Professional sign in</Title>
         <Card style={{ gap: 12 }}>
           <Text style={{ color: C.slate, fontSize: 12, lineHeight: 18 }}>
-            Sign in with your Meraki Homes professional account to share your work location and manage
+            Sign in with your Meraki Services professional account to share your work location and manage
             booking-specific location consent.
           </Text>
           <Field label="Registered phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />

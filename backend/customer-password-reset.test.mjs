@@ -214,7 +214,7 @@ test('password reset removes its token when the configured email provider has a 
   const { createResendApiTransport } = await import('./notifications/channels/email.mjs');
   const providerError = new Error('simulated provider failure containing a sensitive reset URL');
   const transport = createResendApiTransport(
-    { RESEND_API_KEY: 're_test_key', PASSWORD_RESET_FROM_EMAIL: 'Meraki Homes <reset@example.test>' },
+    { RESEND_API_KEY: 're_test_key', PASSWORD_RESET_FROM_EMAIL: 'Meraki Services <reset@example.test>' },
     { fetchImpl: async () => { throw providerError; } },
   );
   const { base, db } = await fixture(t, (message) => transport.send(message));
@@ -235,7 +235,7 @@ test('password reset uses the saved Resend configuration when present', async (t
   const oldApiKey = process.env.RESEND_API_KEY;
   const oldFrom = process.env.PASSWORD_RESET_FROM_EMAIL;
   process.env.RESEND_API_KEY = 're_test_key';
-  process.env.PASSWORD_RESET_FROM_EMAIL = 'Meraki Homes <reset@example.test>';
+  process.env.PASSWORD_RESET_FROM_EMAIL = 'Meraki Services <reset@example.test>';
   t.after(() => {
     if (oldApiKey === undefined) delete process.env.RESEND_API_KEY;
     else process.env.RESEND_API_KEY = oldApiKey;
@@ -258,7 +258,7 @@ test('password reset uses the saved Resend configuration when present', async (t
   assert.equal(calls[0].url, 'https://api.resend.com/emails');
   assert.equal(calls[0].init.method, 'POST');
   const message = JSON.parse(calls[0].init.body);
-  assert.equal(message.from, 'Meraki Homes <reset@example.test>');
+  assert.equal(message.from, 'Meraki Services <reset@example.test>');
   assert.deepEqual(message.to, ['reset@example.test']);
   assert.match(message.text, /reset-password\?token=[A-Za-z0-9_-]{43}/);
   assert.equal(

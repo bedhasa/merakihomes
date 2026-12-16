@@ -40,10 +40,10 @@ export async function generateMetadata({
   return {
     title: {
       default: t('titleDefault'),
-      template: '%s | Meraki Homes',
+      template: '%s | Meraki Services',
     },
     description: t('description'),
-    applicationName: 'Meraki Homes',
+    applicationName: 'Meraki Services',
   };
 }
 

@@ -41,7 +41,7 @@ export async function registerForPush(audience: Audience): Promise<boolean> {
   if (!pushSupported()) return false;
   try {
     await Notifications.setNotificationChannelAsync('default', {
-      name: 'Meraki Homes',
+      name: 'Meraki Services',
       importance: Notifications.AndroidImportance.HIGH,
     });
     let { status } = await Notifications.getPermissionsAsync();

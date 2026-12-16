@@ -13,7 +13,7 @@ Line numbers refer to the working tree on the date above. `backend/index.mjs` is
 
 ## 1. What the system is
 
-Meraki Homes is an Ethiopian home-services marketplace with a managed-service model. Customers (signed in or guests) **request** a service (cleaning, plumbing, childcare, cooking, and others). Operations staff review the request, assign verified professionals ("workers"), propose price, schedule or worker changes, and move the booking through a lifecycle. Customers approve or reject those proposals. Payment is **simulated** (Telebirr, CBE and eBirr demo flows). An AI assistant called "Agaz" (Google Gemini) answers questions and recommends services. Professionals have a small mobile surface for their assignments and live location sharing.
+Meraki Services is an Ethiopian home-services marketplace with a managed-service model. Customers (signed in or guests) **request** a service (cleaning, plumbing, childcare, cooking, and others). Operations staff review the request, assign verified professionals ("workers"), propose price, schedule or worker changes, and move the booking through a lifecycle. Customers approve or reject those proposals. Payment is **simulated** (Telebirr, CBE and eBirr demo flows). An AI assistant called "Agaz" (Google Gemini) answers questions and recommends services. Professionals have a small mobile surface for their assignments and live location sharing.
 
 The domain is moderately complex. The hard parts are scheduling, eligibility and assignment, multi-item bookings, approval workflows and auditability. Traffic is low to moderate, and a small team maintains it.
 

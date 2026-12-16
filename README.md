@@ -1,7 +1,7 @@
 
-# Meraki Homes
+# Meraki Services
 
-Meraki Homes is an Ethiopian home-services platform with a Next.js customer website and booking journey, a separate Vite staff portal, and an Express API backed by PostgreSQL.
+Meraki Services is an Ethiopian home-services platform with a Next.js customer website and booking journey, a separate Vite staff portal, and an Express API backed by PostgreSQL.
 
 ## Applications
 
@@ -47,7 +47,7 @@ npm run db:dev:setup
 npm run dev:api:devdb
 ```
 
-Open pgAdmin at `http://localhost:5050`. The local pgAdmin login is `admin@merakihomes.com`; its generated password is stored in the ignored `.env.dev` file. The `Meraki Homes Dev` server is preloaded. On first connect, use the database password from `.env.dev` for user `meraki_dev`. The pgAdmin and PostgreSQL host ports bind to localhost only.
+Open pgAdmin at `http://localhost:5050`. The local pgAdmin login is `admin@merakihomes.com`; its generated password is stored in the ignored `.env.dev` file. The `Meraki Services Dev` server is preloaded. On first connect, use the database password from `.env.dev` for user `meraki_dev`. The pgAdmin and PostgreSQL host ports bind to localhost only.
 
 ## Environment variables
 

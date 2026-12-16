@@ -70,7 +70,7 @@ export default function LoginScreen() {
         />
         <Button title="Sign in" onPress={submit} loading={isSubmitting} />
         <Text style={{ color: C.slate, textAlign: 'center' }}>
-          New to Meraki Homes?{' '}
+          New to Meraki Services?{' '}
           <Link href="/(auth)/register" style={{ color: C.navy, fontWeight: '800' }}>
             Create an account
           </Link>
