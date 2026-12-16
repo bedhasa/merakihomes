@@ -70,7 +70,7 @@ export const WhoWeAre: React.FC<WhoWeAreProps> = ({ onAboutClick }) => {
               preload="metadata"
               className="h-[260px] w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.035] motion-reduce:transition-none sm:h-[420px] lg:h-[500px]"
             >
-              <source src="/videos/who-we-are.mp4" type="video/mp4" />
+              <source src="/videos/who-we-are-meraki-services.mp4" type="video/mp4" />
             </video>
           </div>
         </div>
