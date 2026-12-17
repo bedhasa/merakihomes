@@ -92,6 +92,6 @@ npm run build
 npm run db:smoke
 ```
 
-The production build creates the Next.js app in `frontend/.next` and the existing management Vite bundle in `dist-management`. `npm run build` builds both frontends. `npm run start:web` serves the public Next.js app; run the Express API and management Vite app separately in production.
+The production build creates the Next.js app in `frontend/.next` and the management Vite bundle in `management/dist`. `npm run build` builds both frontends. `npm run start:web` serves the public Next.js app; run the Express API and management Vite app separately in production.
 
 Booking requests remain distinct from confirmed appointments. Demo package prices, worker records, and simulated payment outcomes are clearly labeled; real payment processing and worker verification require their respective providers and operating procedures.
