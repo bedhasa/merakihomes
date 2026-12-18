@@ -121,8 +121,8 @@ export const RequestFlow: React.FC<Props> = ({
 
   // The draft from this tab's sessionStorage, merged with the link the customer came in on. Client only (ssr: false).
   const [initial] = useState(() => {
-    const draft = restoreDraft(readStoredDraft(), { presetServiceId, presetPackageId, now: new Date() });
-    return { draft, requestedStep: presetServiceId ? 1 : (stepFromSearch(window.location.search) ?? draft.step) };
+    const draft = restoreDraft(readStoredDraft(), { presetServiceId, presetPackageId, presetCategoryId, now: new Date() });
+    return { draft, requestedStep: presetServiceId || presetCategoryId ? 1 : (stepFromSearch(window.location.search) ?? draft.step) };
   });
   const d = initial.draft;
   const urlPackage = useRef(presetPackageId || '');
@@ -468,6 +468,7 @@ export const RequestFlow: React.FC<Props> = ({
         DRAFT_KEY,
         serializeDraft({
           step,
+          categoryId: service?.category.id || d.categoryId,
           serviceId,
           packageId,
           answers,
@@ -488,7 +489,7 @@ export const RequestFlow: React.FC<Props> = ({
     } catch {
       // Storage full or blocked (private mode): the form still works, it just won't survive a reload.
     }
-  }, [step, serviceId, packageId, answers, details, visitAt, place, choice, preferredWorkerId, name, phone, email, submitted]);
+  }, [step, serviceId, service, packageId, answers, details, visitAt, place, choice, preferredWorkerId, name, phone, email, submitted]);
 
   // The browser's Back and Forward move between steps, never past the first one that still needs something.
   useEffect(() => {
@@ -587,6 +588,8 @@ export const RequestFlow: React.FC<Props> = ({
           : 'meraki_matched';
     const payload: BookingRequestPayload = {
       serviceId: service.id,
+      categoryId: service.category.id,
+      bookingType: 'on_demand',
       packageId: selectedPackage?.id,
       expectedPackagePrice: selectedPackage?.basePrice,
       expectedPackageCurrency: selectedPackage?.currency,
@@ -803,11 +806,13 @@ export const RequestFlow: React.FC<Props> = ({
                     onServiceChange={(nextServiceId) => {
                       if (nextServiceId !== serviceId) {
                         setAnswers({});
+                        setDetails('');
                         setPackageId('');
                         setPackageOptions([]);
                         setPackageState('idle');
                         setPackageError('');
                         setPreferredWorkerId('');
+                        setChoice('meraki_matched');
                       }
                       setServiceId(nextServiceId);
                       setSendError('');

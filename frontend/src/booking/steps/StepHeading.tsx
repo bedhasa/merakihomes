@@ -6,7 +6,7 @@ export const StepHeading: React.FC<{ children: React.ReactNode }> = ({ children 
   <h1
     id="booking-step-title"
     tabIndex={-1}
-    className="text-2xl font-bold tracking-tight text-[#102A43] focus:outline-none dark:text-white sm:text-3xl"
+    className="meraki-heading text-2xl tracking-tight text-[#102A43] focus:outline-none dark:text-white sm:text-3xl"
   >
     {children}
   </h1>

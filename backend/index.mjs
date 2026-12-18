@@ -1165,7 +1165,7 @@ export function createApp({
     '/api/services',
     asyncRoute(async (req, res) => {
       const { rows } = await pool.query(
-        `SELECT s.id,s.name,s.name_am,s.description,s.description_am,s.pricing_type,s.base_price,s.currency,s.unit,s.estimated_duration_minutes,s.image,s.display_order,c.id AS category_id,c.name AS category_name,c.name_am AS category_name_am,c.description AS category_description,c.description_am AS category_description_am,c.image AS category_image,c.display_order AS category_display_order,fp.base_price AS from_price,fp.currency AS from_currency FROM services s JOIN service_categories c ON c.id=s.category_id LEFT JOIN LATERAL (SELECT p.base_price,p.currency FROM service_packages p WHERE p.service_id=s.id AND ${LIVE_PACKAGE_SQL} ORDER BY (p.currency<>'ETB'),p.base_price LIMIT 1) fp ON TRUE WHERE s.is_active=TRUE AND c.is_active=TRUE ORDER BY c.display_order,c.name,s.display_order,s.name`,
+        `SELECT s.id,s.name,s.name_am,s.description,s.description_am,s.detail_description,s.suitable_for,s.requirements,s.exclusions,s.pricing_type,s.base_price,s.currency,s.unit,s.estimated_duration_minutes,s.image,s.display_order,c.id AS category_id,c.name AS category_name,c.name_am AS category_name_am,c.description AS category_description,c.description_am AS category_description_am,c.image AS category_image,c.benefits AS category_benefits,c.display_order AS category_display_order,fp.base_price AS from_price,fp.currency AS from_currency FROM services s JOIN service_categories c ON c.id=s.category_id LEFT JOIN LATERAL (SELECT p.base_price,p.currency FROM service_packages p WHERE p.service_id=s.id AND ${LIVE_PACKAGE_SQL} ORDER BY (p.currency<>'ETB'),p.base_price LIMIT 1) fp ON TRUE WHERE s.is_active=TRUE AND c.is_active=TRUE ORDER BY c.display_order,c.name,s.display_order,s.name`,
       );
       res.set('Vary', 'Accept-Language, X-Locale');
       const locale = res.locals.uiLocale;
@@ -1183,6 +1183,7 @@ export function createApp({
             category_description,
             category_description_am,
             category_image,
+            category_benefits,
             category_display_order,
             ...s
           }) => ({
@@ -1205,6 +1206,7 @@ export function createApp({
               name: pickLocalized(locale, category_name, category_name_am),
               description: pickLocalized(locale, category_description, category_description_am),
               image: publicAssetUrl(req, category_image),
+              benefits: Array.isArray(category_benefits) ? category_benefits : [],
               displayOrder: category_display_order,
             },
           }),
@@ -1218,7 +1220,7 @@ export function createApp({
       const locale = res.locals.uiLocale;
       const row = (
         await pool.query(
-          'SELECT s.id,s.name,s.name_am,s.description,s.description_am,s.pricing_type,s.base_price,s.currency,s.unit,s.estimated_duration_minutes,s.image,s.display_order,c.id AS category_id,c.name AS category_name,c.name_am AS category_name_am,c.description AS category_description,c.description_am AS category_description_am,c.image AS category_image,c.display_order AS category_display_order FROM services s JOIN service_categories c ON c.id=s.category_id WHERE s.id=$1 AND s.is_active=TRUE AND c.is_active=TRUE',
+          'SELECT s.id,s.name,s.name_am,s.description,s.description_am,s.detail_description,s.suitable_for,s.requirements,s.exclusions,s.pricing_type,s.base_price,s.currency,s.unit,s.estimated_duration_minutes,s.image,s.display_order,c.id AS category_id,c.name AS category_name,c.name_am AS category_name_am,c.description AS category_description,c.description_am AS category_description_am,c.image AS category_image,c.benefits AS category_benefits,c.display_order AS category_display_order FROM services s JOIN service_categories c ON c.id=s.category_id WHERE s.id=$1 AND s.is_active=TRUE AND c.is_active=TRUE',
           [req.params.id],
         )
       ).rows[0];
@@ -1234,12 +1236,13 @@ export function createApp({
         category_description,
         category_description_am,
         category_image,
+        category_benefits,
         category_display_order,
         ...service
       } = row;
       const packages = (
         await pool.query(
-          `SELECT p.id,p.name,p.name_am,p.description,p.description_am,p.base_price,p.currency,p.estimated_duration_minutes,p.image,p.features,p.display_order FROM service_packages p WHERE p.service_id=$1 AND ${LIVE_PACKAGE_SQL} ORDER BY p.display_order,p.base_price,p.name`,
+          `SELECT p.id,p.name,p.name_am,p.description,p.description_am,p.suitable_for,p.requirements,p.exclusions,p.base_price,p.currency,p.estimated_duration_minutes,p.image,p.features,p.display_order FROM service_packages p WHERE p.service_id=$1 AND ${LIVE_PACKAGE_SQL} ORDER BY p.display_order,p.base_price,p.name`,
           [service.id],
         )
       ).rows.map(({ name_am, description_am, ...p }) => ({
@@ -1259,6 +1262,8 @@ export function createApp({
       res.json({
         service: {
           ...service,
+          detailDescription: service.detail_description,
+          suitableFor: service.suitable_for,
           name: pickLocalized(locale, service.name, name_am),
           description: pickLocalized(locale, service.description, description_am),
           image: publicAssetUrl(req, service.image),
@@ -1271,6 +1276,7 @@ export function createApp({
             name: pickLocalized(locale, category_name, category_name_am),
             description: pickLocalized(locale, category_description, category_description_am),
             image: publicAssetUrl(req, category_image),
+            benefits: Array.isArray(category_benefits) ? category_benefits : [],
             displayOrder: category_display_order,
           },
         },
@@ -2899,6 +2905,10 @@ ${JSON.stringify(serviceContext)}`;
         fields.packageId = 'Refresh the package details before requesting a booking.';
       if (typeof b.serviceId !== 'string' || b.serviceId.length > 80)
         fields.serviceId = 'Choose a valid service.';
+      if (b.categoryId !== undefined && (typeof b.categoryId !== 'string' || b.categoryId.length > 80))
+        fields.categoryId = 'Choose a valid service category.';
+      if (b.bookingType !== undefined && b.bookingType !== 'on_demand')
+        fields.bookingType = 'Subscription booking is not available yet.';
       if (typeof b.name !== 'string' || b.name.trim().length < 2 || b.name.length > 120)
         fields.name = 'Enter your name.';
       if (typeof b.phone !== 'string' || !phonePattern.test(b.phone.trim()))
@@ -3006,6 +3016,33 @@ ${JSON.stringify(serviceContext)}`;
           null,
           'BOOKING_SERVICE_UNAVAILABLE',
         );
+      if (b.categoryId && b.categoryId !== service.category_id)
+        return apiError(res, 409, 'The selected category does not match this service. Refresh the catalogue and try again.', { categoryId: 'Choose the category that contains this service.' }, 'BOOKING_SELECTION_MISMATCH');
+      const questionnaire = (await pool.query(
+        `SELECT id FROM service_questionnaire_versions WHERE service_id=$1 AND status='published'
+         AND (effective_from IS NULL OR effective_from<=now())
+         ORDER BY version_number DESC LIMIT 1`,
+        [service.id],
+      )).rows[0];
+      if (questionnaire) {
+        const questions = (await pool.query(
+          `SELECT q.question_key,q.answer_type,q.is_required,
+             COALESCE(array_agg(o.option_value) FILTER (WHERE o.id IS NOT NULL),'{}') AS options
+           FROM service_questions q LEFT JOIN service_question_options o ON o.question_id=q.id
+           WHERE q.questionnaire_version_id=$1 GROUP BY q.id`,
+          [questionnaire.id],
+        )).rows;
+        const answers = b.serviceAnswers && typeof b.serviceAnswers === 'object' && !Array.isArray(b.serviceAnswers) ? b.serviceAnswers : {};
+        const byKey = new Map(questions.map((question) => [question.question_key, question]));
+        for (const key of Object.keys(answers)) if (!byKey.has(key)) fields.serviceAnswers = 'Refresh the service questions before submitting your booking.';
+        for (const question of questions) {
+          const answer = answers[question.question_key];
+          if (question.is_required && (typeof answer !== 'string' || !answer.trim())) fields[`answer:${question.question_key}`] = 'Answer this service question.';
+          if (answer !== undefined && question.answer_type === 'select' && !question.options.includes(answer)) fields[`answer:${question.question_key}`] = 'Choose an available answer for this service question.';
+          if (answer !== undefined && question.answer_type === 'number' && !Number.isFinite(Number(answer))) fields[`answer:${question.question_key}`] = 'Enter a valid number for this service question.';
+        }
+        if (Object.keys(fields).length) return apiError(res, 400, 'Please check the service questions and booking selection.', fields, 'BOOKING_INVALID_INPUT');
+      }
       const selectedPackage = b.packageId
         ? (
             await pool.query(
@@ -5355,11 +5392,11 @@ ${JSON.stringify(serviceContext)}`;
     }),
   );
   const CATEGORY_COLUMNS =
-    'id,name,name_am,description,description_am,image,display_order,is_active';
+    'id,name,name_am,description,description_am,image,benefits,display_order,is_active';
   const CATEGORY_INVALID = 'Enter a valid category ID, name, description, image, display order, and active state.';
   // Validates the shared POST/PATCH category fields. Returns the normalised values or null.
   const parseCategoryBody = (b) => {
-    const { name, description, image, displayOrder, active } = b || {};
+    const { name, description, image, benefits = [], displayOrder, active } = b || {};
     if (
       typeof name !== 'string' ||
       name.trim().length < 2 ||
@@ -5369,6 +5406,7 @@ ${JSON.stringify(serviceContext)}`;
       typeof image !== 'string' ||
       !image.trim() ||
       image.trim().length > 1000 ||
+      !Array.isArray(benefits) || benefits.length > 12 || benefits.some((item) => typeof item !== 'string' || item.trim().length > 240) ||
       typeof displayOrder !== 'number' ||
       !Number.isInteger(displayOrder) ||
       displayOrder < 0 ||
@@ -5380,6 +5418,7 @@ ${JSON.stringify(serviceContext)}`;
       name: name.trim(),
       description: description.trim(),
       image: image.trim(),
+      benefits: benefits.map((item) => item.trim()).filter(Boolean),
       displayOrder,
       active,
     };
@@ -5406,7 +5445,7 @@ ${JSON.stringify(serviceContext)}`;
     staffAuth('services.read'),
     asyncRoute(async (_req, res) => {
       const { rows } = await pool.query(
-        `SELECT c.id,c.name,c.name_am,c.description,c.description_am,c.image,c.display_order,c.is_active,
+        `SELECT c.id,c.name,c.name_am,c.description,c.description_am,c.image,c.benefits,c.display_order,c.is_active,
                 (SELECT COUNT(*)::int FROM services s WHERE s.category_id=c.id) AS service_count,
                 (SELECT COUNT(*)::int FROM services s WHERE s.category_id=c.id AND s.is_active) AS visible_service_count
          FROM service_categories c ORDER BY c.display_order,c.name`,
@@ -5428,7 +5467,7 @@ ${JSON.stringify(serviceContext)}`;
       });
       try {
         const { rows } = await pool.query(
-          `INSERT INTO service_categories(id,name,name_am,description,description_am,image,display_order,is_active) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING ${CATEGORY_COLUMNS}`,
+        `INSERT INTO service_categories(id,name,name_am,description,description_am,image,benefits,display_order,is_active) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9) RETURNING ${CATEGORY_COLUMNS}`,
           [
             id,
             fields.name,
@@ -5436,6 +5475,7 @@ ${JSON.stringify(serviceContext)}`;
             fields.description,
             am.description_am,
             fields.image,
+            JSON.stringify(fields.benefits),
             fields.displayOrder,
             fields.active,
           ],
@@ -5478,13 +5518,14 @@ ${JSON.stringify(serviceContext)}`;
         },
       );
       const { rows } = await pool.query(
-        `UPDATE service_categories SET name=$1,name_am=$2,description=$3,description_am=$4,image=$5,display_order=$6,is_active=$7,updated_at=now() WHERE id=$8 RETURNING ${CATEGORY_COLUMNS}`,
+        `UPDATE service_categories SET name=$1,name_am=$2,description=$3,description_am=$4,image=$5,benefits=$6::jsonb,display_order=$7,is_active=$8,updated_at=now() WHERE id=$9 RETURNING ${CATEGORY_COLUMNS}`,
         [
           fields.name,
           am.name_am,
           fields.description,
           am.description_am,
           fields.image,
+          JSON.stringify(fields.benefits),
           fields.displayOrder,
           fields.active,
           req.params.id,
@@ -5527,9 +5568,9 @@ ${JSON.stringify(serviceContext)}`;
     }),
   );
   const SERVICE_COLUMNS =
-    'id,name,name_am,description,description_am,pricing_type,base_price,currency,unit,estimated_duration_minutes,image,is_active,category_id,display_order';
+    'id,name,name_am,description,description_am,detail_description,suitable_for,requirements,exclusions,pricing_type,base_price,currency,unit,estimated_duration_minutes,image,is_active,category_id,display_order';
   const PACKAGE_COLUMNS =
-    'id,name,name_am,description,description_am,base_price,currency,estimated_duration_minutes,is_active,image,features,display_order';
+    'id,name,name_am,description,description_am,suitable_for,requirements,exclusions,base_price,currency,estimated_duration_minutes,is_active,image,features,display_order';
   const CHOOSE_CATEGORY = 'Choose an existing category.';
   const isValidDisplayOrder = (v) => Number.isInteger(v) && v >= 0 && v <= 9999;
   const categoryExists = async (id) =>
@@ -5544,6 +5585,10 @@ ${JSON.stringify(serviceContext)}`;
         id,
         name,
         description,
+        detailDescription = '',
+        suitableFor = '',
+        requirements = '',
+        exclusions = '',
         pricingType,
         basePrice,
         currency = 'ETB',
@@ -5562,6 +5607,10 @@ ${JSON.stringify(serviceContext)}`;
         name.length > 120 ||
         typeof description !== 'string' ||
         description.length > 2000 ||
+        typeof detailDescription !== 'string' || detailDescription.length > 5000 ||
+        typeof suitableFor !== 'string' || suitableFor.length > 1000 ||
+        typeof requirements !== 'string' || requirements.length > 1500 ||
+        typeof exclusions !== 'string' || exclusions.length > 1500 ||
         !['fixed', 'quotation'].includes(pricingType) ||
         !Number.isFinite(Number(basePrice)) ||
         Number(basePrice) < 0 ||
@@ -5596,11 +5645,15 @@ ${JSON.stringify(serviceContext)}`;
       );
       try {
         const { rows } = await pool.query(
-          `INSERT INTO services(id,name,description,pricing_type,base_price,currency,unit,estimated_duration_minutes,image,is_active,category_id,display_order,name_am,description_am) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING ${SERVICE_COLUMNS}`,
+        `INSERT INTO services(id,name,description,detail_description,suitable_for,requirements,exclusions,pricing_type,base_price,currency,unit,estimated_duration_minutes,image,is_active,category_id,display_order,name_am,description_am) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING ${SERVICE_COLUMNS}`,
           [
             id,
             name.trim(),
             description.trim(),
+            detailDescription.trim(),
+            suitableFor.trim(),
+            requirements.trim(),
+            exclusions.trim(),
             pricingType,
             Number(basePrice),
             currency,
@@ -5630,7 +5683,7 @@ ${JSON.stringify(serviceContext)}`;
     staffAuth('services.read'),
     asyncRoute(async (_req, res) => {
       const { rows } = await pool.query(
-        `SELECT s.id,s.name,s.name_am,s.description,s.description_am,s.pricing_type,s.base_price,s.currency,s.unit,s.estimated_duration_minutes,s.image,s.is_active,s.category_id,c.name AS category_name,s.display_order,
+        `SELECT s.id,s.name,s.name_am,s.description,s.description_am,s.detail_description,s.suitable_for,s.requirements,s.exclusions,s.pricing_type,s.base_price,s.currency,s.unit,s.estimated_duration_minutes,s.image,s.is_active,s.category_id,c.name AS category_name,s.display_order,
                 (SELECT COUNT(*)::int FROM service_packages p WHERE p.service_id=s.id AND p.is_active) AS package_count
          FROM services s JOIN service_categories c ON c.id=s.category_id
          ORDER BY c.display_order,s.display_order,s.name`,
@@ -5655,13 +5708,16 @@ ${JSON.stringify(serviceContext)}`;
     '/api/management/services/:id/packages',
     staffAuth('services.manage'),
     asyncRoute(async (req, res) => {
-      const { name, description, basePrice, currency, durationMinutes, active, image='', features=[], displayOrder=0 } = req.body || {};
+      const { name, description, suitableFor='', requirements='', exclusions='', basePrice, currency, durationMinutes, active, image='', features=[], displayOrder=0 } = req.body || {};
       if (
         typeof name !== 'string' ||
         name.trim().length < 2 ||
         name.length > 120 ||
         typeof description !== 'string' ||
         description.length > 1500 ||
+        typeof suitableFor !== 'string' || suitableFor.length > 1000 ||
+        typeof requirements !== 'string' || requirements.length > 1500 ||
+        typeof exclusions !== 'string' || exclusions.length > 1500 ||
         !Number.isFinite(Number(basePrice)) ||
         Number(basePrice) < 0 ||
         !['ETB', 'USD'].includes(currency) ||
@@ -5694,11 +5750,14 @@ ${JSON.stringify(serviceContext)}`;
           return apiError(res, 404, 'Service not found.');
         }
         const { rows } = await client.query(
-          `INSERT INTO service_packages(service_id,name,description,base_price,currency,estimated_duration_minutes,is_active,name_am,description_am,image,features,display_order) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12) RETURNING ${PACKAGE_COLUMNS}`,
+          `INSERT INTO service_packages(service_id,name,description,suitable_for,requirements,exclusions,base_price,currency,estimated_duration_minutes,is_active,name_am,description_am,image,features,display_order) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15) RETURNING ${PACKAGE_COLUMNS}`,
           [
             req.params.id,
             name.trim(),
             description.trim(),
+            suitableFor.trim(),
+            requirements.trim(),
+            exclusions.trim(),
             Number(basePrice),
             currency,
             Number(durationMinutes),
@@ -5726,13 +5785,16 @@ ${JSON.stringify(serviceContext)}`;
     '/api/management/services/:id/packages/:packageId',
     staffAuth('services.manage'),
     asyncRoute(async (req, res) => {
-      const { name, description, basePrice, currency, durationMinutes, active, image='', features=[], displayOrder=0 } = req.body || {};
+      const { name, description, suitableFor='', requirements='', exclusions='', basePrice, currency, durationMinutes, active, image='', features=[], displayOrder=0 } = req.body || {};
       if (
         typeof name !== 'string' ||
         name.trim().length < 2 ||
         name.length > 120 ||
         typeof description !== 'string' ||
         description.length > 1500 ||
+        typeof suitableFor !== 'string' || suitableFor.length > 1000 ||
+        typeof requirements !== 'string' || requirements.length > 1500 ||
+        typeof exclusions !== 'string' || exclusions.length > 1500 ||
         !Number.isFinite(Number(basePrice)) ||
         Number(basePrice) < 0 ||
         !['ETB', 'USD'].includes(currency) ||
@@ -5765,10 +5827,13 @@ ${JSON.stringify(serviceContext)}`;
         },
       );
       const { rows } = await pool.query(
-        `UPDATE service_packages SET name=$1,description=$2,base_price=$3,currency=$4,estimated_duration_minutes=$5,is_active=$6,name_am=$7,description_am=$8,image=$9,features=$10::jsonb,display_order=$11 WHERE id=$12 AND service_id=$13 RETURNING ${PACKAGE_COLUMNS}`,
+        `UPDATE service_packages SET name=$1,description=$2,suitable_for=$3,requirements=$4,exclusions=$5,base_price=$6,currency=$7,estimated_duration_minutes=$8,is_active=$9,name_am=$10,description_am=$11,image=$12,features=$13::jsonb,display_order=$14 WHERE id=$15 AND service_id=$16 RETURNING ${PACKAGE_COLUMNS}`,
         [
           name.trim(),
           description.trim(),
+          suitableFor.trim(),
+          requirements.trim(),
+          exclusions.trim(),
           Number(basePrice),
           currency,
           Number(durationMinutes),
@@ -5920,6 +5985,10 @@ ${JSON.stringify(serviceContext)}`;
       const {
         name,
         description,
+        detailDescription = '',
+        suitableFor = '',
+        requirements = '',
+        exclusions = '',
         pricingType,
         basePrice,
         currency,
@@ -5935,6 +6004,10 @@ ${JSON.stringify(serviceContext)}`;
         name.trim().length < 2 ||
         typeof description !== 'string' ||
         description.length > 2000 ||
+        typeof detailDescription !== 'string' || detailDescription.length > 5000 ||
+        typeof suitableFor !== 'string' || suitableFor.length > 1000 ||
+        typeof requirements !== 'string' || requirements.length > 1500 ||
+        typeof exclusions !== 'string' || exclusions.length > 1500 ||
         !['fixed', 'quotation'].includes(pricingType) ||
         !Number.isFinite(Number(basePrice)) ||
         Number(basePrice) < 0 ||
@@ -5974,10 +6047,14 @@ ${JSON.stringify(serviceContext)}`;
         },
       );
       const { rows } = await pool.query(
-        `UPDATE services SET name=$1,description=$2,pricing_type=$3,base_price=$4,currency=COALESCE($5,currency),unit=COALESCE($6,unit),estimated_duration_minutes=COALESCE($7,estimated_duration_minutes),image=COALESCE($8,image),is_active=$9,category_id=$10,display_order=$11,name_am=$12,description_am=$13,updated_at=now() WHERE id=$14 RETURNING ${SERVICE_COLUMNS}`,
+        `UPDATE services SET name=$1,description=$2,detail_description=$3,suitable_for=$4,requirements=$5,exclusions=$6,pricing_type=$7,base_price=$8,currency=COALESCE($9,currency),unit=COALESCE($10,unit),estimated_duration_minutes=COALESCE($11,estimated_duration_minutes),image=COALESCE($12,image),is_active=$13,category_id=$14,display_order=$15,name_am=$16,description_am=$17,updated_at=now() WHERE id=$18 RETURNING ${SERVICE_COLUMNS}`,
         [
           name.trim(),
           description.trim(),
+          detailDescription.trim(),
+          suitableFor.trim(),
+          requirements.trim(),
+          exclusions.trim(),
           pricingType,
           Number(basePrice),
           currency || null,

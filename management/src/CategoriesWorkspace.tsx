@@ -41,6 +41,7 @@ const payloadOf = (c: ManagementCategory, overrides: Partial<{ active: boolean; 
   name: c.name,
   description: c.description,
   image: c.image,
+  benefits: c.benefits || [],
   displayOrder: c.display_order,
   active: c.is_active,
   ...overrides,
@@ -323,6 +324,7 @@ const CategoryPanel: React.FC<{
       slug: category?.id ?? '',
       description: category?.description ?? '',
       image: category?.image ?? '',
+      benefits: (category?.benefits ?? []).join('\n'),
     }),
     [category],
   );
@@ -364,6 +366,7 @@ const CategoryPanel: React.FC<{
         name: form.name.trim(),
         description: form.description.trim(),
         image: form.image.trim(),
+        benefits: form.benefits.split('\n').map((value) => value.trim()).filter(Boolean),
       };
       if (editing) {
         await saveManagementCategory(category.id, {
@@ -462,13 +465,16 @@ const CategoryPanel: React.FC<{
             className={textareaClass}
           />
         </Field>
+        <Field label="Category benefits" htmlFor="category-benefits" optional hint="One verified customer benefit or need per line. These appear on the category page.">
+          <textarea id="category-benefits" rows={4} value={form.benefits} onChange={(e) => set({ benefits: e.target.value })} className={textareaClass} />
+        </Field>
         <ImageUploadField
           label="Image"
           value={form.image}
           onChange={(image) => set({ image })}
           onBusyChange={setUploading}
           error={errors.image}
-          hint="Landscape photo works best. JPEG, PNG or WebP."
+          hint="Used as the category page banner and card image. Landscape photo works best. JPEG, PNG or WebP."
         />
         {editing ? <AmharicPreview name={category.name_am} description={category.description_am} /> : null}
       </form>

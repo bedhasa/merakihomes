@@ -65,6 +65,7 @@ const body = {
   name: 'Cleaning',
   description: 'Homes',
   image: '/uploads/c.jpg',
+  benefits: ['Helps with an orderly home'],
   displayOrder: 1,
   active: true,
 };
@@ -80,6 +81,7 @@ test('admin creates, lists, updates a category with Amharic filled', async (t) =
   const { category } = await created.json();
   assert.equal(category.name_am, 'AM:Cleaning');
   assert.equal(category.description_am, 'AM:Homes');
+  assert.deepEqual(category.benefits, ['Helps with an orderly home']);
 
   const patched = await fetch(`${base}/api/management/categories/cleaning`, {
     method: 'PATCH',
@@ -90,6 +92,7 @@ test('admin creates, lists, updates a category with Amharic filled', async (t) =
   const updated = (await patched.json()).category;
   assert.equal(updated.name_am, 'AM:Cleaning Service');
   assert.equal(updated.description_am, 'AM:Homes');
+  assert.deepEqual(updated.benefits, ['Helps with an orderly home']);
 
   const listed = await fetch(`${base}/api/management/categories`, { headers: auth }).then((r) => r.json());
   const updatedCategory = listed.categories.find((item) => item.id === 'cleaning');
@@ -313,6 +316,9 @@ test('package save stores Amharic name', async (t) => {
   const pkg = {
     name: 'Studio Clean',
     description: 'Small flats',
+    suitableFor: 'Studio homes',
+    requirements: 'Clear access to the rooms',
+    exclusions: 'Exterior windows',
     basePrice: 900,
     currency: 'ETB',
     durationMinutes: 120,
@@ -323,6 +329,9 @@ test('package save stores Amharic name', async (t) => {
   const { package: made } = await created.json();
   assert.equal(made.name_am, 'AM:Studio Clean');
   assert.equal(made.description_am, 'AM:Small flats');
+  assert.equal(made.suitable_for, 'Studio homes');
+  assert.equal(made.requirements, 'Clear access to the rooms');
+  assert.equal(made.exclusions, 'Exterior windows');
   const patched = await send(base, auth, 'PATCH', `/api/management/services/deep_clean/packages/${made.id}`, {
     ...pkg,
     name: 'Studio Deep Clean',
@@ -407,9 +416,17 @@ test('public services embed localized category and Amharic names', async (t) => 
     name: 'Caretaker',
     description: 'Care at home',
     image: '/api/uploads/care.jpg',
+    benefits: ['Companion support'],
   });
-  await seedService(base, auth, { id: 'elder_care', categoryId: 'caretaker', name: 'Elder Care' });
-  await seedPackage(base, auth, 'elder_care');
+  await seedService(base, auth, {
+    id: 'elder_care', categoryId: 'caretaker', name: 'Elder Care',
+    detailDescription: 'A configured longer explanation.', suitableFor: 'Older adults',
+    requirements: 'Share care needs', exclusions: 'Medical treatment',
+  });
+  await seedPackage(base, auth, 'elder_care', {
+    suitableFor: 'Small flats', requirements: 'Provide access', exclusions: 'Exterior windows',
+    image: '/api/uploads/package.jpg', features: ['Configured task'], displayOrder: 3,
+  });
 
   const am = await fetch(`${base}/api/services`, { headers: { 'X-Locale': 'am' } }).then((r) => r.json());
   assert.equal(am.services.length, 1);
@@ -417,6 +434,7 @@ test('public services embed localized category and Amharic names', async (t) => 
   assert.ok(am.services[0].description.startsWith('AM:'));
   assert.ok(am.services[0].category.name.startsWith('AM:'));
   assert.equal(am.services[0].category.id, 'caretaker');
+  assert.deepEqual(am.services[0].category.benefits, ['Companion support']);
   assert.equal(am.services[0].displayOrder, 2);
   assert.match(am.services[0].category.image, /^https?:\/\/.+\/api\/uploads\/care\.jpg$/);
 
@@ -435,6 +453,16 @@ test('public services embed localized category and Amharic names', async (t) => 
   assert.ok(detail.packages[0].description.startsWith('AM:'));
   const detailEn = await fetch(`${base}/api/services/elder_care`).then((r) => r.json());
   assert.equal(detailEn.packages[0].name, 'Studio Clean');
+  assert.equal(detailEn.service.detail_description, 'A configured longer explanation.');
+  assert.equal(detailEn.service.suitableFor, 'Older adults');
+  assert.equal(detailEn.service.requirements, 'Share care needs');
+  assert.equal(detailEn.service.exclusions, 'Medical treatment');
+  assert.equal(detailEn.packages[0].suitable_for, 'Small flats');
+  assert.equal(detailEn.packages[0].requirements, 'Provide access');
+  assert.equal(detailEn.packages[0].exclusions, 'Exterior windows');
+  assert.deepEqual(detailEn.packages[0].features, ['Configured task']);
+  assert.equal(detailEn.packages[0].image, '/api/uploads/package.jpg');
+  assert.equal(detailEn.packages[0].display_order, 3);
 });
 
 test('empty Amharic falls back to English', async (t) => {

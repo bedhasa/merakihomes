@@ -36,7 +36,7 @@ interface MarketingViewProps {
   selectedServiceId?: string;
   onServiceDetails?: (serviceId: string) => void;
   selectedCategoryId?: string;
-  onCategory?: (categoryId: string) => void;
+  onCategory?: (categoryId: string | null) => void;
   /** "Book now" on a category page: the booking form opens on that category. */
   onBookCategory?: (categoryId: string) => void;
   initialSubPage?: string;
@@ -71,7 +71,7 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
 
   const [page, setPage] = useState(initialSubPage);
   const [query, setQuery] = useState('');
-  const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null);
+  const [activeCategoryId, setActiveCategoryId] = useState<string | null>(selectedCategoryId || null);
   const [faqOpen, setFaqOpen] = useState<number | null>(0);
   const [detailPackages, setDetailPackages] = useState<ServicePackage[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -97,6 +97,9 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
   ];
 
   useEffect(() => setPage(initialSubPage), [initialSubPage]);
+  useEffect(() => {
+    if (page === 'services') setActiveCategoryId(selectedCategoryId || null);
+  }, [page, selectedCategoryId]);
   useEffect(() => {
     if (page !== 'service-detail' || !selectedServiceId) return;
     let live = true;
@@ -134,24 +137,17 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
   const serviceGroups = useMemo(() => groupByCategory(services), [services]);
   const allGroups = useMemo(() => groupByCategory(allServices), [allServices]);
 
-  const renderDemoPackageCard = (service: CatalogueService, showPrototypeNote: boolean) => (
+  const renderServiceBookingCard = (service: CatalogueService) => (
     <div className="mt-4 rounded-md border border-[#D4A853]/70 bg-white p-4">
-      <p className="text-[11px] font-semibold uppercase tracking-[.16em] text-[#8C6A2F]">
-        {tDetail('demoPackage')}
-      </p>
       <h3 className="mt-2 text-base font-semibold text-[#102A43]">
-        {tDetail('requestSuffix', { name: service.name })}
+        {service.name}
       </h3>
       <p className="mt-2 text-sm leading-6 text-slate-600">{service.description}</p>
-      <p className="mt-3 text-xs leading-5 text-slate-600">{tDetail('fallbackIncluded')}</p>
       <p className="mt-3 border-t border-slate-100 pt-3 text-sm font-semibold text-[#102A43]">
         {service.fromPrice
           ? tDetail('fromPrice', { amount: formatFromPrice(service.fromPrice) ?? '' })
           : tDetail('priceAfterReview')}
       </p>
-      {showPrototypeNote && (
-        <p className="mt-2 text-xs leading-5 text-slate-500">{tDetail('prototypeNote')}</p>
-      )}
       <PrimaryButton onClick={() => onBookService(service.id)} className="mt-4 w-full">
         {tCommon('bookNow')}
       </PrimaryButton>
@@ -239,7 +235,7 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
                       <button
                         type="button"
                         aria-pressed={activeCategoryId === null}
-                        onClick={() => setActiveCategoryId(null)}
+                        onClick={() => { setActiveCategoryId(null); onCategory?.(null); }}
                         className={`inline-flex min-h-10 items-center rounded-full border px-4 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] sm:text-sm ${activeCategoryId === null ? 'border-[#102A43] bg-[#102A43] text-white dark:border-[#D4A853] dark:bg-[#D4A853] dark:text-[#102A43]' : 'border-slate-200 bg-white text-[#102A43] hover:border-[#D4A853] dark:border-slate-700 dark:bg-[#14283b] dark:text-slate-200'}`}
                       >
                         {tDetail('allServices')}
@@ -249,7 +245,7 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
                           key={category.id}
                           type="button"
                           aria-pressed={activeCategoryId === category.id}
-                          onClick={() => setActiveCategoryId(category.id)}
+                          onClick={() => { setActiveCategoryId(category.id); onCategory?.(category.id); }}
                           className={`inline-flex min-h-10 items-center rounded-full border px-4 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4A853] sm:text-sm ${activeCategoryId === category.id ? 'border-[#102A43] bg-[#102A43] text-white dark:border-[#D4A853] dark:bg-[#D4A853] dark:text-[#102A43]' : 'border-slate-200 bg-white text-[#102A43] hover:border-[#D4A853] dark:border-slate-700 dark:bg-[#14283b] dark:text-slate-200'}`}
                         >
                           {category.name}
@@ -280,7 +276,7 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
                         </div>
                         <div className="mt-5 grid items-stretch gap-5 sm:grid-cols-2 xl:grid-cols-3">
                           {groupServices.map((s) => (
-                            <ServiceCard key={s.id} service={s} onSelect={onServiceDetails} />
+                            <ServiceCard key={s.id} service={s} onSelect={onServiceDetails} onBook={(id) => onBookService(id)} />
                           ))}
                         </div>
                       </section>
@@ -361,7 +357,10 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
                       <h1 className="mt-3 text-3xl font-semibold leading-tight text-[#102A43] sm:text-4xl">
                         {service.name}
                       </h1>
-                      <p className="mt-4 text-base leading-7 text-slate-600">{service.description}</p>
+                      <p className="mt-4 text-base leading-7 text-slate-600">{service.detailDescription || service.description}</p>
+                      {service.suitableFor ? <p className="mt-3 text-sm leading-6 text-slate-600"><strong>{tDetail('suitableFor')}: </strong>{service.suitableFor}</p> : null}
+                      {service.requirements ? <p className="mt-2 text-sm leading-6 text-slate-600"><strong>{tDetail('requirements')}: </strong>{service.requirements}</p> : null}
+                      {service.exclusions ? <p className="mt-2 text-sm leading-6 text-slate-600"><strong>{tDetail('exclusions')}: </strong>{service.exclusions}</p> : null}
                       <p className="mt-4 text-sm font-semibold text-[#102A43]">
                         {detailPackages.length
                           ? tDetail('selectPackage')
@@ -407,50 +406,45 @@ export const MarketingView: React.FC<MarketingViewProps> = ({
                           >
                             {tDetail('retryPackages')}
                           </button>
-                          {renderDemoPackageCard(service, false)}
+                          {renderServiceBookingCard(service)}
                         </div>
                       ) : detailPackages.length === 0 ? (
-                        <div className="mx-auto mt-8 max-w-2xl">{renderDemoPackageCard(service, true)}</div>
+                        <div className="mx-auto mt-8 max-w-2xl">{renderServiceBookingCard(service)}</div>
                       ) : (
                         <div className={`mt-14 grid items-stretch gap-6 ${detailPackages.length === 1 ? 'mx-auto max-w-md' : detailPackages.length === 2 ? 'md:grid-cols-2' : 'md:grid-cols-2 lg:grid-cols-3'}`}>
-                          {detailPackages.map((pack, index) => {
+                          {detailPackages.map((pack) => {
                             const features = pack.features || [];
-                            const popular = features.some((feature) => /most booked|most popular|recommended/i.test(feature)) ||
-                              (detailPackages.length === 3 && index === 1);
-                            const recurring = /month|subscription|\b\d+\s*[x×]\s*(?:\/|per)\s*week/i.test(`${pack.name} ${pack.description}`);
-                            const frequency = `${pack.name} ${pack.description}`.match(/\b\d+\s*[x×]\s*(?:\/|per)\s*week\b/i)?.[0];
                             const price = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(pack.basePrice);
                             return (
                               <article
                                 key={pack.id}
                                 style={{ order: pack.displayOrder ?? 0 }}
-                                className={`relative mt-3 flex min-h-[520px] flex-col rounded-[1.6rem] border p-6 pt-10 shadow-[0_18px_45px_rgba(16,42,67,.08)] sm:p-7 sm:pt-11 ${popular ? 'border-[#D4A853]/80 bg-[#102A43] text-white shadow-[0_0_34px_rgba(212,168,83,.35),0_18px_45px_rgba(16,42,67,.18)] ring-1 ring-[#D4A853]/50 lg:-my-3 lg:py-12' : 'border-slate-200 bg-white text-[#102A43]'}`}
+                                className="relative flex min-h-[420px] flex-col rounded-[1.6rem] border border-slate-200 bg-white p-6 pt-10 text-[#102A43] shadow-[0_18px_45px_rgba(16,42,67,.08)] sm:p-7 sm:pt-11"
                               >
-                                <div className={`absolute -top-7 right-6 grid h-[92px] w-[92px] place-content-center rounded-full border-[5px] border-white bg-[#D4A853] text-center text-[#102A43] shadow-lg ${popular ? 'bg-[#102A43] text-white' : ''}`}>
-                                  <span className="text-[10px] font-extrabold uppercase tracking-wide">From</span>
+                                <div className="absolute -top-5 right-6 grid min-h-[68px] min-w-[86px] place-content-center rounded-2xl border-2 border-white bg-[#D4A853] px-3 text-center text-[#102A43] shadow-lg">
                                   <strong className="max-w-[78px] text-sm leading-tight">{price}</strong>
-                                  <span className="text-[10px]">{recurring ? 'Birr/mo' : pack.currency === 'ETB' ? 'Birr' : pack.currency}</span>
+                                  <span className="text-[10px]">{pack.currency === 'ETB' ? 'Birr' : pack.currency}</span>
                                 </div>
-                                {popular ? <span className="absolute -top-3 left-5 rounded-full border-2 border-white bg-[#D4A853] px-4 py-1 text-[10px] font-extrabold uppercase tracking-wide text-[#102A43] shadow-[0_0_18px_rgba(212,168,83,.85)]">★ Most booked</span> : null}
-                                <div className={`rounded-full px-4 py-2 text-xs font-bold uppercase tracking-[.12em] ${popular ? 'bg-white/15 text-white' : 'bg-[#F4E9D2] text-[#8C6A2F]'}`}>
-                                  {frequency || (recurring ? 'Monthly plan' : 'One-time')}
+                                <div className="rounded-full bg-[#F4E9D2] px-4 py-2 text-xs font-bold uppercase tracking-[.12em] text-[#8C6A2F]">
+                                  {tDetail('packageOption')}
                                 </div>
                                 <h3 className="mt-5 text-2xl font-extrabold leading-tight">{pack.name}</h3>
-                                {pack.description ? <p className={`mt-3 text-sm leading-6 ${popular ? 'text-white/75' : 'text-slate-600'}`}>{pack.description}</p> : null}
-                                {pack.durationMinutes ? <p className={`mt-2 text-xs ${popular ? 'text-white/60' : 'text-slate-500'}`}>{tServices('minutes', { count: pack.durationMinutes })}</p> : null}
+                                {pack.image ? <CategoryImage src={pack.image} alt={pack.name} className="mt-4 h-36 w-full rounded-xl object-cover" loading="lazy" /> : null}
+                                {pack.description ? <p className="mt-3 text-sm leading-6 text-slate-600">{pack.description}</p> : null}
+                                {pack.suitableFor ? <p className="mt-3 text-xs leading-5 text-slate-600"><strong>{tDetail('suitableFor')}: </strong>{pack.suitableFor}</p> : null}
+                                {pack.durationMinutes ? <p className="mt-2 text-xs text-slate-500">{tServices('minutes', { count: pack.durationMinutes })}</p> : null}
                                 <ul className="mt-6 flex-1 space-y-3">
-                                  {(features.length ? features : [pack.description || service.name]).map((feature, featureIndex) => (
-                                    <li key={`${featureIndex}-${feature}`} className={`flex gap-2.5 text-sm leading-5 ${popular ? 'text-white/90' : 'text-slate-700'}`}>
-                                      <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full ${popular ? 'bg-white/20 text-white' : 'bg-[#D4A853]/20 text-[#8C6A2F]'}`}><span aria-hidden="true">✓</span></span>
+                                  {features.map((feature, featureIndex) => (
+                                    <li key={`${featureIndex}-${feature}`} className="flex gap-2.5 text-sm leading-5 text-slate-700">
+                                      <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[#D4A853]/20 text-[#8C6A2F]"><span aria-hidden="true">✓</span></span>
                                       <span>{feature}</span>
                                     </li>
                                   ))}
                                 </ul>
-                                <div className={`mt-6 rounded-xl border p-3.5 text-xs leading-5 ${popular ? 'border-white/30 bg-white/10 text-white/90' : 'border-[#D4A853]/60 bg-[#F4E9D2]/35 text-[#8C6A2F]'}`}>
-                                  <span className="font-bold">ⓘ </span>This is a starting price. Your final quote may vary based on your request.
-                                </div>
+                                {pack.requirements ? <p className="mt-4 text-xs leading-5"><strong>{tDetail('requirements')}: </strong>{pack.requirements}</p> : null}
+                                {pack.exclusions ? <p className="mt-2 text-xs leading-5"><strong>{tDetail('exclusions')}: </strong>{pack.exclusions}</p> : null}
                                 <PrimaryButton onClick={() => onBookService(service.id, pack.id)} className="mt-4 min-h-14 w-full justify-center rounded-xl font-extrabold">
-                                  Select this package
+                                  {tDetail('selectPackageAction')}
                                 </PrimaryButton>
                               </article>
                             );

@@ -17,6 +17,7 @@ export interface CatalogueCategory {
   description: string;
   image: string;
   displayOrder: number;
+  benefits?: string[];
 }
 
 export interface CatalogueService {
@@ -24,6 +25,10 @@ export interface CatalogueService {
   name: string;
   iconName: string;
   description: string;
+  detailDescription?: string;
+  suitableFor?: string;
+  requirements?: string;
+  exclusions?: string;
   popularBadge?: string;
   /** Legacy service-level price in the service's own currency; not shown to customers. Use `fromPrice`. */
   basePrice: number;
@@ -55,6 +60,9 @@ export interface ServicePackage {
   image?: string;
   features?: string[];
   displayOrder?: number;
+  suitableFor?: string;
+  exclusions?: string;
+  requirements?: string;
 }
 
 export interface ServiceQuestion {

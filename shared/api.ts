@@ -124,12 +124,19 @@ export async function getServices(): Promise<CatalogueService[]> {
         image: string;
         pricing_type?: 'fixed' | 'quotation';
         displayOrder: number;
+        benefits?: string[];
+        detail_description?: string;
+        suitable_for?: string;
+        requirements?: string;
+        exclusions?: string;
         category: CatalogueCategory;
       }
     >;
   }>('/api/services');
   return data.services.map((s) => ({
     ...s,
+    detailDescription: s.detail_description,
+    suitableFor: s.suitable_for,
     pricingType: s.pricing_type || 'quotation',
     iconName: 'Sparkles',
     rating: 0,
@@ -153,6 +160,12 @@ export async function getServiceDetails(
       displayOrder: number;
       category: CatalogueCategory;
       pricing_type?: 'fixed' | 'quotation';
+      detailDescription?: string;
+      detail_description?: string;
+      suitableFor?: string;
+      suitable_for?: string;
+      requirements?: string;
+      exclusions?: string;
     };
     packages: Array<{
       id: string;
@@ -164,19 +177,32 @@ export async function getServiceDetails(
       image?: string;
       features?: string[];
       display_order?: number;
+      suitable_for?: string;
+      requirements?: string;
+      exclusions?: string;
     }>;
     questions?: ServiceQuestion[];
   }>(`/api/services/${encodeURIComponent(serviceId)}`);
   return {
     service: {
       ...data.service,
+      detailDescription: data.service.detailDescription || data.service.detail_description,
+      suitableFor: data.service.suitableFor || data.service.suitable_for,
+      requirements: data.service.requirements,
+      exclusions: data.service.exclusions,
       pricingType: data.service.pricing_type || 'quotation',
       iconName: 'Sparkles',
       rating: 0,
       reviewsCount: 0,
       addons: [],
     } as CatalogueService,
-    packages: data.packages,
+    packages: data.packages.map((pack) => ({
+      ...pack,
+      suitableFor: pack.suitable_for,
+      requirements: pack.requirements,
+      exclusions: pack.exclusions,
+      displayOrder: pack.display_order,
+    })),
     questions: data.questions ?? [],
   };
 }
@@ -241,6 +267,8 @@ export type BookingServiceItemPayload = {
 };
 export type BookingRequestPayload = {
   serviceId: string;
+  categoryId?: string;
+  bookingType?: 'on_demand';
   packageId?: string;
   expectedPackagePrice?: number;
   expectedPackageCurrency?: 'ETB' | 'USD';
@@ -1386,6 +1414,7 @@ export type ManagementCategory = {
   description: string;
   description_am: string | null;
   image: string;
+  benefits?: string[];
   display_order: number;
   is_active: boolean;
   service_count?: number;
@@ -1396,6 +1425,7 @@ export type ManagementCategoryInput = {
   name: string;
   description: string;
   image: string;
+  benefits?: string[];
   displayOrder: number;
   active: boolean;
 };
@@ -1404,6 +1434,10 @@ export type ManagementService = {
   name: string;
   name_am?: string | null;
   description: string;
+  detail_description?: string;
+  suitable_for?: string;
+  requirements?: string;
+  exclusions?: string;
   description_am?: string | null;
   category_id: string;
   category_name?: string;
@@ -1422,6 +1456,9 @@ export type ManagementServicePackage = {
   name: string;
   name_am?: string | null;
   description: string;
+  suitable_for?: string;
+  requirements?: string;
+  exclusions?: string;
   description_am?: string | null;
   base_price: string | number;
   currency: 'ETB' | 'USD';
@@ -1630,7 +1667,7 @@ export async function createManagementCategory(input: ManagementCategoryInput): 
   return (
     await request<{ category: ManagementCategory }>('/api/management/categories', {
       method: 'POST',
-      body: JSON.stringify(input),
+      body: JSON.stringify({ ...input, benefits: input.benefits || [] }),
     })
   ).category;
 }
@@ -1641,7 +1678,7 @@ export async function saveManagementCategory(
   return (
     await request<{ category: ManagementCategory }>(`/api/management/categories/${encodeURIComponent(id)}`, {
       method: 'PATCH',
-      body: JSON.stringify(input),
+      body: JSON.stringify({ ...input, benefits: input.benefits || [] }),
     })
   ).category;
 }
@@ -1654,6 +1691,10 @@ export async function createManagementService(input: {
   displayOrder?: number;
   name: string;
   description: string;
+  detailDescription?: string;
+  suitableFor?: string;
+  requirements?: string;
+  exclusions?: string;
   pricingType: 'fixed' | 'quotation';
   basePrice: number;
   currency: 'ETB' | 'USD';
@@ -1672,6 +1713,10 @@ export async function saveManagementService(service: ManagementService): Promise
       body: JSON.stringify({
         name: service.name,
         description: service.description,
+        detailDescription: service.detail_description || '',
+        suitableFor: service.suitable_for || '',
+        requirements: service.requirements || '',
+        exclusions: service.exclusions || '',
         categoryId: service.category_id,
         displayOrder: service.display_order,
         pricingType: service.pricing_type,
@@ -1716,6 +1761,7 @@ export async function createManagementServicePackage(
       durationMinutes: pkg.estimated_duration_minutes,
       active: pkg.is_active,
       image: pkg.image || '', features: pkg.features || [], displayOrder: pkg.display_order || 0,
+      suitableFor: pkg.suitable_for || '', requirements: pkg.requirements || '', exclusions: pkg.exclusions || '',
     }),
   });
 }
@@ -1735,6 +1781,7 @@ export async function saveManagementServicePackage(
         durationMinutes: pkg.estimated_duration_minutes,
         active: pkg.is_active,
         image: pkg.image || '', features: pkg.features || [], displayOrder: pkg.display_order || 0,
+        suitableFor: pkg.suitable_for || '', requirements: pkg.requirements || '', exclusions: pkg.exclusions || '',
       }),
     },
   );

@@ -738,7 +738,9 @@
   "categoryPage": {
     "backToAll": "All services",
     "notFoundTitle": "Category not found",
-    "notFoundBody": "We could not find this category, or it has no services available right now. Browse all services to continue."
+    "notFoundBody": "We could not find this category, or it has no services available right now. Browse all services to continue.",
+    "benefitsTitle": "What this service area supports",
+    "availableServices": "Available services"
   },
   "featured": {
     "loadingLabel": "Loading services",
@@ -879,7 +881,7 @@
     "availablePackages": "Available packages",
     "pricing": "Pricing",
     "checkingPackages": "Checking package options...",
-    "packagesError": "Live package options could not be loaded. A prototype estimate is shown below. It is illustrative and is not a confirmed quote.",
+    "packagesError": "Live package options could not be loaded. Please retry, or continue with a service request.",
     "retryPackages": "Retry package options",
     "demoPackage": "Illustrative demo package",
     "requestSuffix": "{name} request",
@@ -889,7 +891,12 @@
     "requestQuote": "Request a Quote",
     "fromPrice": "From {amount}",
     "priceAfterReview": "Price after review",
-    "afterReviewNote": "The final price is agreed with you after scope review."
+    "afterReviewNote": "The final price is agreed with you after scope review.",
+    "suitableFor": "Suitable for",
+    "requirements": "Requirements",
+    "exclusions": "Exclusions",
+    "packageOption": "Service option",
+    "selectPackageAction": "Choose this option"
   },
   "trustPage": {
     "eyebrow": "Trust & Safety",

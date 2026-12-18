@@ -9,6 +9,10 @@ export type ServiceForm = {
   slug: string;
   categoryId: string;
   description: string;
+  detailDescription: string;
+  suitableFor: string;
+  requirements: string;
+  exclusions: string;
   image: string;
   pricingType: 'fixed' | 'quotation';
   price: string;
@@ -23,6 +27,10 @@ export const emptyServiceForm = (categoryId = ''): ServiceForm => ({
   slug: '',
   categoryId,
   description: '',
+  detailDescription: '',
+  suitableFor: '',
+  requirements: '',
+  exclusions: '',
   image: '',
   pricingType: 'fixed',
   price: '',
@@ -35,6 +43,10 @@ export const serviceFormOf = (s: ManagementService): ServiceForm => ({
   slug: s.id,
   categoryId: s.category_id,
   description: s.description,
+  detailDescription: s.detail_description || '',
+  suitableFor: s.suitable_for || '',
+  requirements: s.requirements || '',
+  exclusions: s.exclusions || '',
   image: s.image || '',
   pricingType: s.pricing_type,
   price: String(Number(s.base_price) || 0),
@@ -128,6 +140,20 @@ export const ServiceFields: React.FC<{
         className={textareaClass}
       />
     </Field>
+    <Field label="Detailed description" htmlFor="service-detail-description" optional hint="Extra detail shown on the service page. Leave blank until verified.">
+      <textarea id="service-detail-description" rows={4} value={form.detailDescription} onChange={(e) => onChange({ detailDescription: e.target.value })} className={textareaClass} />
+    </Field>
+    <Field label="Suitable for" htmlFor="service-suitable-for" optional>
+      <textarea id="service-suitable-for" rows={2} value={form.suitableFor} onChange={(e) => onChange({ suitableFor: e.target.value })} className={textareaClass} />
+    </Field>
+    <div className="grid gap-5 sm:grid-cols-2">
+      <Field label="Requirements" htmlFor="service-requirements" optional>
+        <textarea id="service-requirements" rows={2} value={form.requirements} onChange={(e) => onChange({ requirements: e.target.value })} className={textareaClass} />
+      </Field>
+      <Field label="Exclusions" htmlFor="service-exclusions" optional>
+        <textarea id="service-exclusions" rows={2} value={form.exclusions} onChange={(e) => onChange({ exclusions: e.target.value })} className={textareaClass} />
+      </Field>
+    </div>
     <ImageUploadField
       label="Image"
       value={form.image}

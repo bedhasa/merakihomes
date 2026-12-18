@@ -6,6 +6,7 @@
 @source "../../shared";
 
 @theme {
+  --font-sans: var(--font-noto-sans-ethiopic), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --color-golden-50: #fbf8f0;
   --color-golden-100: #f5ecd7;
   --color-golden-200: #edd9ad;
@@ -60,6 +61,10 @@
 @keyframes meraki-auth-enter {
   from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: translateY(0); }
+}
+@keyframes meraki-gate-progress {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
 }
 @keyframes meraki-auth-panel-in {
   from { opacity: 0; transform: translate3d(20px, 0, 0); }
@@ -196,19 +201,25 @@
   body {
     background: var(--meraki-paper);
     color: var(--meraki-body);
-    font-family:
-      var(--font-noto-sans-ethiopic),
-      ui-sans-serif,
-      system-ui,
-      -apple-system,
-      'Segoe UI',
-      sans-serif;
+    font-family: var(--font-sans);
     @apply antialiased;
   }
   .dark body {
     background: #102a43;
     color: #f3f7fb;
   }
+}
+
+/* Shared heading and copy rhythm for the customer-facing pages and booking flow. */
+@utility meraki-heading {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+@utility meraki-copy {
+  font-family: var(--font-sans);
+  line-height: 1.6;
 }
 
 /* Shared dark surfaces for the public site, customer portal and staff application. */

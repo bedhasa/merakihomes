@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Check } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { CatalogueService } from '@shared/types';
 import { groupByCategory } from '@shared/utils/catalogue';
@@ -79,32 +79,53 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({
   const { category, services: categoryServices } = group;
   return (
     <>
-      <section className="mx-auto max-w-7xl px-5 py-8 lg:px-8">
+      <section className="mx-auto max-w-7xl px-5 py-6 lg:px-8">
         <div className="mb-6">{backButton}</div>
-        <div className="grid gap-8 lg:grid-cols-[1.05fr_.95fr] lg:items-center">
+        <div className="relative isolate overflow-hidden rounded-[1.75rem] bg-[#102A43] shadow-[0_20px_55px_rgba(16,42,67,.18)]">
           <CategoryImage
             src={category.image}
             alt={tCategories('imageAlt', { name: category.name })}
-            className="h-64 w-full rounded-md object-cover sm:h-[400px]"
+            className="absolute inset-0 -z-20 h-full w-full object-cover"
           />
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[.18em] text-[#8C6A2F]">
-              {tCategories('serviceCount', { count: categoryServices.length })}
-            </p>
-            <h1 className="mt-3 text-3xl font-semibold leading-tight text-[#102A43] sm:text-4xl">
-              {category.name}
-            </h1>
-            <p className="mt-4 text-base leading-7 text-slate-600">{category.description}</p>
-            <PrimaryButton onClick={() => onBook(category.id)} className="mt-6">
-              {tCommon('bookNow')}
-            </PrimaryButton>
+          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#071b2d]/95 via-[#102A43]/80 to-[#102A43]/20" />
+          <div className="grid min-h-[360px] items-end gap-8 p-6 text-white sm:min-h-[400px] sm:p-10 lg:min-h-[460px] lg:grid-cols-[minmax(0,1.2fr)_minmax(250px,.8fr)] lg:items-center lg:p-14">
+            <div className="max-w-2xl">
+              <p className="text-xs font-bold uppercase tracking-[.18em] text-[#f0d594]">
+                {tCategories('serviceCount', { count: categoryServices.length })}
+              </p>
+              <h1 className="meraki-heading mt-3 text-3xl leading-tight sm:text-5xl">{category.name}</h1>
+              <p className="meraki-copy mt-4 max-w-xl text-base leading-7 text-white/90 sm:text-lg">{category.description}</p>
+              <PrimaryButton onClick={() => onBook(category.id)} className="mt-6">
+                {tCommon('bookNow')}
+              </PrimaryButton>
+            </div>
+            {category.benefits?.length ? (
+              <div className="rounded-2xl border border-white/20 bg-[#071b2d]/65 p-5 backdrop-blur-sm sm:p-6">
+                <h2 className="text-sm font-bold uppercase tracking-[.12em] text-[#f0d594]">{t('benefitsTitle')}</h2>
+                <ul className="mt-4 space-y-3">
+                  {category.benefits.map((benefit, index) => (
+                    <li key={`${index}-${benefit}`} className="flex gap-3 text-sm leading-6 text-white/90">
+                      <Check size={18} className="mt-1 shrink-0 text-[#e9bd68]" aria-hidden="true" />
+                      <span>{benefit}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
           </div>
         </div>
       </section>
-      <section className="mx-auto max-w-7xl px-5 pb-12 lg:px-8 lg:pb-16">
+      <section className="mx-auto max-w-7xl px-5 pb-12 pt-3 lg:px-8 lg:pb-16">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[.18em] text-[#8C6A2F]">{tCategories('eyebrow')}</p>
+            <h2 className="mt-2 text-2xl font-bold text-[#102A43] sm:text-3xl">{t('availableServices')}</h2>
+          </div>
+          <p className="text-sm text-slate-500">{tCategories('serviceCount', { count: categoryServices.length })}</p>
+        </div>
         <div className="grid items-stretch gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {categoryServices.map((service) => (
-            <ServiceCard key={service.id} service={service} onSelect={onServiceDetails} />
+            <ServiceCard key={service.id} service={service} onSelect={onServiceDetails} onBook={() => onBook(category.id)} />
           ))}
         </div>
       </section>

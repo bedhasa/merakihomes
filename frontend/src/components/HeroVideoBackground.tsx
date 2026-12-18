@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { shouldUsePosterOnly } from './heroVideoPolicy';
 
 /**
  * Subset of the Network Information API (not in lib.dom; Chromium/Android only).
@@ -13,7 +14,6 @@ type NetworkInformationLike = {
   removeEventListener?: (type: 'change', listener: () => void) => void;
 };
 
-const SLOW_CONNECTIONS = new Set(['slow-2g', '2g']);
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 function getConnection(): NetworkInformationLike | undefined {
@@ -21,14 +21,16 @@ function getConnection(): NetworkInformationLike | undefined {
   return (navigator as Navigator & { connection?: NetworkInformationLike }).connection;
 }
 
-/** True when the device, network or user preferences say we should not stream video. */
-function shouldUsePosterOnly(): boolean {
-  if (typeof window === 'undefined') return true;
+/** True when device, network, or user preferences say streaming should be skipped. */
+function shouldUseStaticPoster(): boolean {
+  if (typeof window === 'undefined') return shouldUsePosterOnly({ isBrowser: false });
   const connection = getConnection();
-  if (connection?.saveData === true) return true;
-  if (connection?.effectiveType && SLOW_CONNECTIONS.has(connection.effectiveType)) return true;
-  if (window.matchMedia(REDUCED_MOTION_QUERY).matches) return true;
-  return false;
+  return shouldUsePosterOnly({
+    isBrowser: true,
+    saveData: connection?.saveData,
+    effectiveType: connection?.effectiveType,
+    reducedMotion: window.matchMedia(REDUCED_MOTION_QUERY).matches,
+  });
 }
 
 export type HeroVideoBackgroundProps = {
@@ -72,7 +74,7 @@ export function HeroVideoBackground({
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
-    const evaluate = () => setVideoAllowed(!shouldUsePosterOnly());
+    const evaluate = () => setVideoAllowed(!shouldUseStaticPoster());
     evaluate();
 
     const reducedMotion = window.matchMedia(REDUCED_MOTION_QUERY);
@@ -122,7 +124,7 @@ export function HeroVideoBackground({
           muted
           loop
           playsInline
-          preload="metadata"
+          preload="auto"
           poster={posterSrc || undefined}
           aria-hidden="true"
           tabIndex={-1}

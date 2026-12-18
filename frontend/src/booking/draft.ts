@@ -12,6 +12,7 @@ export type LocationMethod = 'manual' | 'search' | 'map';
 
 export type BookingDraft = {
   step: BookingStep;
+  categoryId: string;
   serviceId: string;
   packageId: string;
   answers: Record<string, string>;
@@ -32,6 +33,7 @@ export type BookingDraft = {
 
 export const EMPTY_DRAFT: BookingDraft = {
   step: 1,
+  categoryId: '',
   serviceId: '',
   packageId: '',
   answers: {},
@@ -77,6 +79,7 @@ export function parseDraft(raw: string | null): BookingDraft | null {
   const method = data.locationMethod;
   return {
     step: isBookingStep(data.step) ? data.step : 1,
+    categoryId: text(data.categoryId, 80),
     serviceId: text(data.serviceId, 80),
     packageId: text(data.packageId, 80),
     answers,
@@ -97,31 +100,30 @@ export function parseDraft(raw: string | null): BookingDraft | null {
 }
 
 type RestoreOptions = {
-  /** `?service=` and `?package=` from a "Book now" link: a fresh choice that replaces the draft's service. */
+  /** Any catalogue selection in the URL starts a fresh service-specific booking intent. */
   presetServiceId?: string | null;
   presetPackageId?: string | null;
+  presetCategoryId?: string | null;
   now: Date;
 };
 
 /**
- * Starts the form from a stored draft and the link the customer arrived with. A link that names a
- * different service starts that service afresh but keeps the time, address and contact details.
+ * Starts from a stored draft and the link the customer arrived with. An explicit catalogue choice
+ * replaces service-specific state, even when the customer chose the same service again.
  * A time that has passed is dropped, and so is a chosen professional, who was only free at that time.
  */
 export function restoreDraft(stored: BookingDraft | null, options: RestoreOptions): BookingDraft {
   const draft: BookingDraft = { ...EMPTY_DRAFT, ...(stored ?? {}) };
   const preset = options.presetServiceId || '';
-  if (preset && preset !== draft.serviceId) {
+  const categoryPreset = options.presetCategoryId || '';
+  if (preset || categoryPreset) {
+    draft.categoryId = categoryPreset;
     draft.serviceId = preset;
     draft.packageId = options.presetPackageId || '';
     draft.answers = {};
     draft.details = '';
     draft.workerMode = 'meraki_matched';
     draft.preferredWorkerId = '';
-    draft.step = 1;
-  } else if (preset && options.presetPackageId) {
-    draft.packageId = options.presetPackageId;
-    // A package chosen from its service detail is a fresh booking intent: reopen step one with it selected.
     draft.step = 1;
   }
   if (draft.visitAt && !isFutureVisit(draft.visitAt, options.now)) {
@@ -136,6 +138,7 @@ export function dropMissingService(draft: BookingDraft, serviceIds: string[]): B
   if (!draft.serviceId || serviceIds.includes(draft.serviceId)) return draft;
   return {
     ...draft,
+    categoryId: '',
     serviceId: '',
     packageId: '',
     answers: {},

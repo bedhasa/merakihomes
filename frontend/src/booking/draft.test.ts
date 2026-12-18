@@ -13,6 +13,7 @@ import {
 const now = new Date(2026, 11, 5, 9, 0);
 const full: BookingDraft = {
   step: 3,
+  categoryId: 'cleaning',
   serviceId: 'home_cleaning',
   packageId: 'standard',
   answers: { rooms: '3' },
@@ -91,9 +92,25 @@ test('a link to another service starts that service afresh but keeps time, addre
   assert.equal(draft.phone, full.phone);
 });
 
-test('a link to the same service keeps the draft, taking the link\'s package if it names one', () => {
-  assert.equal(restoreDraft(full, { presetServiceId: 'home_cleaning', now }).packageId, 'standard');
+test('a new explicit booking resets stale answers and package even when service matches', () => {
+  const draft = restoreDraft(full, { presetServiceId: 'home_cleaning', now });
+  assert.equal(draft.serviceId, 'home_cleaning');
+  assert.equal(draft.packageId, '');
+  assert.deepEqual(draft.answers, {});
+  assert.equal(draft.details, '');
+  assert.equal(draft.phone, full.phone);
+  assert.equal(draft.area, full.area);
   assert.equal(restoreDraft(full, { presetServiceId: 'home_cleaning', presetPackageId: 'deep', now }).packageId, 'deep');
+});
+
+test('a category-only booking clears the previous service and preserves reusable contact data', () => {
+  const draft = restoreDraft(full, { presetCategoryId: 'cooking', now });
+  assert.equal(draft.categoryId, 'cooking');
+  assert.equal(draft.serviceId, '');
+  assert.equal(draft.packageId, '');
+  assert.deepEqual(draft.answers, {});
+  assert.equal(draft.details, '');
+  assert.equal(draft.phone, full.phone);
 });
 
 test('a time that has passed is dropped, with the professional who was free then', () => {

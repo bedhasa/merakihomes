@@ -239,6 +239,9 @@ const PackagePanel: React.FC<{
       duration: String(pkg?.estimated_duration_minutes ?? 60),
       image: pkg?.image ?? '',
       features: (pkg?.features ?? []).join('\n'),
+      suitableFor: pkg?.suitable_for ?? '',
+      requirements: pkg?.requirements ?? '',
+      exclusions: pkg?.exclusions ?? '',
       displayOrder: String(pkg?.display_order ?? 0),
     }),
     [pkg],
@@ -283,6 +286,9 @@ const PackagePanel: React.FC<{
         estimated_duration_minutes: minutes,
         image: form.image,
         features: form.features.split('\n').map(value=>value.trim()).filter(Boolean),
+        suitable_for: form.suitableFor.trim(),
+        requirements: form.requirements.trim(),
+        exclusions: form.exclusions.trim(),
         display_order: Number(form.displayOrder),
       };
       if (editing) {
@@ -354,6 +360,11 @@ const PackagePanel: React.FC<{
             className={textareaClass}
           />
         </Field>
+        <Field label="Suitable for" htmlFor="package-suitable-for" optional><textarea id="package-suitable-for" rows={2} value={form.suitableFor} onChange={(e) => set({ suitableFor: e.target.value })} className={textareaClass} /></Field>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field label="Requirements" htmlFor="package-requirements" optional><textarea id="package-requirements" rows={2} value={form.requirements} onChange={(e) => set({ requirements: e.target.value })} className={textareaClass} /></Field>
+          <Field label="Exclusions" htmlFor="package-exclusions" optional><textarea id="package-exclusions" rows={2} value={form.exclusions} onChange={(e) => set({ exclusions: e.target.value })} className={textareaClass} /></Field>
+        </div>
         <ImageUploadField label="Package image" value={form.image} onChange={image=>set({image})} hint="Upload or replace the public package image." />
         <Field label="Features and inclusions" htmlFor="package-features" optional hint="One feature per line."><textarea id="package-features" rows={4} value={form.features} onChange={e=>set({features:e.target.value})} className={textareaClass}/></Field>
         <div className="grid gap-5 sm:grid-cols-[1fr_110px_1fr]">

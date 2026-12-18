@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { ArrowLeft, LogIn, Moon, Sun, Send, UserRound } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { getCustomerAccount, getServices, postBooking, BookingRequestPayload, setApiLocale } from '@shared/api';
+import { getCustomerAccount, getServiceDetails, getServices, postBooking, BookingRequestPayload, setApiLocale } from '@shared/api';
 import { MarketingView } from './website/MarketingView';
 import { CustomerAuthPage, CustomerAccountPage } from './booking/CustomerAccountPage';
 import { ForgotPasswordPage, ResetPasswordPage } from './booking/CustomerPasswordReset';
@@ -31,6 +31,74 @@ function BookingLoading() {
     <div role="status" className="mx-auto max-w-5xl px-5 py-12 text-sm text-slate-600">
       {t('loadingExperience')}
     </div>
+  );
+}
+
+function BookingStartGate({
+  services,
+  serviceId,
+  categoryId,
+  packageId,
+  onDemand,
+  onCatalogue,
+}: {
+  services: Awaited<ReturnType<typeof getServices>>;
+  serviceId: string | null;
+  categoryId: string | null;
+  packageId: string | null;
+  onDemand: () => void;
+  onCatalogue: () => void;
+}) {
+  const [phase, setPhase] = useState<'confirmation' | 'type' | 'unavailable'>('confirmation');
+  const [packageName, setPackageName] = useState('');
+  const [serviceName, setServiceName] = useState('');
+  const service = services.find((item) => item.id === serviceId);
+  const categoryName = services.find((item) => item.category.id === categoryId)?.category.name;
+  useEffect(() => {
+    const timer = window.setTimeout(() => setPhase((current) => current === 'confirmation' ? 'type' : current), 5000);
+    return () => window.clearTimeout(timer);
+  }, []);
+  useEffect(() => {
+    if (!serviceId) return;
+    let live = true;
+    getServiceDetails(serviceId)
+      .then(({ service: selectedService, packages }) => {
+        if (!live) return;
+        setServiceName(selectedService.name);
+        setPackageName(packageId ? packages.find((item) => item.id === packageId)?.name || '' : '');
+      })
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, [serviceId, packageId]);
+  const title = service?.name || serviceName || (serviceId ? 'Loading selected service…' : categoryName || 'Selected service');
+  const selected = packageName ? `${packageName} · ${title}` : title;
+  return (
+    <section className="mx-auto flex min-h-[60vh] max-w-2xl items-center px-5 py-12" aria-label="Booking options">
+      <div className="w-full rounded-3xl border border-[#e9e4da] bg-white p-6 shadow-xl shadow-[#102A43]/10 sm:p-9" role="dialog" aria-modal="true" aria-labelledby="booking-gate-title" aria-live="polite">
+        {phase === 'confirmation' ? <>
+          <p className="text-xs font-bold uppercase tracking-[.16em] text-[#8C6A2F]">Booking selection</p>
+          <h1 id="booking-gate-title" className="mt-3 text-2xl font-bold tracking-tight text-[#102A43] sm:text-3xl">You selected: {selected}</h1>
+          <p className="mt-3 text-base leading-7 text-slate-600">Your service is ready to book. Continue to choose how you need it.</p>
+          <div className="mt-6 h-1.5 overflow-hidden rounded-full bg-[#F4E9D2]" aria-hidden="true"><div className="h-full origin-left animate-[meraki-gate-progress_5s_linear_forwards] rounded-full bg-[#D4A853]" /></div>
+          <button autoFocus onClick={() => setPhase('type')} className="meraki-button mt-6 w-full justify-center">Continue now</button>
+        </> : phase === 'type' ? <>
+          <p className="text-xs font-bold uppercase tracking-[.16em] text-[#8C6A2F]">{selected}</p>
+          <h1 id="booking-gate-title" className="mt-3 text-2xl font-bold tracking-tight text-[#102A43] sm:text-3xl">What type of service do you need?</h1>
+          <p className="mt-3 text-sm leading-6 text-slate-600">Choose the booking type to continue.</p>
+          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            <button autoFocus onClick={onDemand} className="min-h-14 rounded-xl bg-[#102A43] px-5 py-3 text-sm font-bold text-white hover:bg-[#173a59] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#D4A853]/50">On-Demand Service</button>
+            <button onClick={() => setPhase('unavailable')} className="min-h-14 rounded-xl border border-[#D4A853] bg-[#FBF8F0] px-5 py-3 text-sm font-bold text-[#102A43] hover:bg-[#F4E9D2] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#D4A853]/50">Subscription / Recurring Service</button>
+          </div>
+          <button onClick={onCatalogue} className="mt-5 min-h-11 text-sm font-semibold text-[#102A43] underline underline-offset-4">Return to catalogue</button>
+        </> : <>
+          <p className="text-xs font-bold uppercase tracking-[.16em] text-[#8C6A2F]">Subscription services</p>
+          <h1 id="booking-gate-title" className="mt-3 text-2xl font-bold tracking-tight text-[#102A43]">This feature is under development</h1>
+          <p className="mt-3 text-sm leading-6 text-slate-600">Subscription bookings are not available yet. You can continue with an on-demand service or return to the catalogue.</p>
+          <button autoFocus onClick={onDemand} className="meraki-button mt-6 w-full justify-center">Continue with On-Demand</button>
+          <button onClick={onCatalogue} className="mt-3 min-h-11 w-full text-sm font-semibold text-[#102A43] underline underline-offset-4">Return to catalogue</button>
+        </>}
+      </div>
+    </section>
   );
 }
 
@@ -94,7 +162,7 @@ export default function App({
   const [servicesState, setServicesState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [bookingSelection, setBookingSelection] = useState(() => {
     const query = new URLSearchParams(initialQuery);
-    return { serviceId: query.get('service'), packageId: query.get('package'), categoryId: query.get('category'), requestDetails: query.get('request') };
+    return { serviceId: query.get('service'), packageId: query.get('package'), categoryId: query.get('category'), requestDetails: query.get('request'), bookingIntent: query.get('bookingIntent') === '1' };
   });
   const [path, setPath] = useState(() => stripLocalePrefix(initialPath));
   const { isDarkMode, toggleTheme } = useTheme();
@@ -134,6 +202,7 @@ export default function App({
       packageId: query.get('package'),
       categoryId: query.get('category'),
       requestDetails: query.get('request'),
+      bookingIntent: query.get('bookingIntent') === '1',
     });
   }, [initialPath, initialQuery]);
 
@@ -147,6 +216,7 @@ export default function App({
       packageId: query.get('package'),
       categoryId: query.get('category'),
       requestDetails: query.get('request'),
+      bookingIntent: query.get('bookingIntent') === '1',
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -237,20 +307,26 @@ export default function App({
           services={services}
           servicesState={servicesState}
           selectedServiceId={serviceRoute ? decodeURIComponent(serviceRoute[1]) : undefined}
-          selectedCategoryId={categoryRoute ? decodeURIComponent(categoryRoute[1]) : undefined}
-          onServiceDetails={(id) => navigate(`/services/${encodeURIComponent(id)}`)}
-          onCategory={(id) => navigate('/categories/' + encodeURIComponent(id))}
-          onBookCategory={(id) => navigate('/booking?category=' + encodeURIComponent(id))}
+          selectedCategoryId={categoryRoute ? decodeURIComponent(categoryRoute[1]) : path === '/services' ? bookingSelection.categoryId || undefined : undefined}
+          onServiceDetails={(id) => {
+            const categoryId = services.find((item) => item.id === id)?.category.id;
+            navigate(`/services/${encodeURIComponent(id)}${categoryId ? `?category=${encodeURIComponent(categoryId)}` : ''}`);
+          }}
+          onCategory={(id) => navigate(id ? `/services?category=${encodeURIComponent(id)}` : '/services')}
+          onBookCategory={(id) => navigate('/booking?category=' + encodeURIComponent(id) + '&bookingIntent=1')}
           onBookService={(id, packageId, requestDetails) => {
             const query = new URLSearchParams();
             if (id) query.set('service', id);
+            const serviceCategoryId = id ? services.find((item) => item.id === id)?.category.id : undefined;
+            if (serviceCategoryId) query.set('category', serviceCategoryId);
             if (packageId) query.set('package', packageId);
             if (requestDetails) query.set('request', requestDetails);
+            if (id) query.set('bookingIntent', '1');
             const search = query.toString();
             navigate(search ? `/booking?${search}` : '/booking');
           }}
           initialSubPage={marketingPage}
-          onSubPageChange={(page) => navigate(pathByPage[page] || '/')}
+          onSubPageChange={(page) => navigate(page === 'services' && bookingSelection.categoryId ? `/services?category=${encodeURIComponent(bookingSelection.categoryId)}` : pathByPage[page] || '/')}
         />
         <TelegramContactButton />
         <ChatWidget />
@@ -259,9 +335,28 @@ export default function App({
   }
 
   let content: React.ReactNode;
-  if (path === '/booking') {
+  if (path === '/booking' && bookingSelection.bookingIntent) {
+    const continueOnDemand = () => {
+      const query = new URLSearchParams();
+      if (bookingSelection.serviceId) query.set('service', bookingSelection.serviceId);
+      if (bookingSelection.packageId) query.set('package', bookingSelection.packageId);
+      if (bookingSelection.categoryId) query.set('category', bookingSelection.categoryId);
+      if (bookingSelection.requestDetails) query.set('request', bookingSelection.requestDetails);
+      query.set('bookingType', 'on_demand');
+      navigate(`/booking?${query.toString()}`);
+    };
+    content = <BookingStartGate
+      services={services}
+      serviceId={bookingSelection.serviceId}
+      categoryId={bookingSelection.categoryId}
+      packageId={bookingSelection.packageId}
+      onDemand={continueOnDemand}
+      onCatalogue={() => navigate(bookingSelection.categoryId ? `/services?category=${encodeURIComponent(bookingSelection.categoryId)}` : '/services')}
+    />;
+  } else if (path === '/booking') {
     content = (
       <RequestFlow
+        key={`${bookingSelection.serviceId || ''}:${bookingSelection.packageId || ''}:${bookingSelection.categoryId || ''}:${bookingSelection.bookingIntent ? 'intent' : 'resume'}`}
         services={services}
         servicesState={servicesState}
         presetServiceId={bookingSelection.serviceId}

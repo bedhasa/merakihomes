@@ -13,7 +13,8 @@ async function fixture(t) {
     query: (...args) => db.query(...args),
     connect: async () => ({ query: (...args) => db.query(...args), release() {} }),
   };
-  await migrate(pool, { skipBtreeGist: true, skipMigrations: ['023'] });
+  // This API suite inserts its own package rows; keep the catalogue package seeds out of its fixtures.
+  await migrate(pool, { skipBtreeGist: true, skipMigrations: ['023', '032', '033'] });
   const salt = randomBytes(16),
     password = 'StaffPassword123!';
   const hash = `scrypt$${salt.toString('hex')}$${scryptSync(password, salt, 64).toString('hex')}`;
@@ -60,6 +61,8 @@ test('migrations seed catalogue and guest requests persist as pending without ag
   if (retired.rowCount) assert.equal(retired.rows[0].is_active, false);
   const payload = {
     serviceId: 'premium_home_cleaning',
+    categoryId: 'cleaning',
+    bookingType: 'on_demand',
     name: 'Guest Customer',
     phone: '+251 911 222 333',
     neighborhood: 'Bole Atlas',
@@ -422,6 +425,20 @@ test('public service details list only real packages and booking stores server p
   assert.equal(created.booking.packageName, 'Configured Visit');
   assert.equal(created.booking.startingEstimate, 1800);
   assert.equal(created.booking.currency, 'ETB');
+  assert.equal((await post(base, '/api/bookings', { ...payload, categoryId: 'cooking' })).status, 409);
+  assert.equal((await post(base, '/api/bookings', { ...payload, bookingType: 'subscription' })).status, 400);
+  const questionnaire = (await db.query(
+    "INSERT INTO service_questionnaire_versions(service_id,version_number,status) VALUES('premium_home_cleaning',1,'published') RETURNING id",
+  )).rows[0];
+  const question = (await db.query(
+    "INSERT INTO service_questions(questionnaire_version_id,question_key,label,answer_type,is_required) VALUES($1,'rooms','How many rooms?','select',TRUE) RETURNING id",
+    [questionnaire.id],
+  )).rows[0];
+  await db.query("INSERT INTO service_question_options(question_id,option_value,option_label,display_order) VALUES($1,'3','3 rooms',1)", [question.id]);
+  assert.equal((await post(base, '/api/bookings', { ...payload, serviceAnswers: { old_service_answer: 'yes' } })).status, 400);
+  assert.equal((await post(base, '/api/bookings', { ...payload, serviceAnswers: { rooms: '' } })).status, 400);
+  assert.equal((await post(base, '/api/bookings', { ...payload, serviceAnswers: { rooms: '4' } })).status, 400);
+  const answeredPayload = { ...payload, serviceAnswers: { rooms: '3' } };
   const stored = (
     await db.query(
       'SELECT package_id,package_name_snapshot,starting_estimate,estimated_duration_minutes FROM bookings WHERE id=$1',
@@ -436,9 +453,9 @@ test('public service details list only real packages and booking stores server p
     (r) => r.json(),
   );
   assert.equal(management.bookings[0].packageName, 'Configured Visit');
-  assert.equal((await post(base, '/api/bookings', { ...payload, expectedPackagePrice: 1799 })).status, 409);
+  assert.equal((await post(base, '/api/bookings', { ...answeredPayload, expectedPackagePrice: 1799 })).status, 409);
   assert.equal(
-    (await post(base, '/api/bookings', { ...payload, packageId: '11111111-1111-4111-8111-111111111111' }))
+    (await post(base, '/api/bookings', { ...answeredPayload, packageId: '11111111-1111-4111-8111-111111111111' }))
       .status,
     409,
   );

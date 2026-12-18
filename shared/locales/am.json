@@ -738,7 +738,9 @@
   "categoryPage": {
     "backToAll": "ሁሉም አገልግሎቶች",
     "notFoundTitle": "ምድቡ አልተገኘም",
-    "notFoundBody": "ይህን ምድብ ማግኘት አልቻልንም፣ ወይም አሁን የሚገኝ አገልግሎት የለውም። ለመቀጠል ሁሉንም አገልግሎቶች ይመልከቱ።"
+    "notFoundBody": "ይህን ምድብ ማግኘት አልቻልንም፣ ወይም አሁን የሚገኝ አገልግሎት የለውም። ለመቀጠል ሁሉንም አገልግሎቶች ይመልከቱ።",
+    "benefitsTitle": "ይህ የአገልግሎት ምድብ የሚያግዘው",
+    "availableServices": "የሚገኙ አገልግሎቶች"
   },
   "featured": {
     "loadingLabel": "አገልግሎቶች በመጫን ላይ",
@@ -879,7 +881,7 @@
     "availablePackages": "የሚገኙ ጥቅሎች",
     "pricing": "ዋጋ",
     "checkingPackages": "የጥቅል አማራጮች በመመልከት ላይ...",
-    "packagesError": "የቀጥታ የጥቅል አማራጮች ሊጫኑ አልቻሉም። ከታች የሙከራ ግምት ይታያል። ለማሳያ ብቻ ነው፣ የተረጋገጠ ግምት አይደለም።",
+    "packagesError": "የቀጥታ የጥቅል አማራጮች መጫን አልቻለም። እባክዎ እንደገና ይሞክሩ ወይም የአገልግሎት ጥያቄ ይቀጥሉ።",
     "retryPackages": "የጥቅል አማራጮችን እንደገና ሞክር",
     "demoPackage": "ለማሳያ የሚያገለግል የሙከራ ጥቅል",
     "requestSuffix": "የ{name} ጥያቄ",
@@ -889,7 +891,12 @@
     "requestQuote": "ግምት ይጠይቁ",
     "fromPrice": "ከ{amount} ጀምሮ",
     "priceAfterReview": "ዋጋ ከግምገማ በኋላ",
-    "afterReviewNote": "የመጨረሻ ዋጋ ከሥራ ወሰን ግምገማ በኋላ ከእርስዎ ጋር በመስማማት ይወሰናል።"
+    "afterReviewNote": "የመጨረሻ ዋጋ ከሥራ ወሰን ግምገማ በኋላ ከእርስዎ ጋር በመስማማት ይወሰናል።",
+    "suitableFor": "ተስማሚ ለ",
+    "requirements": "መስፈርቶች",
+    "exclusions": "ያልተካተቱ",
+    "packageOption": "የአገልግሎት አማራጭ",
+    "selectPackageAction": "ይህን አማራጭ ይምረጡ"
   },
   "trustPage": {
     "eyebrow": "እምነት እና ደህንነት",

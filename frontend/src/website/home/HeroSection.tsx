@@ -61,7 +61,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onBookNow, onExploreSe
               {...enter(0.08)}
               id="home-hero-title"
               style={{ filter: heroTextBlur > 0 ? `blur(${heroTextBlur}px)` : undefined }}
-              className={`max-w-[680px] text-[clamp(2.35rem,6.1vw,5.25rem)] font-semibold leading-[1.08] tracking-[-0.045em] transition-[color,filter] duration-300 ease-out sm:leading-[1.08] ${isDarkMode ? 'text-white' : 'text-[#102A43]'}`}
+              className={`meraki-heading max-w-[680px] text-[clamp(2.35rem,6.1vw,5.25rem)] font-semibold leading-[1.08] tracking-[-0.045em] transition-[color,filter] duration-300 ease-out sm:leading-[1.08] ${isDarkMode ? 'text-white' : 'text-[#102A43]'}`}
             >
               <span className="mb-2 block text-[clamp(1.05rem,1.8vw,1.4rem)] font-medium tracking-[0.035em] text-[#D4A853] [text-shadow:none]">
                 Meraki<span className={isDarkMode ? 'text-white' : 'text-[#102A43]'}> Services</span>
@@ -109,7 +109,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onBookNow, onExploreSe
             <motion.p
               {...enter(0.16)}
               style={{ filter: heroTextBlur > 0 ? `blur(${heroTextBlur}px)` : undefined }}
-              className={`mt-5 max-w-[460px] text-base leading-7 transition-colors duration-500 sm:mt-6 sm:text-lg sm:leading-8 ${isDarkMode ? 'text-white/90' : 'text-[#334155]'}`}
+              className={`meraki-copy mt-5 max-w-[460px] text-base leading-7 transition-colors duration-500 sm:mt-6 sm:text-lg sm:leading-8 ${isDarkMode ? 'text-white/90' : 'text-[#334155]'}`}
             >
               {t('heroSubtitle')}
             </motion.p>
