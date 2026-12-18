@@ -106,7 +106,7 @@ export default async function CustomerRoute({ params, searchParams }: PageProps)
 
   // The hero poster is the home page's LCP image (and the only hero media on small screens).
   // React emits this as <link rel="preload" as="image"> in <head>; other routes don't pay for it.
-  if (slug.length === 0) preload('/media/hero-poster.webp', { as: 'image', fetchPriority: 'high' });
+  if (slug.length === 0) preload('/media/who-we-are-poster.webp', { as: 'image', fetchPriority: 'high' });
 
   const initialPath = slug.length ? `/${slug.join('/')}` : '/';
   return <CustomerApp initialPath={initialPath} initialQuery={search.toString()} />;

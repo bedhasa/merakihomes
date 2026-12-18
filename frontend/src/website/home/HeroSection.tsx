@@ -43,7 +43,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onBookNow, onExploreSe
     >
       {/* Full-width background video. Text is white in both themes because it always sits on the dark scrim. */}
       <HeroVideoBackground
-        posterSrc=""
+        posterSrc="/media/who-we-are-poster.webp"
         webmSrc=""
         mp4Src="/videos/who-we-are.mp4"
         onTimeUpdate={handleVideoTimeUpdate}
