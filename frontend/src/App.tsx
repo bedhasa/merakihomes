@@ -19,6 +19,9 @@ import { Link, useRouter } from './i18n/navigation';
 import { splitPathAndSearch, stripLocalePrefix } from './i18n/path';
 import { NotificationBell } from '@shared/notifications/NotificationBell';
 import { useNotificationLabels } from './notifications/useNotificationLabels';
+import { WelcomeExperience } from './website/WelcomeExperience';
+import { FeedbackWidget } from './website/FeedbackWidget';
+import { WelcomeQrPage } from './website/WelcomeQrPage';
 
 const RequestFlow = dynamic(() => import('./booking/RequestFlow').then((module) => module.RequestFlow), {
   ssr: false,
@@ -165,6 +168,7 @@ export default function App({
     return { serviceId: query.get('service'), packageId: query.get('package'), categoryId: query.get('category'), requestDetails: query.get('request'), bookingIntent: query.get('bookingIntent') === '1' };
   });
   const [path, setPath] = useState(() => stripLocalePrefix(initialPath));
+  const [routeQuery, setRouteQuery] = useState(initialQuery);
   const { isDarkMode, toggleTheme } = useTheme();
 
   useEffect(() => {
@@ -196,6 +200,7 @@ export default function App({
 
   useEffect(() => {
     setPath(stripLocalePrefix(initialPath));
+    setRouteQuery(initialQuery);
     const query = new URLSearchParams(initialQuery);
     setBookingSelection({
       serviceId: query.get('service'),
@@ -210,6 +215,7 @@ export default function App({
     const { pathname, search, hash } = splitPathAndSearch(next);
     router.push(`${pathname}${search}${hash}`);
     setPath(pathname);
+    setRouteQuery(search.startsWith('?') ? search.slice(1) : search);
     const query = new URLSearchParams(search);
     setBookingSelection({
       serviceId: query.get('service'),
@@ -234,6 +240,9 @@ export default function App({
   const nonMarketing = Boolean(marketingPage === undefined);
   const customerPortalRoute = path.startsWith('/my-account');
   const authRoute = path === '/login' || path === '/register';
+  const welcomeRoute = path === '/welcome';
+  const welcomeQrRoute = path === '/welcome-qr';
+  const welcomeComplete = welcomeRoute && new URLSearchParams(routeQuery).get('registered') === '1';
   const themeLabel = isDarkMode ? tNav('ariaThemeLight') : tNav('ariaThemeDark');
 
   const Header = nonMarketing ? (
@@ -300,6 +309,12 @@ export default function App({
     </header>
   ) : null;
 
+  if (welcomeQrRoute) return <WelcomeQrPage />;
+
+  if (welcomeRoute) {
+    return <><WelcomeExperience complete={welcomeComplete} onGetStarted={() => navigate('/register?welcome=1')} onWebsite={() => navigate('/')} /><ChatWidget showLauncher={false} /><TelegramContactButton /></>;
+  }
+
   if (marketingPage) {
     return (
       <>
@@ -329,6 +344,7 @@ export default function App({
           onSubPageChange={(page) => navigate(page === 'services' && bookingSelection.categoryId ? `/services?category=${encodeURIComponent(bookingSelection.categoryId)}` : pathByPage[page] || '/')}
         />
         <TelegramContactButton />
+        <FeedbackWidget />
         <ChatWidget />
       </>
     );
@@ -381,6 +397,7 @@ export default function App({
       <CustomerAuthPage
         mode={path === '/register' ? 'register' : 'login'}
         onSignedIn={() => { setCustomerSignedIn(true); navigate('/my-account'); }}
+        onRegistered={path === '/register' && new URLSearchParams(routeQuery).get('welcome') === '1' ? () => { setCustomerSignedIn(true); navigate('/welcome?registered=1'); } : undefined}
       />
     );
   } else if (path === '/my-account' || path === '/my-account/bookings' || path === '/my-account/locations' || path === '/my-account/settings') {
@@ -424,6 +441,7 @@ export default function App({
       {/* The booking flow has its own chat link: a floating button there covered prices and choices. */}
       <ChatWidget showLauncher={path !== '/booking'} />
       <TelegramContactButton />
+      {!welcomeRoute && <FeedbackWidget />}
     </>
   );
 }

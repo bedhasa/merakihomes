@@ -91,7 +91,7 @@ const nav = [
   ['/careers', 'Careers', BriefcaseBusiness],
   ['/promotions', 'Mobile carousel', Megaphone],
   ['/faqs', 'FAQs', CircleHelp],
-  ['/contact-submissions', 'Contact inbox', MessageSquareText],
+  ['/contact-submissions', 'Contact & feedback', MessageSquareText],
   ['/admins', 'Staff access', ShieldCheck],
   ['/activity', 'Activity log', History],
 ] as const;
@@ -1230,8 +1230,8 @@ const ContactsPage: React.FC = () => {
     <>
       <PageHead
         eyebrow="Customer care"
-        title="Contact inbox"
-        description="Search and manage public website submissions. Status changes are audited."
+        title="Contact & feedback"
+        description="Search and manage contact messages and customer ideas. Status changes are audited."
         refresh={load}
         busy={busy}
       />
@@ -1277,7 +1277,9 @@ const ContactsPage: React.FC = () => {
                 </select>
               </div>
             </div>
+            <div className="mt-3 inline-flex rounded-full bg-[#F7EED7] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#72521B]">{c.submissionType === 'feedback' ? 'Website feedback' : 'Contact message'}</div>
             <p className="mt-3 whitespace-pre-wrap text-sm leading-6">{c.message}</p>
+            {c.submissionType === 'feedback' && <div className="mt-3 grid gap-3 sm:grid-cols-3">{[['Services requested',c.feedbackServices],['What to improve',c.feedbackImprove],['Other ideas',c.feedbackIdeas]].filter(([,value])=>value).map(([label,value])=><div key={label} className="rounded-lg bg-slate-50 p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-[#8C6A2F]">{label}</p><p className="mt-1 whitespace-pre-wrap text-sm leading-5">{value}</p></div>)}</div>}
           </article>
         ))}
         {!busy && !filtered.length && (

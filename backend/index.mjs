@@ -3649,6 +3649,27 @@ ${JSON.stringify(serviceContext)}`;
     }),
   );
   app.post(
+    '/api/feedback',
+    contactLimit,
+    asyncRoute(async (req, res) => {
+      const b = req.body || {}, fields = {};
+      if (typeof b.website === 'string' && b.website.trim()) return res.status(201).json({ received: true });
+      if (typeof b.opinion !== 'string' || b.opinion.trim().length < 3 || b.opinion.length > 1500) fields.opinion = 'Share a few thoughts (3–1,500 characters).';
+      for (const key of ['services','improve','ideas']) if (b[key] !== undefined && (typeof b[key] !== 'string' || b[key].length > 1500)) fields[key] = 'Keep each answer under 1,500 characters.';
+      if (b.name && (typeof b.name !== 'string' || b.name.trim().length < 2 || b.name.length > 120)) fields.name = 'Enter a name of 2–120 characters or leave blank.';
+      if (b.contact && (typeof b.contact !== 'string' || b.contact.trim().length > 254 || (!emailPattern.test(b.contact.trim()) && !phonePattern.test(b.contact.trim())))) fields.contact = 'Enter a valid phone number or email address, or leave blank.';
+      if (Object.keys(fields).length) return apiError(res, 400, 'Please check your feedback.', fields, 'FEEDBACK_INVALID');
+      const contact = String(b.contact || '').trim();
+      const email = contact && emailPattern.test(contact) ? contact.toLowerCase() : null;
+      const phone = contact && !email ? contact : '';
+      const result = await pool.query(`INSERT INTO contact_submissions(name,phone,email,message,submission_type,feedback_services,feedback_improve,feedback_ideas) VALUES($1,$2,$3,$4,'feedback',$5,$6,$7) RETURNING id,created_at`, [String(b.name || '').trim() || 'Website visitor', phone, email, b.opinion.trim(), String(b.services || '').trim(), String(b.improve || '').trim(), String(b.ideas || '').trim()]);
+      const row = result.rows[0];
+      await pool.query("INSERT INTO audit_logs(actor,action,entity_type,entity_id) VALUES('public','feedback.received','contact',$1)", [row.id]);
+      await notify.enqueue(pool, 'ops.contact_received', { to: [{ type: 'staff', permission: 'contacts.read' }], data: { name: String(b.name || 'Website visitor').trim() }, entity: { type: 'contact', id: row.id } });
+      res.status(201).json({ submission: { id: row.id, receivedAt: row.created_at } });
+    }),
+  );
+  app.post(
     '/api/contact',
     contactLimit,
     asyncRoute(async (req, res) => {
@@ -5203,7 +5224,7 @@ ${JSON.stringify(serviceContext)}`;
     staffAuth('contacts.read'),
     asyncRoute(async (_req, res) => {
       const { rows } = await pool.query(
-        'SELECT id,name,phone,email,message,status,internal_notes AS "internalNotes",handled_by AS "handledBy",created_at AS "createdAt",updated_at AS "updatedAt" FROM contact_submissions ORDER BY created_at DESC LIMIT 500',
+        'SELECT id,name,phone,email,message,status,internal_notes AS "internalNotes",handled_by AS "handledBy",created_at AS "createdAt",updated_at AS "updatedAt",submission_type AS "submissionType",feedback_services AS "feedbackServices",feedback_improve AS "feedbackImprove",feedback_ideas AS "feedbackIdeas" FROM contact_submissions ORDER BY created_at DESC LIMIT 500',
       );
       res.json({ submissions: rows });
     }),

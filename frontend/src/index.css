@@ -6,7 +6,7 @@
 @source "../../shared";
 
 @theme {
-  --font-sans: var(--font-noto-sans-ethiopic), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: 'Montserrat', 'Noto Sans Ethiopic', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --color-golden-50: #fbf8f0;
   --color-golden-100: #f5ecd7;
   --color-golden-200: #edd9ad;

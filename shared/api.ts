@@ -635,6 +635,9 @@ export async function postContact(payload: {
 }): Promise<void> {
   await request('/api/contact', { method: 'POST', body: JSON.stringify(payload) });
 }
+export async function submitWebsiteFeedback(input: { opinion: string; services: string; improve: string; ideas: string; name?: string; contact?: string; website?: string }): Promise<void> {
+  await request('/api/feedback', { method: 'POST', body: JSON.stringify(input) });
+}
 /** What a client sees of a worker on their booking: display name and trust badges only. */
 export type BookingWorker = {
   workerId: string;
@@ -691,6 +694,10 @@ export type ContactSubmission = {
   message: string;
   status: string;
   createdAt: string;
+  submissionType?: 'contact' | 'feedback';
+  feedbackServices?: string;
+  feedbackImprove?: string;
+  feedbackIdeas?: string;
 };
 export async function getContactSubmissions(_legacyToken?: string): Promise<ContactSubmission[]> {
   return (await request<{ submissions: ContactSubmission[] }>('/api/management/contact-submissions'))
