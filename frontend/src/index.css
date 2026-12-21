@@ -116,22 +116,16 @@
 .meraki-auth-submit:hover { transform:translateY(-2px); box-shadow:0 16px 26px -14px rgba(16,42,67,.85); background:linear-gradient(110deg,#173A58,#214d72); }
 .meraki-auth-submit:disabled { transform:none; }
 @media (max-width:767px) {
- .meraki-auth { min-height:calc(100dvh - 4rem); }
- .meraki-auth-shell { max-width:520px; }
- .meraki-auth-visual { min-height:245px; }
- .meraki-auth-copy { max-width:64%; }
- .meraki-auth-cleaner-wrap { right:-2%; bottom:-3%; width:48%; height:80%; }
- .meraki-auth-cleaner { object-position:center bottom; }
- .meraki-auth-dots { display:none; }
- .meraki-auth-register .meraki-auth-visual { order:1; }
+ .meraki-auth { min-height:calc(100dvh - 4rem); align-items:flex-start; padding:18px 12px 28px; }
+ .meraki-auth-shell { max-width:480px; min-height:0; border-radius:22px; }
+ .meraki-auth-visual { display:none; }
+ .meraki-auth-shell > div { padding:clamp(22px,6vw,32px); }
+ .meraki-auth-form { max-width:420px; }
  .meraki-auth-register .meraki-auth-form { animation-delay:.15s; }
 }
 @media (max-width:380px) {
  .meraki-auth { padding-inline:10px; }
  .meraki-auth-shell { border-radius:18px; }
- .meraki-auth-visual { min-height:230px; padding:20px; }
- .meraki-auth-copy { max-width:68%; }
- .meraki-auth-cleaner-wrap { right:-6%; width:47%; height:72%; }
  .meraki-auth-shell > div { padding:24px 18px; }
  .meraki-auth-form h1 { font-size:1.45rem; }
 }
