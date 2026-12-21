@@ -341,18 +341,6 @@ export const CustomerAuthPage: React.FC<{ mode: 'login' | 'register'; onSignedIn
                 </div>
               </label>
 
-              {mode === 'register' && (
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                  Confirm password
-                  <div className="relative mt-2">
-                    <Lock size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                    <input required type={showConfirmPassword ? 'text' : 'password'} minLength={10} maxLength={200} autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} className={fieldClass} />
-                    <button type="button" onClick={()=>setShowConfirmPassword(v=>!v)} aria-label={showConfirmPassword?'Hide password':'Show password'} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400">{showConfirmPassword?<EyeOff size={16}/>:<Eye size={16}/>}</button>
-                  </div>
-                  {confirmPassword && !customerPasswordsMatch(password,confirmPassword) && <span className="mt-1 block text-xs font-normal normal-case tracking-normal text-red-600">Passwords do not match.</span>}
-                </label>
-              )}
-
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                 Password
                 <div className="relative mt-2">
@@ -386,6 +374,18 @@ export const CustomerAuthPage: React.FC<{ mode: 'login' | 'register'; onSignedIn
                   </span>
                 )}
               </label>
+
+              {mode === 'register' && (
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                  Confirm password
+                  <div className="relative mt-2">
+                    <Lock size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input required type={showConfirmPassword ? 'text' : 'password'} minLength={10} maxLength={200} autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} className={fieldClass} />
+                    <button type="button" onClick={()=>setShowConfirmPassword(v=>!v)} aria-label={showConfirmPassword?'Hide password':'Show password'} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400">{showConfirmPassword?<EyeOff size={16}/>:<Eye size={16}/>}</button>
+                  </div>
+                  {confirmPassword && !customerPasswordsMatch(password,confirmPassword) && <span className="mt-1 block text-xs font-normal normal-case tracking-normal text-red-600">Passwords do not match.</span>}
+                </label>
+              )}
 
               <button
                 disabled={busy}
