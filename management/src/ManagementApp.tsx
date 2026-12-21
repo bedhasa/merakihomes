@@ -37,6 +37,9 @@ import {
   ApiError,
   cancelManagementBooking,
   ContactSubmission,
+  getShowcaseGiveaway,
+  redeemShowcaseGiveawayPrize,
+  ShowcaseGiveawaySummary,
   getContactSubmissions,
   getManagementBookings,
   getManagementCustomers,
@@ -1197,6 +1200,7 @@ const ActivityPage: React.FC = () => {
 };
 const ContactsPage: React.FC = () => {
   const [rows, setRows] = useState<ContactSubmission[]>([]),
+    [giveaway, setGiveaway] = useState<ShowcaseGiveawaySummary | null>(null),
     [busy, setBusy] = useState(true),
     [error, setError] = useState(''),
     [query, setQuery] = useState(''),
@@ -1207,6 +1211,7 @@ const ContactsPage: React.FC = () => {
       .then(setRows)
       .catch((e) => setError(errorText(e)))
       .finally(() => setBusy(false));
+    getShowcaseGiveaway().then(setGiveaway).catch((e) => setError(errorText(e)));
   };
   useEffect(load, []);
   const save = async (c: ContactSubmission, status: string) => {
@@ -1241,6 +1246,7 @@ const ContactsPage: React.FC = () => {
           {notice}
         </p>
       )}
+      {giveaway && <section className="mb-5 rounded-xl border border-[#ead9ae] bg-[#fffdf7] p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-[#8C6A2F]">Showcase giveaway · {giveaway.campaign.status}</p><h2 className="mt-1 text-xl font-bold text-[#102A43]">{giveaway.campaign.name}</h2><p className="mt-1 text-sm text-slate-600">{giveaway.campaign.totalEligibleRegistrations} eligible showcase registrations · {giveaway.campaign.maxWinners} prizes</p></div><button onClick={() => void getShowcaseGiveaway().then(setGiveaway).catch((e) => setError(errorText(e)))} className="rounded-lg border px-3 py-2 text-sm">Refresh giveaway</button></div><div className="mt-4 grid gap-3 sm:grid-cols-2">{giveaway.winners.map((winner) => <article key={winner.winnerSequence} className="rounded-lg border bg-white p-4"><div className="flex items-start justify-between gap-2"><div><h3 className="font-semibold">Winner {winner.winnerSequence}: {winner.name}</h3><p className="mt-1 text-xs text-slate-500">Registered {new Date(winner.registrationAt).toLocaleString()}</p></div><span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-semibold">{winner.prizeStatus.replaceAll('_',' ')}</span></div>{winner.prizeStatus === 'PENDING_REDEMPTION' && <button onClick={async () => { const details = prompt('Redemption details (optional):') || ''; try { await redeemShowcaseGiveawayPrize(winner.winnerSequence, details); setNotice('Prize marked as redeemed.'); load(); } catch (e) { setError(errorText(e)); } }} className="mt-3 rounded-lg bg-[#102A43] px-3 py-2 text-xs font-bold text-white">Mark redeemed</button>}{winner.redemptionDetails && <p className="mt-2 text-xs text-slate-600">{winner.redemptionDetails}</p>}</article>)}{giveaway.winners.length === 0 && <p className="text-sm text-slate-500">No winners have been selected yet.</p>}</div></section>}
       <input
         value={query}
         onChange={(e) => setQuery(e.target.value)}
