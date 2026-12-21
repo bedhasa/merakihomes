@@ -1542,11 +1542,45 @@ export function createApp({
           entity: { type: 'customer', id: c.id },
           locale: res.locals.uiLocale,
         });
+        let giveaway = null;
+        if (b.showcase === true) {
+          // The campaign row serializes registrations across API instances. The
+          // entry is inserted in the same transaction as the new customer.
+          const campaign = (await client.query(
+            `SELECT id,max_winners FROM showcase_giveaway_campaigns
+             WHERE campaign_key='meraki-showcase-launch-2026'
+               AND now() >= starts_at AND now() < ends_at FOR UPDATE`,
+          )).rows[0];
+          if (campaign) {
+            const entry = (await client.query(
+              `INSERT INTO showcase_giveaway_entries(campaign_id,customer_id,registration_at)
+               VALUES($1,$2,now()) ON CONFLICT(campaign_id,customer_id) DO NOTHING
+               RETURNING registration_at`, [campaign.id,c.id],
+            )).rows[0];
+            if (entry) {
+              await client.query(
+                `WITH ranked AS (
+                   SELECT customer_id,row_number() OVER (ORDER BY registration_at,customer_id)::int AS position
+                   FROM showcase_giveaway_entries WHERE campaign_id=$1
+                 )
+                 UPDATE showcase_giveaway_entries e SET winner_sequence=ranked.position,prize_status='PENDING_REDEMPTION'
+                 FROM ranked WHERE e.campaign_id=$1 AND e.customer_id=ranked.customer_id AND ranked.position <= $2`,
+                [campaign.id,campaign.max_winners],
+              );
+              const sequence = (await client.query(
+                `SELECT winner_sequence FROM showcase_giveaway_entries WHERE campaign_id=$1 AND customer_id=$2`, [campaign.id,c.id],
+              )).rows[0]?.winner_sequence;
+              if (sequence) {
+                giveaway = { won: true, winnerSequence: sequence };
+              } else giveaway = { won: false };
+            }
+          }
+        }
         await client.query('COMMIT');
         writeCookie(res, 'meraki_customer_session', await customerSessionToken(pool, c.id));
         res
           .status(201)
-          .json({ customer: { id: c.id, name: b.name.trim(), email: b.email.trim().toLowerCase() } });
+          .json({ customer: { id: c.id, name: b.name.trim(), email: b.email.trim().toLowerCase() }, giveaway });
       } catch (e) {
         await client.query('ROLLBACK');
         if (e.code === '23505')
@@ -1563,6 +1597,53 @@ export function createApp({
       }
     }),
   );
+  app.get('/api/showcase-giveaway/public', asyncRoute(async (_req, res) => {
+    const campaign = (await pool.query(
+      `SELECT id,name,starts_at AS "startsAt",ends_at AS "endsAt",max_winners AS "maxWinners"
+       FROM showcase_giveaway_campaigns WHERE campaign_key='meraki-showcase-launch-2026'`,
+    )).rows[0];
+    if (!campaign) return res.json({ winners: [] });
+    const winners = (await pool.query(
+      `SELECT split_part(c.full_name,' ',1) || CASE WHEN length(regexp_replace(c.full_name,'^\\S+\\s*','')) > 0 THEN ' ' || left(split_part(regexp_replace(c.full_name,'^\\S+\\s*',''),' ',1),1) || '.' ELSE '' END AS name,
+              e.winner_sequence AS "winnerSequence",e.registration_at AS "registrationAt"
+       FROM showcase_giveaway_entries e JOIN customers c ON c.id=e.customer_id
+       WHERE e.campaign_id=$1 AND e.winner_sequence IS NOT NULL ORDER BY e.winner_sequence`, [campaign.id],
+    )).rows;
+    res.json({ winners, maxWinners: campaign.maxWinners });
+  }));
+  app.get('/api/showcase-giveaway/status', asyncRoute(async (_req,res)=>{
+    const campaign=(await pool.query(`SELECT id,max_winners AS "maxWinners" FROM showcase_giveaway_campaigns WHERE campaign_key='meraki-showcase-launch-2026'`)).rows[0];
+    if(!campaign) return res.json({winners:[],maxWinners:2});
+    const winners=(await pool.query(
+      `SELECT split_part(c.full_name,' ',1) || CASE WHEN length(regexp_replace(c.full_name,'^\\S+\\s*','')) > 0 THEN ' ' || left(split_part(regexp_replace(c.full_name,'^\\S+\\s*',''),' ',1),1) || '.' ELSE '' END AS name,
+       e.winner_sequence AS "winnerSequence" FROM showcase_giveaway_entries e JOIN customers c ON c.id=e.customer_id
+       WHERE e.campaign_id=$1 AND e.winner_sequence IS NOT NULL ORDER BY e.winner_sequence`,[campaign.id])).rows;
+    res.json({winners,maxWinners:campaign.maxWinners});
+  }));
+  app.get('/api/management/showcase-giveaway', staffAuth('customers.read'), asyncRoute(async (_req, res) => {
+    const campaign = (await pool.query(
+      `SELECT id,name,starts_at AS "startsAt",ends_at AS "endsAt",prize_description AS "prizeDescription",max_winners AS "maxWinners",
+       (SELECT count(*)::int FROM showcase_giveaway_entries e WHERE e.campaign_id=c.id) AS "totalEligibleRegistrations",
+       CASE WHEN now()<starts_at THEN 'scheduled' WHEN now()<ends_at THEN 'open' ELSE 'closed' END AS status
+       FROM showcase_giveaway_campaigns c WHERE campaign_key='meraki-showcase-launch-2026'`,
+    )).rows[0];
+    if (!campaign) return apiError(res,404,'Giveaway campaign not found.');
+    const winners = (await pool.query(
+      `SELECT c.id AS "customerId",c.full_name AS name,e.registration_at AS "registrationAt",e.winner_sequence AS "winnerSequence",e.prize_status AS "prizeStatus",e.redemption_details AS "redemptionDetails",e.redeemed_at AS "redeemedAt"
+       FROM showcase_giveaway_entries e JOIN customers c ON c.id=e.customer_id WHERE e.campaign_id=$1 AND e.winner_sequence IS NOT NULL ORDER BY e.winner_sequence`, [campaign.id],
+    )).rows;
+    res.json({campaign,winners});
+  }));
+  app.patch('/api/management/showcase-giveaway/winners/:sequence/redeem', staffAuth('customers.manage'), asyncRoute(async (req,res)=>{
+    const sequence=Number(req.params.sequence), details=String(req.body?.details || '').trim();
+    if(!Number.isInteger(sequence)||sequence<1||details.length>1000) return apiError(res,400,'Provide a valid winner and redemption note.');
+    const result=await pool.query(
+      `UPDATE showcase_giveaway_entries e SET prize_status='REDEEMED',redemption_details=$2,redeemed_at=now()
+       FROM showcase_giveaway_campaigns c WHERE e.campaign_id=c.id AND c.campaign_key='meraki-showcase-launch-2026' AND e.winner_sequence=$1 AND e.prize_status='PENDING_REDEMPTION' RETURNING e.customer_id`,[sequence,details||null],
+    );
+    if(!result.rowCount) return apiError(res,409,'This prize is already redeemed or the winner does not exist.');
+    res.json({ok:true});
+  }));
   app.post(
     '/api/customers/login',
     authLimit,

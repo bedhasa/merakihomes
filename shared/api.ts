@@ -699,6 +699,16 @@ export type ContactSubmission = {
   feedbackImprove?: string;
   feedbackIdeas?: string;
 };
+export type ShowcaseGiveawaySummary = {
+  campaign: { id: string; name: string; startsAt: string; endsAt: string; prizeDescription: string; maxWinners: number; totalEligibleRegistrations: number; status: 'scheduled' | 'open' | 'closed' };
+  winners: Array<{ customerId: string; name: string; registrationAt: string; winnerSequence: number; prizeStatus: 'PENDING_REDEMPTION' | 'REDEEMED'; redemptionDetails?: string | null; redeemedAt?: string | null }>;
+};
+export async function getShowcaseGiveaway(): Promise<ShowcaseGiveawaySummary> {
+  return request('/api/management/showcase-giveaway');
+}
+export async function redeemShowcaseGiveawayPrize(sequence: number, details?: string): Promise<void> {
+  await request(`/api/management/showcase-giveaway/winners/${sequence}/redeem`, { method: 'PATCH', body: JSON.stringify({ details }) });
+}
 export async function getContactSubmissions(_legacyToken?: string): Promise<ContactSubmission[]> {
   return (await request<{ submissions: ContactSubmission[] }>('/api/management/contact-submissions'))
     .submissions;
@@ -1109,13 +1119,13 @@ export async function registerCustomer(input: {
   email: string;
   phone: string;
   password: string;
-}): Promise<CustomerAccount> {
+}, options: { showcase?: boolean } = {}): Promise<{ customer: CustomerAccount; giveaway: { won: boolean; winnerSequence?: number } | null }> {
   return (
-    await request<{ customer: CustomerAccount }>('/api/customers/register', {
+    await request<{ customer: CustomerAccount; giveaway: { won: boolean; winnerSequence?: number } | null }>('/api/customers/register', {
       method: 'POST',
-      body: JSON.stringify(input),
+      body: JSON.stringify({ ...input, showcase: options.showcase === true }),
     })
-  ).customer;
+  );
 }
 export type CustomerAddress = {
   id: string;

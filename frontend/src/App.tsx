@@ -242,7 +242,9 @@ export default function App({
   const authRoute = path === '/login' || path === '/register';
   const welcomeRoute = path === '/welcome';
   const welcomeQrRoute = path === '/welcome-qr';
-  const welcomeComplete = welcomeRoute && new URLSearchParams(routeQuery).get('registered') === '1';
+  const welcomeParams = new URLSearchParams(routeQuery);
+  const welcomeComplete = welcomeRoute && welcomeParams.get('registered') === '1';
+  const giveawayResult = welcomeParams.get('giveaway');
   const themeLabel = isDarkMode ? tNav('ariaThemeLight') : tNav('ariaThemeDark');
 
   const Header = nonMarketing ? (
@@ -312,7 +314,7 @@ export default function App({
   if (welcomeQrRoute) return <WelcomeQrPage />;
 
   if (welcomeRoute) {
-    return <><WelcomeExperience complete={welcomeComplete} onGetStarted={() => navigate('/register?welcome=1')} onWebsite={() => navigate('/')} /><ChatWidget showLauncher={false} /><TelegramContactButton /></>;
+    return <><WelcomeExperience complete={welcomeComplete} giveawayResult={giveawayResult} onGetStarted={() => navigate('/register?welcome=1&showcase=1')} onWebsite={() => navigate('/')} /><ChatWidget showLauncher={false} /><TelegramContactButton /></>;
   }
 
   if (marketingPage) {
@@ -397,7 +399,8 @@ export default function App({
       <CustomerAuthPage
         mode={path === '/register' ? 'register' : 'login'}
         onSignedIn={() => { setCustomerSignedIn(true); navigate('/my-account'); }}
-        onRegistered={path === '/register' && new URLSearchParams(routeQuery).get('welcome') === '1' ? () => { setCustomerSignedIn(true); navigate('/welcome?registered=1'); } : undefined}
+        showcase={path === '/register' && new URLSearchParams(routeQuery).get('showcase') === '1'}
+        onRegistered={path === '/register' && new URLSearchParams(routeQuery).get('welcome') === '1' ? (result) => { setCustomerSignedIn(true); navigate(`/welcome?registered=1&giveaway=${result?.won ? 'won' : 'not-won'}`); } : undefined}
       />
     );
   } else if (path === '/my-account' || path === '/my-account/bookings' || path === '/my-account/locations' || path === '/my-account/settings') {
